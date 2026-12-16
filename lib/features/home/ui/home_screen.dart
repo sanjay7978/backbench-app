@@ -1,13 +1,174 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
+import '../../timetable/domain/schedule.dart';
+import '../../timetable/domain/labels.dart';
+import '../../timetable/ui/timetable_view_providers.dart';
+import 'session_tile.dart';
 
-/// Placeholder: today's classes etc. come in M1.
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
 
   @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final schedule = ref.watch(scheduleProvider);
+    final now = ref.watch(nowProvider).value;
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text(kAppName),
+        actions: [
+          IconButton(
+            tooltip: 'Settings',
+            icon: const Icon(Icons.settings_outlined),
+            // push (not go) keeps Home underneath so Back returns to it.
+            onPressed: () => context.push('/settings'),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (v) {
+              if (v == 'reimport') context.push('/import');
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'reimport',
+                child: Text('Re-import timetable'),
+              ),
+            ],
+          ),
+        ],
+      ),
+      body: schedule.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Text('Could not load your timetable. Try re-importing it.'),
+          ),
+        ),
+        data: (s) => now == null
+            ? const Center(child: CircularProgressIndicator())
+            : _HomeBody(schedule: s, now: now),
+      ),
+    );
+  }
+}
+
+class _HomeBody extends StatelessWidget {
+  const _HomeBody({required this.schedule, required this.now});
+  final Schedule schedule;
+  final DateTime now;
+
+  @override
   Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(title: const Text(kAppName)));
+    final theme = Theme.of(context);
+    final next = schedule.nextSlot(now);
+    final today = schedule.todaySlots(now);
+    // The next class today (if any) gets an outline in the Today list.
+    final nextToday = (next != null && next.daysAhead == 0) ? next.slot : null;
+
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        _NextClassCard(next: next, now: now),
+        const SizedBox(height: 24),
+        Text(
+          'Today · ${weekdayName(now.weekday)}',
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        if (today.isEmpty)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('No classes today. Enjoy the free day!'),
+            ),
+          )
+        else
+          for (final slot in today)
+            SessionTile(
+              slot: slot,
+              status: schedule.status(slot, now),
+              isNext: identical(slot, nextToday),
+            ),
+        const SizedBox(height: 24),
+        Text('Coming up', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        const Card(
+          child: Padding(
+            padding: EdgeInsets.all(16),
+            child: Text('Deadlines arrive in a later update.'),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NextClassCard extends StatelessWidget {
+  const _NextClassCard({required this.next, required this.now});
+  final NextSlot? next;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final n = next;
+    if (n == null) {
+      return const Card(
+        child: Padding(
+          padding: EdgeInsets.all(16),
+          child: Text('No classes in your timetable.'),
+        ),
+      );
+    }
+    final s = n.slot;
+    final onColor = scheme.onPrimaryContainer;
+    return Card(
+      color: scheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: DefaultTextStyle.merge(
+          style: TextStyle(color: onColor),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Next class', style: theme.textTheme.labelMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      s.title,
+                      style: theme.textTheme.titleLarge?.copyWith(
+                        color: onColor,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${s.timeRange} · ${describeNext(n, now)}',
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        color: onColor,
+                      ),
+                    ),
+                    if (s.venue != null) Text(s.venue!),
+                    if (s.faculty != null) Text(s.faculty!),
+                  ],
+                ),
+              ),
+              if (s.venue != null)
+                IconButton.filledTonal(
+                  tooltip: 'Navigate',
+                  icon: const Icon(Icons.directions),
+                  onPressed: () => openVenueInMaps(context, s.venue!),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
   }
 }

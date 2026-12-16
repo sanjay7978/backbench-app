@@ -1,0 +1,137 @@
+// Pure Dart (no Flutter): what is on today / what is next.
+
+import '../parser/models.dart';
+import '../parser/session_merge.dart';
+import 'labels.dart';
+import '../../../core/time/ist.dart' show formatMinutes, minutesOfDay;
+
+/// One display-ready class block (adjacent lab periods already merged).
+class ClassSlot {
+  const ClassSlot({
+    this.classId,
+    required this.courseCode,
+    required this.title,
+    required this.kind,
+    this.venue,
+    this.faculty,
+    required this.weekday,
+    required this.startMin,
+    required this.endMin,
+    required this.slotLabel,
+  });
+
+  final String? classId;
+  final String courseCode;
+  final String title;
+  final String kind;
+  final String? venue;
+  final String? faculty;
+
+  /// 1 = Monday .. 7 = Sunday.
+  final int weekday;
+  final int startMin;
+  final int endMin;
+
+  /// e.g. "F1+TF1" or "L37+L38".
+  final String slotLabel;
+
+  String get timeRange => '${formatMinutes(startMin)}–${formatMinutes(endMin)}';
+}
+
+String? _clean(String? v) {
+  final t = v?.trim();
+  return (t == null || t.isEmpty || t.toUpperCase() == 'NIL') ? null : t;
+}
+
+/// Merges adjacent periods and joins course title / faculty onto each block.
+List<ClassSlot> buildClassSlots({
+  required List<ParsedSession> sessions,
+  required List<ParsedCourse> courses,
+}) {
+  ParsedCourse? courseFor(ParsedSession s) {
+    for (final c in courses) {
+      if (s.classId != null && c.classId == s.classId) return c;
+    }
+    for (final c in courses) {
+      if (c.code == s.courseCode) return c;
+    }
+    return null;
+  }
+
+  return [
+    for (final s in mergeAdjacent(sessions))
+      ClassSlot(
+        classId: s.classId,
+        courseCode: s.courseCode,
+        title: courseFor(s)?.title ?? s.courseCode,
+        kind: s.kind,
+        venue: _clean(s.venue),
+        faculty: _clean(courseFor(s)?.faculty),
+        weekday: s.weekday,
+        startMin: s.startMin,
+        endMin: s.endMin,
+        slotLabel: s.slot,
+      ),
+  ];
+}
+
+enum SlotStatus { done, now, upcoming }
+
+/// The next class and which day it is on.
+class NextSlot {
+  const NextSlot(this.slot, this.daysAhead);
+  final ClassSlot slot;
+
+  /// 0 = later today, 1 = tomorrow, ...
+  final int daysAhead;
+}
+
+class Schedule {
+  Schedule(List<ClassSlot> slots)
+    : slots = ([...slots]
+        ..sort((a, b) {
+          final d = a.weekday.compareTo(b.weekday);
+          return d != 0 ? d : a.startMin.compareTo(b.startMin);
+        }));
+
+  final List<ClassSlot> slots;
+
+  /// Today's blocks in time order. [now] must already be in IST.
+  List<ClassSlot> todaySlots(DateTime now) =>
+      slots.where((s) => s.weekday == now.weekday).toList();
+
+  SlotStatus status(ClassSlot slot, DateTime now) {
+    final m = minutesOfDay(now);
+    if (m >= slot.endMin) return SlotStatus.done;
+    if (m >= slot.startMin) return SlotStatus.now;
+    return SlotStatus.upcoming;
+  }
+
+  /// First class that has not started yet, looking up to 7 days ahead
+  /// (day 7 is the same weekday next week). Null if there are no classes.
+  NextSlot? nextSlot(DateTime now) {
+    final m = minutesOfDay(now);
+    for (var ahead = 0; ahead <= 7; ahead++) {
+      final weekday = (now.weekday - 1 + ahead) % 7 + 1;
+      for (final s in slots) {
+        if (s.weekday != weekday) continue;
+        if (ahead == 0 && s.startMin <= m) continue;
+        return NextSlot(s, ahead);
+      }
+    }
+    return null;
+  }
+}
+
+/// "in 25 min", "in 1 h 5 min", "Tomorrow 08:00", "Mon 08:00".
+String describeNext(NextSlot next, DateTime now) {
+  final start = formatMinutes(next.slot.startMin);
+  if (next.daysAhead == 0) {
+    final diff = next.slot.startMin - minutesOfDay(now);
+    if (diff < 60) return 'in $diff min';
+    final h = diff ~/ 60, mm = diff % 60;
+    return mm == 0 ? 'in $h h' : 'in $h h $mm min';
+  }
+  if (next.daysAhead == 1) return 'Tomorrow $start';
+  return '${weekdayShort(next.slot.weekday)} $start';
+}
