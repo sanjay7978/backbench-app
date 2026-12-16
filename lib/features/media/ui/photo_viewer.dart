@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_info.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/enums.dart';
+import '../../deadlines/ui/suggestion_card.dart';
 import '../../subjects/domain/photo_grouping.dart';
 import '../../subjects/subjects_providers.dart';
 import '../media_providers.dart';
@@ -197,6 +198,8 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
                       ),
                     ),
                 ],
+                // A date found in this screenshot: "Add 'Quiz 2' ...?" (R-L6).
+                PhotoSuggestions(assetId: _currentId),
                 const SizedBox(height: 8),
                 Row(
                   children: [

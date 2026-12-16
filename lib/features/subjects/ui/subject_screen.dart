@@ -6,6 +6,7 @@ import '../../../core/db/app_database.dart';
 import '../../deadlines/deadlines_providers.dart';
 import '../../deadlines/ui/deadline_list.dart';
 import '../../deadlines/ui/quick_add_sheet.dart';
+import '../../deadlines/ui/suggestion_card.dart';
 import '../../media/ui/asset_thumbnail.dart';
 import '../domain/important_grouping.dart';
 import '../domain/photo_grouping.dart';
@@ -88,6 +89,8 @@ class _Dates extends ConsumerWidget {
       data: (items) => DeadlineGroupsView(
         deadlines: items,
         emptyText: 'No dates yet. Tap + to add a quiz, DA or review.',
+        // Dates found in screenshots of this subject (R-L6: ask, never auto-add).
+        header: [SuggestionsSection(courseKey: courseKey)],
       ),
     );
   }

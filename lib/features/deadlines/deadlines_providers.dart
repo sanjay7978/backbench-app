@@ -4,10 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../core/db/app_database.dart';
 import '../../core/db/db_provider.dart';
 import '../ingestion/ingestion_providers.dart' show appKvProvider;
-import '../subjects/subjects_providers.dart' show subjectGroupsProvider;
-import '../timetable/ui/timetable_view_providers.dart' show nowProvider;
+import '../ingestion/ingestion_providers.dart' show ingestionRepositoryProvider;
+import '../settings/data/settings_providers.dart' show examDatesProvider;
+import '../subjects/subjects_providers.dart'
+    show classSlotsProvider, subjectGroupsProvider;
+import '../timetable/ui/timetable_view_providers.dart'
+    show clockProvider, nowProvider;
 import 'calendar/calendar_service.dart';
 import 'data/deadlines_repository.dart';
+import 'data/suggestion_service.dart';
 import 'reminders/local_notifications_scheduler.dart';
 import 'reminders/reminder_scheduler.dart';
 import 'reminders/reminder_service.dart';
@@ -201,6 +206,41 @@ final courseDeadlinesProvider = StreamProvider.family<List<Deadline>, String>((
       .watch(deadlinesRepositoryProvider)
       .watchForClasses(group.classIds.toSet());
 });
+
+final suggestionServiceProvider = Provider<SuggestionService>(
+  (ref) => SuggestionService(
+    ref.watch(dbProvider),
+    ref.watch(deadlinesRepositoryProvider),
+    // Read lazily: the timetable may load after this provider is created.
+    classSlots: () => ref.read(classSlotsProvider),
+    examDates: () => ref.read(examDatesProvider),
+    clock: ref.watch(clockProvider),
+  ),
+);
+
+/// Suggestions for one photo (photo viewer). Invalidate after Add / Dismiss.
+final mediaSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<MediaSuggestion>, String>((ref, assetId) async {
+      final item = await ref
+          .watch(ingestionRepositoryProvider)
+          .watchMedia(assetId)
+          .first;
+      if (item == null) return const [];
+      return ref.watch(suggestionServiceProvider).forMedia(item);
+    });
+
+/// Suggestions from the screenshots of one subject (Dates tab).
+final courseSuggestionsProvider = FutureProvider.autoDispose
+    .family<List<MediaSuggestion>, String>((ref, courseKey) {
+      final group = ref
+          .watch(subjectGroupsProvider)
+          .where((g) => g.key == courseKey)
+          .firstOrNull;
+      if (group == null) return const [];
+      return ref
+          .watch(suggestionServiceProvider)
+          .forClasses(group.classIds.toSet());
+    });
 
 final deadlineActionsProvider = Provider<DeadlineActions>(
   (ref) => DeadlineActions(
