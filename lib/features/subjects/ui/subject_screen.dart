@@ -4,8 +4,10 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../media/ui/asset_thumbnail.dart';
+import '../domain/important_grouping.dart';
 import '../domain/photo_grouping.dart';
 import '../subjects_providers.dart';
+import 'important_groups_view.dart';
 
 class SubjectScreen extends ConsumerWidget {
   const SubjectScreen({super.key, required this.courseKey});
@@ -34,13 +36,56 @@ class SubjectScreen extends ConsumerWidget {
         body: TabBarView(
           children: [
             _ClassPhotos(courseKey: courseKey),
-            const _Placeholder(
-              'Screenshots like syllabus and rubrics appear here after text reading arrives.',
-            ),
+            _Important(courseKey: courseKey),
             const _Placeholder('Quizzes and deadlines will appear here.'),
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Syllabus, rubrics, schedules, important topics...: everything of this
+/// course that is not a board / slide / notes photo, plus General items
+/// linked to it (R-I2).
+class _Important extends ConsumerWidget {
+  const _Important({required this.courseKey});
+  final String courseKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final photos = ref.watch(subjectPhotosProvider(courseKey));
+    final general = ref.watch(generalItemsProvider).value ?? const [];
+    final group = ref
+        .watch(subjectGroupsProvider)
+        .where((g) => g.key == courseKey)
+        .firstOrNull;
+    return photos.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (e, _) =>
+          const Center(child: Text('Could not load this. Please reopen.')),
+      data: (items) {
+        final mine = {
+          for (final g in general)
+            if (group != null && g.classIds.any(group.classIds.contains))
+              g.item.assetId: g,
+        };
+        final groups = importantGroups(items, [
+          for (final g in mine.values) g.item,
+        ]);
+        if (groups.isEmpty) {
+          return const _Placeholder(
+            'Nothing important yet. Syllabus, rubrics, schedules and '
+            '"important topics" screenshots show up here.',
+          );
+        }
+        return ImportantGroupsView(
+          groups: groups,
+          sharedCounts: {
+            for (final e in mine.entries) e.key: e.value.classIds.length,
+          },
+        );
+      },
     );
   }
 }
@@ -96,7 +141,8 @@ class _ClassPhotosState extends ConsumerState<_ClassPhotos> {
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) =>
           const Center(child: Text('Could not load photos. Please reopen.')),
-      data: (items) {
+      data: (all) {
+        final items = classPhotoItems(all);
         if (items.isEmpty) {
           return const _Placeholder(
             'No class photos yet. Photos taken during this class show up here automatically.',

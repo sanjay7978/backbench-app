@@ -12,6 +12,7 @@ import '../../subjects/subjects_providers.dart';
 import '../media_providers.dart';
 import 'asset_thumbnail.dart';
 import 'move_followups.dart';
+import 'photo_details_sheets.dart';
 import 'subject_picker.dart';
 import 'undo_snackbar.dart';
 
@@ -140,6 +141,20 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
           _ids.length > 1 ? '${_index + 1} / ${_ids.length}' : '',
           style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
         ),
+        actions: [
+          IconButton(
+            tooltip: 'Note',
+            icon: Icon(
+              item?.note == null ? Icons.edit_note : Icons.sticky_note_2,
+            ),
+            onPressed: item == null ? null : () => showNoteSheet(context, item),
+          ),
+          IconButton(
+            tooltip: 'Why is this here?',
+            icon: const Icon(Icons.info_outline),
+            onPressed: item == null ? null : () => showWhySheet(context, item),
+          ),
+        ],
       ),
       body: PageView.builder(
         controller: _pages,

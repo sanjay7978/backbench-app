@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/app_database.dart';
 import '../ingestion/ingestion_providers.dart';
+import '../ingestion/ingestion_repository.dart' show GeneralItem;
 import '../timetable/data/timetable_providers.dart';
 import '../timetable/data/timetable_repository.dart';
 import '../timetable/domain/labels.dart';
@@ -137,3 +138,8 @@ final subjectPhotosProvider = StreamProvider.family<List<MediaItem>, String>((
       .watch(ingestionRepositoryProvider)
       .watchMediaForClasses(group.classIds);
 });
+
+/// General items (R-I2) with the classes they are linked to (live).
+final generalItemsProvider = StreamProvider<List<GeneralItem>>(
+  (ref) => ref.watch(ingestionRepositoryProvider).watchGeneral(),
+);

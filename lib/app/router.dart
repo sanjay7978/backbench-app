@@ -5,6 +5,8 @@ import 'package:go_router/go_router.dart';
 import '../features/home/ui/home_screen.dart';
 import '../features/inbox/ui/inbox_screen.dart';
 import '../features/media/ui/photo_viewer.dart';
+import '../features/search/ui/search_screen.dart';
+import '../features/subjects/ui/general_screen.dart';
 import '../features/subjects/ui/subject_screen.dart';
 import '../features/subjects/ui/subjects_screen.dart';
 import '../features/onboarding/ui/consent_screen.dart';
@@ -80,6 +82,16 @@ final routerProvider = Provider<GoRouter>((ref) {
               ? state.extra! as List<String>
               : null,
         ),
+      ),
+      GoRoute(
+        path: '/search',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const SearchScreen(),
+      ),
+      GoRoute(
+        path: '/general',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const GeneralScreen(),
       ),
       GoRoute(
         path: '/import',

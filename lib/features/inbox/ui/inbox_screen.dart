@@ -294,9 +294,11 @@ class _Grid extends ConsumerWidget {
     bool selecting,
   ) {
     final isSel = selected.contains(m.assetId);
-    final suggestion = m.suggestedClassId == null
-        ? null
-        : infos[m.suggestedClassId];
+    // R-I5: up to two one-tap guesses, best first.
+    final suggestions = [
+      for (final id in {m.suggestedClassId, m.secondSuggestedClassId})
+        if (id != null && infos[id] != null) infos[id]!,
+    ];
     return GestureDetector(
       onTap: () => selecting
           ? selection.toggle(m.assetId)
@@ -320,7 +322,7 @@ class _Grid extends ConsumerWidget {
                 shadows: const [Shadow(blurRadius: 4)],
               ),
             ),
-          if (suggestion != null && !selecting)
+          if (suggestions.isNotEmpty && !selecting)
             Positioned(
               left: 2,
               right: 2,
@@ -329,11 +331,24 @@ class _Grid extends ConsumerWidget {
                 alignment: Alignment.bottomLeft,
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: ActionChip(
-                    visualDensity: VisualDensity.compact,
-                    label: Text(suggestion.label),
-                    labelStyle: Theme.of(context).textTheme.labelSmall,
-                    onPressed: () => onAssignOne(m.assetId, suggestion.classId),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      for (final (i, c) in suggestions.indexed)
+                        ActionChip(
+                          visualDensity: VisualDensity.compact,
+                          materialTapTargetSize:
+                              MaterialTapTargetSize.shrinkWrap,
+                          // The first guess is filled, the second is plain.
+                          backgroundColor: i == 0
+                              ? Theme.of(context).colorScheme.primaryContainer
+                              : null,
+                          label: Text(c.label),
+                          labelStyle: Theme.of(context).textTheme.labelSmall,
+                          onPressed: () => onAssignOne(m.assetId, c.classId),
+                        ),
+                    ],
                   ),
                 ),
               ),

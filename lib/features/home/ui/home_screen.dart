@@ -24,6 +24,11 @@ class HomeScreen extends ConsumerWidget {
         title: const Text(kAppName),
         actions: [
           IconButton(
+            tooltip: 'Search',
+            icon: const Icon(Icons.search),
+            onPressed: () => context.push('/search'),
+          ),
+          IconButton(
             tooltip: 'Settings',
             icon: const Icon(Icons.settings_outlined),
             // push (not go) keeps Home underneath so Back returns to it.

@@ -234,6 +234,33 @@ class IngestionRepository {
         .watch();
   }
 
+  /// R-I2: General items with the classes each is linked to, newest first
+  /// (live). An item without links is still listed (empty `classIds`).
+  Stream<List<GeneralItem>> watchGeneral() {
+    final q =
+        _db.select(_db.mediaItems).join([
+            leftOuterJoin(
+              _db.mediaLinks,
+              _db.mediaLinks.assetId.equalsExp(_db.mediaItems.assetId),
+            ),
+          ])
+          ..where(_db.mediaItems.status.equals(MediaStatus.general.name))
+          ..orderBy([OrderingTerm.desc(_db.mediaItems.takenAt)]);
+    return q.watch().map((rows) {
+      final items = <String, MediaItem>{}; // keeps the query order
+      final links = <String, Set<String>>{};
+      for (final r in rows) {
+        final m = r.readTable(_db.mediaItems);
+        items[m.assetId] = m;
+        final l = r.readTableOrNull(_db.mediaLinks);
+        (links[m.assetId] ??= {}).addAll([?l?.classId]);
+      }
+      return [
+        for (final e in items.entries) GeneralItem(e.value, links[e.key]!),
+      ];
+    });
+  }
+
   /// Inbox items, newest first (live).
   Stream<List<MediaItem>> watchInbox() =>
       (_db.select(_db.mediaItems)
@@ -1059,6 +1086,13 @@ const faceSkippedTag = 'face_skipped';
 /// them into bold). Private-use characters never occur in OCR text.
 const searchMarkStart = '\uE000';
 const searchMarkEnd = '\uE001';
+
+/// A General item (R-I2) and the classes it is linked to.
+class GeneralItem {
+  const GeneralItem(this.item, this.classIds);
+  final MediaItem item;
+  final Set<String> classIds;
+}
 
 class SearchHit {
   const SearchHit({

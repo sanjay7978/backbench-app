@@ -101,7 +101,10 @@ void main() {
     // ... a keyword or a board label keeps it.
     // (amended 2026-12-16: keywords alone are no evidence outside a window)
     expect(check('module 3', source: IngestSource.camera).isStudy, isFalse);
-    expect(check('module 3 quiz', source: IngestSource.camera).isStudy, isFalse);
+    expect(
+      check('module 3 quiz', source: IngestSource.camera).isStudy,
+      isFalse,
+    );
     expect(
       check('BCSE305L module 3', source: IngestSource.camera).isStudy,
       isTrue,
@@ -147,7 +150,10 @@ void main() {
     expect(check('Monday mood again today', tallest: 0.2).reasonRuleIds, [
       'R-F7',
     ]);
-    expect(check('BCSE305L quiz on module 3 monday', tallest: 0.2).isStudy, isTrue);
+    expect(
+      check('BCSE305L quiz on module 3 monday', tallest: 0.2).isStudy,
+      isTrue,
+    );
     // a long lecture page mentioning "me:" is not a meme
     expect(check('$long me: ok').isStudy, isTrue);
   });
@@ -201,14 +207,14 @@ void main() {
             .reasonRuleIds,
         ['R-F9'],
       );
-      expect(
-        check('important test tomorrow sir').isStudy,
-        isFalse,
-      );
+      expect(check('important test tomorrow sir').isStudy, isFalse);
       expect(check('BCSE305L quiz is on monday morning').isStudy, isTrue);
       expect(
-        check('quiz on monday', source: IngestSource.camera, window: true)
-            .isStudy,
+        check(
+          'quiz on monday',
+          source: IngestSource.camera,
+          window: true,
+        ).isStudy,
         isTrue,
       );
     });
