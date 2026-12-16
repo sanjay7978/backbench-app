@@ -35,6 +35,18 @@ void main() {
     expect(r.sessions, base.sessions);
   });
 
+  test('semester start: none without date-only lines', () {
+    final r = parseVtopTimetable(lines.skip(gridStart).join('\n'));
+    expect(r.semesterStart, isNull);
+  });
+
+  test('semester start: earliest date-only line, ignores date-times', () {
+    final r = parseVtopTimetable(
+      '${lines.join('\n')}\n05-Jan-2026\n01-Dec-2025 10:00\n31-Feb-2025',
+    );
+    expect(r.semesterStart, DateTime(2026, 1, 5));
+  });
+
   test('course list only', () {
     final r = parseVtopTimetable(lines.take(gridStart).join('\n'));
     expect(r.courses, base.courses);

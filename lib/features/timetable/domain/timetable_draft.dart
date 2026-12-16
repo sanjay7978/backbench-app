@@ -5,26 +5,33 @@ import '../parser/models.dart';
 class TimetableDraft {
   const TimetableDraft({
     this.semesterName,
+    this.semesterStart,
     this.courses = const [],
     this.sessions = const [],
   });
 
   factory TimetableDraft.fromParseResult(ParseResult r) => TimetableDraft(
     semesterName: r.semesterName,
+    semesterStart: r.semesterStart,
     courses: r.courses,
     sessions: r.sessions,
   );
 
   final String? semesterName;
+
+  /// Date only (midnight, local). Null when the paste had no attendance dates.
+  final DateTime? semesterStart;
   final List<ParsedCourse> courses;
   final List<ParsedSession> sessions;
 
   TimetableDraft copyWith({
     String? semesterName,
+    DateTime? semesterStart,
     List<ParsedCourse>? courses,
     List<ParsedSession>? sessions,
   }) => TimetableDraft(
     semesterName: semesterName ?? this.semesterName,
+    semesterStart: semesterStart ?? this.semesterStart,
     courses: courses ?? this.courses,
     sessions: sessions ?? this.sessions,
   );

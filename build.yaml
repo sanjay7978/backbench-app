@@ -5,3 +5,8 @@ targets:
         options:
           # Store DateTime as ISO-8601 text so rows are human-readable.
           store_date_time_values_as_text: true
+          # Used by `dart run drift_dev make-migrations`.
+          schema_dir: drift_schemas/
+          test_dir: test/drift/
+          databases:
+            default: lib/core/db/app_database.dart

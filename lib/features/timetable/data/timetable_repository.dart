@@ -42,6 +42,7 @@ class TimetableRepository {
         importedAt: Value(_now()),
         isActive: const Value(true),
         rawPaste: Value(rawPaste),
+        startDate: Value(draft.semesterStart),
       );
       if (existing == null) {
         semesterId = await _db.into(_db.semesters).insert(companion);

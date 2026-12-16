@@ -64,6 +64,7 @@ void main() {
     expect(r.courses.length, 11);
     expect(r.sessions.length, 29);
     expect(r.semesterName, 'Winter Semester 2026-27');
+    expect(r.semesterStart, DateTime(2026, 11, 2));
     expect(r.warnings, isEmpty);
     expect(r.sessions.every((s) => s.classId != null), isTrue);
   });

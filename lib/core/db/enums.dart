@@ -18,7 +18,8 @@ enum DocType {
 
 enum AssignSource { time, code, text, user }
 
-enum MediaStatus { auto, inbox, ignored }
+// pending = screenshot/WhatsApp image waiting for OCR sorting (M3).
+enum MediaStatus { auto, inbox, ignored, pending }
 
 enum DeadlineKind { quiz, da, presentation, lab, exam, other }
 

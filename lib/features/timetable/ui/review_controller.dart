@@ -55,6 +55,12 @@ class ReviewController extends Notifier<ReviewState> {
     warnings: state.warnings,
   );
 
+  void setSemesterStart(DateTime date) => _setDraft(
+    state.draft.copyWith(
+      semesterStart: DateTime(date.year, date.month, date.day),
+    ),
+  );
+
   void updateCourse(String code, ParsedCourse updated) {
     final d = state.draft;
     _setDraft(

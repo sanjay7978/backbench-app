@@ -7,5 +7,6 @@ final cellRe = RegExp(
 );
 final slotListRe = RegExp(r'^[A-Z]+\d+(\+[A-Z]+\d+)*$');
 final semesterRe = RegExp(r'^(Fall|Winter|Summer)\b.*Semester\b.*\d{4}');
+final dateOnlyRe = RegExp(r'^\d{2}-[A-Z][a-z]{2}-\d{4}$');
 final venueRe = RegExp(r'^[A-Z0-9]+$');
 final timeRe = RegExp(r'^(\d{1,2}):(\d{2})$');

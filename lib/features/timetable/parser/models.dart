@@ -136,18 +136,23 @@ class ParsedSession {
 class ParseResult {
   const ParseResult({
     this.semesterName,
+    this.semesterStart,
     this.courses = const [],
     this.sessions = const [],
     this.warnings = const [],
   });
 
   final String? semesterName;
+
+  /// Earliest date-only line (VTOP's attendance date column); date part only.
+  final DateTime? semesterStart;
   final List<ParsedCourse> courses;
   final List<ParsedSession> sessions;
   final List<String> warnings;
 
   Map<String, Object?> toJson() => {
     'semester_name': semesterName,
+    'semester_start': semesterStart?.toIso8601String().substring(0, 10),
     'courses': courses.map((c) => c.toJson()).toList(),
     'sessions': sessions.map((s) => s.toJson()).toList(),
     'warnings': warnings,
@@ -157,6 +162,7 @@ class ParseResult {
   bool operator ==(Object other) =>
       other is ParseResult &&
       other.semesterName == semesterName &&
+      other.semesterStart == semesterStart &&
       _listEq(other.courses, courses) &&
       _listEq(other.sessions, sessions) &&
       _listEq(other.warnings, warnings);
@@ -164,6 +170,7 @@ class ParseResult {
   @override
   int get hashCode => Object.hash(
     semesterName,
+    semesterStart,
     Object.hashAll(courses),
     Object.hashAll(sessions),
     Object.hashAll(warnings),

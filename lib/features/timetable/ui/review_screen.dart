@@ -146,6 +146,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     }
   }
 
+  Future<void> _pickSemesterStart() async {
+    final current = ref.read(reviewControllerProvider).draft.semesterStart;
+    final now = DateTime.now();
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: current ?? now,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 1, 12, 31),
+      helpText: 'Semester start date',
+    );
+    if (picked != null) {
+      ref.read(reviewControllerProvider.notifier).setSemesterStart(picked);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(reviewControllerProvider);
@@ -193,6 +208,10 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
               ),
               actions: const [SizedBox.shrink()], // banner needs >= 1 action
             ),
+          _SemesterStartRow(
+            start: state.draft.semesterStart,
+            onPick: _pickSemesterStart,
+          ),
           Expanded(
             child: TabBarView(
               controller: _tabs,
@@ -227,6 +246,59 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
             child: Text(replacing ? 'Replace semester' : 'Save'),
           ),
         ),
+      ),
+    );
+  }
+}
+
+const _monthNames = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+/// "Semester started: 2 Nov 2026", or a warning when the paste had no date.
+/// The scanner ignores photos before this date, so it matters.
+class _SemesterStartRow extends StatelessWidget {
+  const _SemesterStartRow({required this.start, required this.onPick});
+  final DateTime? start;
+  final VoidCallback onPick;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final s = start;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+      child: Row(
+        children: [
+          if (s == null)
+            Icon(Icons.warning_amber, size: 18, color: theme.colorScheme.error),
+          if (s == null) const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              s == null
+                  ? 'Semester start date not found. Set it so old photos are skipped.'
+                  : 'Semester started: ${s.day} ${_monthNames[s.month - 1]} ${s.year}',
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: s == null ? theme.colorScheme.error : null,
+              ),
+            ),
+          ),
+          TextButton(
+            onPressed: onPick,
+            child: Text(s == null ? 'Set date' : 'Edit'),
+          ),
+        ],
       ),
     );
   }

@@ -12,6 +12,9 @@ class Semesters extends Table {
   DateTimeColumn get importedAt => dateTime()();
   BoolColumn get isActive => boolean().withDefault(const Constant(false))();
   TextColumn get rawPaste => text().nullable()();
+  // Date-only values (midnight); added in schema v2.
+  DateTimeColumn get startDate => dateTime().nullable()();
+  DateTimeColumn get endDate => dateTime().nullable()();
 }
 
 class Courses extends Table {
@@ -69,6 +72,8 @@ class Periods extends Table {
   DateTimeColumn get endDate => dateTime()();
 }
 
+@TableIndex(name: 'media_items_status', columns: {#status})
+@TableIndex(name: 'media_items_class_taken', columns: {#classId, #takenAt})
 class MediaItems extends Table {
   /// Gallery asset id (we never copy the photo).
   TextColumn get assetId => text()();
@@ -85,6 +90,13 @@ class MediaItems extends Table {
   TextColumn get ocrText => text().nullable()();
   TextColumn get docType => textEnum<DocType>().nullable()();
   TextColumn get classId => text().nullable().references(
+    ClassSections,
+    #classId,
+    onDelete: KeyAction.setNull,
+  )();
+
+  /// Class we think this inbox item belongs to (shown as a chip).
+  TextColumn get suggestedClassId => text().nullable().references(
     ClassSections,
     #classId,
     onDelete: KeyAction.setNull,
@@ -127,4 +139,24 @@ class Deadlines extends Table {
       text().map(const IntListConverter()).withDefault(const Constant('[]'))();
   TextColumn get calendarEventId => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+}
+
+/// Small key/value store for app state (consent version, last scan time...).
+class AppKv extends Table {
+  TextColumn get key => text()();
+  TextColumn get value => text()();
+
+  @override
+  Set<Column> get primaryKey => {key};
+}
+
+/// Log of every assignment (scan or user), used for evals and priors.
+class AssignmentEvents extends Table {
+  IntColumn get id => integer().autoIncrement()();
+  TextColumn get assetId => text()();
+  TextColumn get fromClassId => text().nullable()();
+  TextColumn get toClassId => text().nullable()();
+  TextColumn get source => textEnum<AssignSource>()();
+  RealColumn get confidence => real().nullable()();
+  DateTimeColumn get at => dateTime()();
 }

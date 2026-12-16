@@ -69,6 +69,28 @@ class $SemestersTable extends Semesters
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _startDateMeta = const VerificationMeta(
+    'startDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> startDate = GeneratedColumn<DateTime>(
+    'start_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _endDateMeta = const VerificationMeta(
+    'endDate',
+  );
+  @override
+  late final GeneratedColumn<DateTime> endDate = GeneratedColumn<DateTime>(
+    'end_date',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -76,6 +98,8 @@ class $SemestersTable extends Semesters
     importedAt,
     isActive,
     rawPaste,
+    startDate,
+    endDate,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -120,6 +144,18 @@ class $SemestersTable extends Semesters
         rawPaste.isAcceptableOrUnknown(data['raw_paste']!, _rawPasteMeta),
       );
     }
+    if (data.containsKey('start_date')) {
+      context.handle(
+        _startDateMeta,
+        startDate.isAcceptableOrUnknown(data['start_date']!, _startDateMeta),
+      );
+    }
+    if (data.containsKey('end_date')) {
+      context.handle(
+        _endDateMeta,
+        endDate.isAcceptableOrUnknown(data['end_date']!, _endDateMeta),
+      );
+    }
     return context;
   }
 
@@ -149,6 +185,14 @@ class $SemestersTable extends Semesters
         DriftSqlType.string,
         data['${effectivePrefix}raw_paste'],
       ),
+      startDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}start_date'],
+      ),
+      endDate: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}end_date'],
+      ),
     );
   }
 
@@ -164,12 +208,16 @@ class Semester extends DataClass implements Insertable<Semester> {
   final DateTime importedAt;
   final bool isActive;
   final String? rawPaste;
+  final DateTime? startDate;
+  final DateTime? endDate;
   const Semester({
     required this.id,
     required this.name,
     required this.importedAt,
     required this.isActive,
     this.rawPaste,
+    this.startDate,
+    this.endDate,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -180,6 +228,12 @@ class Semester extends DataClass implements Insertable<Semester> {
     map['is_active'] = Variable<bool>(isActive);
     if (!nullToAbsent || rawPaste != null) {
       map['raw_paste'] = Variable<String>(rawPaste);
+    }
+    if (!nullToAbsent || startDate != null) {
+      map['start_date'] = Variable<DateTime>(startDate);
+    }
+    if (!nullToAbsent || endDate != null) {
+      map['end_date'] = Variable<DateTime>(endDate);
     }
     return map;
   }
@@ -193,6 +247,12 @@ class Semester extends DataClass implements Insertable<Semester> {
       rawPaste: rawPaste == null && nullToAbsent
           ? const Value.absent()
           : Value(rawPaste),
+      startDate: startDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(startDate),
+      endDate: endDate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(endDate),
     );
   }
 
@@ -207,6 +267,8 @@ class Semester extends DataClass implements Insertable<Semester> {
       importedAt: serializer.fromJson<DateTime>(json['importedAt']),
       isActive: serializer.fromJson<bool>(json['isActive']),
       rawPaste: serializer.fromJson<String?>(json['rawPaste']),
+      startDate: serializer.fromJson<DateTime?>(json['startDate']),
+      endDate: serializer.fromJson<DateTime?>(json['endDate']),
     );
   }
   @override
@@ -218,6 +280,8 @@ class Semester extends DataClass implements Insertable<Semester> {
       'importedAt': serializer.toJson<DateTime>(importedAt),
       'isActive': serializer.toJson<bool>(isActive),
       'rawPaste': serializer.toJson<String?>(rawPaste),
+      'startDate': serializer.toJson<DateTime?>(startDate),
+      'endDate': serializer.toJson<DateTime?>(endDate),
     };
   }
 
@@ -227,12 +291,16 @@ class Semester extends DataClass implements Insertable<Semester> {
     DateTime? importedAt,
     bool? isActive,
     Value<String?> rawPaste = const Value.absent(),
+    Value<DateTime?> startDate = const Value.absent(),
+    Value<DateTime?> endDate = const Value.absent(),
   }) => Semester(
     id: id ?? this.id,
     name: name ?? this.name,
     importedAt: importedAt ?? this.importedAt,
     isActive: isActive ?? this.isActive,
     rawPaste: rawPaste.present ? rawPaste.value : this.rawPaste,
+    startDate: startDate.present ? startDate.value : this.startDate,
+    endDate: endDate.present ? endDate.value : this.endDate,
   );
   Semester copyWithCompanion(SemestersCompanion data) {
     return Semester(
@@ -243,6 +311,8 @@ class Semester extends DataClass implements Insertable<Semester> {
           : this.importedAt,
       isActive: data.isActive.present ? data.isActive.value : this.isActive,
       rawPaste: data.rawPaste.present ? data.rawPaste.value : this.rawPaste,
+      startDate: data.startDate.present ? data.startDate.value : this.startDate,
+      endDate: data.endDate.present ? data.endDate.value : this.endDate,
     );
   }
 
@@ -253,13 +323,16 @@ class Semester extends DataClass implements Insertable<Semester> {
           ..write('name: $name, ')
           ..write('importedAt: $importedAt, ')
           ..write('isActive: $isActive, ')
-          ..write('rawPaste: $rawPaste')
+          ..write('rawPaste: $rawPaste, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, importedAt, isActive, rawPaste);
+  int get hashCode =>
+      Object.hash(id, name, importedAt, isActive, rawPaste, startDate, endDate);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -268,7 +341,9 @@ class Semester extends DataClass implements Insertable<Semester> {
           other.name == this.name &&
           other.importedAt == this.importedAt &&
           other.isActive == this.isActive &&
-          other.rawPaste == this.rawPaste);
+          other.rawPaste == this.rawPaste &&
+          other.startDate == this.startDate &&
+          other.endDate == this.endDate);
 }
 
 class SemestersCompanion extends UpdateCompanion<Semester> {
@@ -277,12 +352,16 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
   final Value<DateTime> importedAt;
   final Value<bool> isActive;
   final Value<String?> rawPaste;
+  final Value<DateTime?> startDate;
+  final Value<DateTime?> endDate;
   const SemestersCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.importedAt = const Value.absent(),
     this.isActive = const Value.absent(),
     this.rawPaste = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
   });
   SemestersCompanion.insert({
     this.id = const Value.absent(),
@@ -290,6 +369,8 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
     required DateTime importedAt,
     this.isActive = const Value.absent(),
     this.rawPaste = const Value.absent(),
+    this.startDate = const Value.absent(),
+    this.endDate = const Value.absent(),
   }) : name = Value(name),
        importedAt = Value(importedAt);
   static Insertable<Semester> custom({
@@ -298,6 +379,8 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
     Expression<DateTime>? importedAt,
     Expression<bool>? isActive,
     Expression<String>? rawPaste,
+    Expression<DateTime>? startDate,
+    Expression<DateTime>? endDate,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -305,6 +388,8 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
       if (importedAt != null) 'imported_at': importedAt,
       if (isActive != null) 'is_active': isActive,
       if (rawPaste != null) 'raw_paste': rawPaste,
+      if (startDate != null) 'start_date': startDate,
+      if (endDate != null) 'end_date': endDate,
     });
   }
 
@@ -314,6 +399,8 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
     Value<DateTime>? importedAt,
     Value<bool>? isActive,
     Value<String?>? rawPaste,
+    Value<DateTime?>? startDate,
+    Value<DateTime?>? endDate,
   }) {
     return SemestersCompanion(
       id: id ?? this.id,
@@ -321,6 +408,8 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
       importedAt: importedAt ?? this.importedAt,
       isActive: isActive ?? this.isActive,
       rawPaste: rawPaste ?? this.rawPaste,
+      startDate: startDate ?? this.startDate,
+      endDate: endDate ?? this.endDate,
     );
   }
 
@@ -342,6 +431,12 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
     if (rawPaste.present) {
       map['raw_paste'] = Variable<String>(rawPaste.value);
     }
+    if (startDate.present) {
+      map['start_date'] = Variable<DateTime>(startDate.value);
+    }
+    if (endDate.present) {
+      map['end_date'] = Variable<DateTime>(endDate.value);
+    }
     return map;
   }
 
@@ -352,7 +447,9 @@ class SemestersCompanion extends UpdateCompanion<Semester> {
           ..write('name: $name, ')
           ..write('importedAt: $importedAt, ')
           ..write('isActive: $isActive, ')
-          ..write('rawPaste: $rawPaste')
+          ..write('rawPaste: $rawPaste, ')
+          ..write('startDate: $startDate, ')
+          ..write('endDate: $endDate')
           ..write(')'))
         .toString();
   }
@@ -2313,6 +2410,20 @@ class $MediaItemsTable extends MediaItems
       'REFERENCES class_sections (class_id) ON DELETE SET NULL',
     ),
   );
+  static const VerificationMeta _suggestedClassIdMeta = const VerificationMeta(
+    'suggestedClassId',
+  );
+  @override
+  late final GeneratedColumn<String> suggestedClassId = GeneratedColumn<String>(
+    'suggested_class_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES class_sections (class_id) ON DELETE SET NULL',
+    ),
+  );
   static const VerificationMeta _assignConfidenceMeta = const VerificationMeta(
     'assignConfidence',
   );
@@ -2394,6 +2505,7 @@ class $MediaItemsTable extends MediaItems
     ocrText,
     docType,
     classId,
+    suggestedClassId,
     assignConfidence,
     assignSource,
     status,
@@ -2494,6 +2606,15 @@ class $MediaItemsTable extends MediaItems
       context.handle(
         _classIdMeta,
         classId.isAcceptableOrUnknown(data['class_id']!, _classIdMeta),
+      );
+    }
+    if (data.containsKey('suggested_class_id')) {
+      context.handle(
+        _suggestedClassIdMeta,
+        suggestedClassId.isAcceptableOrUnknown(
+          data['suggested_class_id']!,
+          _suggestedClassIdMeta,
+        ),
       );
     }
     if (data.containsKey('assign_confidence')) {
@@ -2598,6 +2719,10 @@ class $MediaItemsTable extends MediaItems
         DriftSqlType.string,
         data['${effectivePrefix}class_id'],
       ),
+      suggestedClassId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}suggested_class_id'],
+      ),
       assignConfidence: attachedDatabase.typeMapping.read(
         DriftSqlType.double,
         data['${effectivePrefix}assign_confidence'],
@@ -2668,6 +2793,9 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
   final String? ocrText;
   final DocType? docType;
   final String? classId;
+
+  /// Class we think this inbox item belongs to (shown as a chip).
+  final String? suggestedClassId;
   final double? assignConfidence;
   final AssignSource? assignSource;
   final MediaStatus status;
@@ -2689,6 +2817,7 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     this.ocrText,
     this.docType,
     this.classId,
+    this.suggestedClassId,
     this.assignConfidence,
     this.assignSource,
     required this.status,
@@ -2740,6 +2869,9 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     }
     if (!nullToAbsent || classId != null) {
       map['class_id'] = Variable<String>(classId);
+    }
+    if (!nullToAbsent || suggestedClassId != null) {
+      map['suggested_class_id'] = Variable<String>(suggestedClassId);
     }
     if (!nullToAbsent || assignConfidence != null) {
       map['assign_confidence'] = Variable<double>(assignConfidence);
@@ -2802,6 +2934,9 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
       classId: classId == null && nullToAbsent
           ? const Value.absent()
           : Value(classId),
+      suggestedClassId: suggestedClassId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(suggestedClassId),
       assignConfidence: assignConfidence == null && nullToAbsent
           ? const Value.absent()
           : Value(assignConfidence),
@@ -2841,6 +2976,7 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
         serializer.fromJson<String?>(json['docType']),
       ),
       classId: serializer.fromJson<String?>(json['classId']),
+      suggestedClassId: serializer.fromJson<String?>(json['suggestedClassId']),
       assignConfidence: serializer.fromJson<double?>(json['assignConfidence']),
       assignSource: $MediaItemsTable.$converterassignSourcen.fromJson(
         serializer.fromJson<String?>(json['assignSource']),
@@ -2875,6 +3011,7 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
         $MediaItemsTable.$converterdocTypen.toJson(docType),
       ),
       'classId': serializer.toJson<String?>(classId),
+      'suggestedClassId': serializer.toJson<String?>(suggestedClassId),
       'assignConfidence': serializer.toJson<double?>(assignConfidence),
       'assignSource': serializer.toJson<String?>(
         $MediaItemsTable.$converterassignSourcen.toJson(assignSource),
@@ -2903,6 +3040,7 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     Value<String?> ocrText = const Value.absent(),
     Value<DocType?> docType = const Value.absent(),
     Value<String?> classId = const Value.absent(),
+    Value<String?> suggestedClassId = const Value.absent(),
     Value<double?> assignConfidence = const Value.absent(),
     Value<AssignSource?> assignSource = const Value.absent(),
     MediaStatus? status,
@@ -2924,6 +3062,9 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     ocrText: ocrText.present ? ocrText.value : this.ocrText,
     docType: docType.present ? docType.value : this.docType,
     classId: classId.present ? classId.value : this.classId,
+    suggestedClassId: suggestedClassId.present
+        ? suggestedClassId.value
+        : this.suggestedClassId,
     assignConfidence: assignConfidence.present
         ? assignConfidence.value
         : this.assignConfidence,
@@ -2955,6 +3096,9 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
       ocrText: data.ocrText.present ? data.ocrText.value : this.ocrText,
       docType: data.docType.present ? data.docType.value : this.docType,
       classId: data.classId.present ? data.classId.value : this.classId,
+      suggestedClassId: data.suggestedClassId.present
+          ? data.suggestedClassId.value
+          : this.suggestedClassId,
       assignConfidence: data.assignConfidence.present
           ? data.assignConfidence.value
           : this.assignConfidence,
@@ -2989,6 +3133,7 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
           ..write('ocrText: $ocrText, ')
           ..write('docType: $docType, ')
           ..write('classId: $classId, ')
+          ..write('suggestedClassId: $suggestedClassId, ')
           ..write('assignConfidence: $assignConfidence, ')
           ..write('assignSource: $assignSource, ')
           ..write('status: $status, ')
@@ -3000,7 +3145,7 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
   }
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     assetId,
     takenAt,
     source,
@@ -3015,13 +3160,14 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     ocrText,
     docType,
     classId,
+    suggestedClassId,
     assignConfidence,
     assignSource,
     status,
     userCorrected,
     note,
     lastSeenAt,
-  );
+  ]);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -3040,6 +3186,7 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
           other.ocrText == this.ocrText &&
           other.docType == this.docType &&
           other.classId == this.classId &&
+          other.suggestedClassId == this.suggestedClassId &&
           other.assignConfidence == this.assignConfidence &&
           other.assignSource == this.assignSource &&
           other.status == this.status &&
@@ -3063,6 +3210,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
   final Value<String?> ocrText;
   final Value<DocType?> docType;
   final Value<String?> classId;
+  final Value<String?> suggestedClassId;
   final Value<double?> assignConfidence;
   final Value<AssignSource?> assignSource;
   final Value<MediaStatus> status;
@@ -3085,6 +3233,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     this.ocrText = const Value.absent(),
     this.docType = const Value.absent(),
     this.classId = const Value.absent(),
+    this.suggestedClassId = const Value.absent(),
     this.assignConfidence = const Value.absent(),
     this.assignSource = const Value.absent(),
     this.status = const Value.absent(),
@@ -3108,6 +3257,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     this.ocrText = const Value.absent(),
     this.docType = const Value.absent(),
     this.classId = const Value.absent(),
+    this.suggestedClassId = const Value.absent(),
     this.assignConfidence = const Value.absent(),
     this.assignSource = const Value.absent(),
     this.status = const Value.absent(),
@@ -3132,6 +3282,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     Expression<String>? ocrText,
     Expression<String>? docType,
     Expression<String>? classId,
+    Expression<String>? suggestedClassId,
     Expression<double>? assignConfidence,
     Expression<String>? assignSource,
     Expression<String>? status,
@@ -3155,6 +3306,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
       if (ocrText != null) 'ocr_text': ocrText,
       if (docType != null) 'doc_type': docType,
       if (classId != null) 'class_id': classId,
+      if (suggestedClassId != null) 'suggested_class_id': suggestedClassId,
       if (assignConfidence != null) 'assign_confidence': assignConfidence,
       if (assignSource != null) 'assign_source': assignSource,
       if (status != null) 'status': status,
@@ -3180,6 +3332,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     Value<String?>? ocrText,
     Value<DocType?>? docType,
     Value<String?>? classId,
+    Value<String?>? suggestedClassId,
     Value<double?>? assignConfidence,
     Value<AssignSource?>? assignSource,
     Value<MediaStatus>? status,
@@ -3203,6 +3356,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
       ocrText: ocrText ?? this.ocrText,
       docType: docType ?? this.docType,
       classId: classId ?? this.classId,
+      suggestedClassId: suggestedClassId ?? this.suggestedClassId,
       assignConfidence: assignConfidence ?? this.assignConfidence,
       assignSource: assignSource ?? this.assignSource,
       status: status ?? this.status,
@@ -3262,6 +3416,9 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     if (classId.present) {
       map['class_id'] = Variable<String>(classId.value);
     }
+    if (suggestedClassId.present) {
+      map['suggested_class_id'] = Variable<String>(suggestedClassId.value);
+    }
     if (assignConfidence.present) {
       map['assign_confidence'] = Variable<double>(assignConfidence.value);
     }
@@ -3307,6 +3464,7 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
           ..write('ocrText: $ocrText, ')
           ..write('docType: $docType, ')
           ..write('classId: $classId, ')
+          ..write('suggestedClassId: $suggestedClassId, ')
           ..write('assignConfidence: $assignConfidence, ')
           ..write('assignSource: $assignSource, ')
           ..write('status: $status, ')
@@ -4087,6 +4245,670 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
   }
 }
 
+class $AppKvTable extends AppKv with TableInfo<$AppKvTable, AppKvData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AppKvTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _keyMeta = const VerificationMeta('key');
+  @override
+  late final GeneratedColumn<String> key = GeneratedColumn<String>(
+    'key',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _valueMeta = const VerificationMeta('value');
+  @override
+  late final GeneratedColumn<String> value = GeneratedColumn<String>(
+    'value',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, value];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'app_kv';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AppKvData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('key')) {
+      context.handle(
+        _keyMeta,
+        key.isAcceptableOrUnknown(data['key']!, _keyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_keyMeta);
+    }
+    if (data.containsKey('value')) {
+      context.handle(
+        _valueMeta,
+        value.isAcceptableOrUnknown(data['value']!, _valueMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_valueMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {key};
+  @override
+  AppKvData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AppKvData(
+      key: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}key'],
+      )!,
+      value: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}value'],
+      )!,
+    );
+  }
+
+  @override
+  $AppKvTable createAlias(String alias) {
+    return $AppKvTable(attachedDatabase, alias);
+  }
+}
+
+class AppKvData extends DataClass implements Insertable<AppKvData> {
+  final String key;
+  final String value;
+  const AppKvData({required this.key, required this.value});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['key'] = Variable<String>(key);
+    map['value'] = Variable<String>(value);
+    return map;
+  }
+
+  AppKvCompanion toCompanion(bool nullToAbsent) {
+    return AppKvCompanion(key: Value(key), value: Value(value));
+  }
+
+  factory AppKvData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AppKvData(
+      key: serializer.fromJson<String>(json['key']),
+      value: serializer.fromJson<String>(json['value']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'key': serializer.toJson<String>(key),
+      'value': serializer.toJson<String>(value),
+    };
+  }
+
+  AppKvData copyWith({String? key, String? value}) =>
+      AppKvData(key: key ?? this.key, value: value ?? this.value);
+  AppKvData copyWithCompanion(AppKvCompanion data) {
+    return AppKvData(
+      key: data.key.present ? data.key.value : this.key,
+      value: data.value.present ? data.value.value : this.value,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppKvData(')
+          ..write('key: $key, ')
+          ..write('value: $value')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(key, value);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AppKvData &&
+          other.key == this.key &&
+          other.value == this.value);
+}
+
+class AppKvCompanion extends UpdateCompanion<AppKvData> {
+  final Value<String> key;
+  final Value<String> value;
+  final Value<int> rowid;
+  const AppKvCompanion({
+    this.key = const Value.absent(),
+    this.value = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AppKvCompanion.insert({
+    required String key,
+    required String value,
+    this.rowid = const Value.absent(),
+  }) : key = Value(key),
+       value = Value(value);
+  static Insertable<AppKvData> custom({
+    Expression<String>? key,
+    Expression<String>? value,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (key != null) 'key': key,
+      if (value != null) 'value': value,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AppKvCompanion copyWith({
+    Value<String>? key,
+    Value<String>? value,
+    Value<int>? rowid,
+  }) {
+    return AppKvCompanion(
+      key: key ?? this.key,
+      value: value ?? this.value,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (key.present) {
+      map['key'] = Variable<String>(key.value);
+    }
+    if (value.present) {
+      map['value'] = Variable<String>(value.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AppKvCompanion(')
+          ..write('key: $key, ')
+          ..write('value: $value, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $AssignmentEventsTable extends AssignmentEvents
+    with TableInfo<$AssignmentEventsTable, AssignmentEvent> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AssignmentEventsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fromClassIdMeta = const VerificationMeta(
+    'fromClassId',
+  );
+  @override
+  late final GeneratedColumn<String> fromClassId = GeneratedColumn<String>(
+    'from_class_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _toClassIdMeta = const VerificationMeta(
+    'toClassId',
+  );
+  @override
+  late final GeneratedColumn<String> toClassId = GeneratedColumn<String>(
+    'to_class_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<AssignSource, String> source =
+      GeneratedColumn<String>(
+        'source',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<AssignSource>($AssignmentEventsTable.$convertersource);
+  static const VerificationMeta _confidenceMeta = const VerificationMeta(
+    'confidence',
+  );
+  @override
+  late final GeneratedColumn<double> confidence = GeneratedColumn<double>(
+    'confidence',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _atMeta = const VerificationMeta('at');
+  @override
+  late final GeneratedColumn<DateTime> at = GeneratedColumn<DateTime>(
+    'at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    assetId,
+    fromClassId,
+    toClassId,
+    source,
+    confidence,
+    at,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'assignment_events';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AssignmentEvent> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('from_class_id')) {
+      context.handle(
+        _fromClassIdMeta,
+        fromClassId.isAcceptableOrUnknown(
+          data['from_class_id']!,
+          _fromClassIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('to_class_id')) {
+      context.handle(
+        _toClassIdMeta,
+        toClassId.isAcceptableOrUnknown(data['to_class_id']!, _toClassIdMeta),
+      );
+    }
+    if (data.containsKey('confidence')) {
+      context.handle(
+        _confidenceMeta,
+        confidence.isAcceptableOrUnknown(data['confidence']!, _confidenceMeta),
+      );
+    }
+    if (data.containsKey('at')) {
+      context.handle(_atMeta, at.isAcceptableOrUnknown(data['at']!, _atMeta));
+    } else if (isInserting) {
+      context.missing(_atMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  AssignmentEvent map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AssignmentEvent(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      fromClassId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}from_class_id'],
+      ),
+      toClassId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}to_class_id'],
+      ),
+      source: $AssignmentEventsTable.$convertersource.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}source'],
+        )!,
+      ),
+      confidence: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}confidence'],
+      ),
+      at: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}at'],
+      )!,
+    );
+  }
+
+  @override
+  $AssignmentEventsTable createAlias(String alias) {
+    return $AssignmentEventsTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<AssignSource, String, String> $convertersource =
+      const EnumNameConverter<AssignSource>(AssignSource.values);
+}
+
+class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
+  final int id;
+  final String assetId;
+  final String? fromClassId;
+  final String? toClassId;
+  final AssignSource source;
+  final double? confidence;
+  final DateTime at;
+  const AssignmentEvent({
+    required this.id,
+    required this.assetId,
+    this.fromClassId,
+    this.toClassId,
+    required this.source,
+    this.confidence,
+    required this.at,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['asset_id'] = Variable<String>(assetId);
+    if (!nullToAbsent || fromClassId != null) {
+      map['from_class_id'] = Variable<String>(fromClassId);
+    }
+    if (!nullToAbsent || toClassId != null) {
+      map['to_class_id'] = Variable<String>(toClassId);
+    }
+    {
+      map['source'] = Variable<String>(
+        $AssignmentEventsTable.$convertersource.toSql(source),
+      );
+    }
+    if (!nullToAbsent || confidence != null) {
+      map['confidence'] = Variable<double>(confidence);
+    }
+    map['at'] = Variable<DateTime>(at);
+    return map;
+  }
+
+  AssignmentEventsCompanion toCompanion(bool nullToAbsent) {
+    return AssignmentEventsCompanion(
+      id: Value(id),
+      assetId: Value(assetId),
+      fromClassId: fromClassId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(fromClassId),
+      toClassId: toClassId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(toClassId),
+      source: Value(source),
+      confidence: confidence == null && nullToAbsent
+          ? const Value.absent()
+          : Value(confidence),
+      at: Value(at),
+    );
+  }
+
+  factory AssignmentEvent.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AssignmentEvent(
+      id: serializer.fromJson<int>(json['id']),
+      assetId: serializer.fromJson<String>(json['assetId']),
+      fromClassId: serializer.fromJson<String?>(json['fromClassId']),
+      toClassId: serializer.fromJson<String?>(json['toClassId']),
+      source: $AssignmentEventsTable.$convertersource.fromJson(
+        serializer.fromJson<String>(json['source']),
+      ),
+      confidence: serializer.fromJson<double?>(json['confidence']),
+      at: serializer.fromJson<DateTime>(json['at']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'assetId': serializer.toJson<String>(assetId),
+      'fromClassId': serializer.toJson<String?>(fromClassId),
+      'toClassId': serializer.toJson<String?>(toClassId),
+      'source': serializer.toJson<String>(
+        $AssignmentEventsTable.$convertersource.toJson(source),
+      ),
+      'confidence': serializer.toJson<double?>(confidence),
+      'at': serializer.toJson<DateTime>(at),
+    };
+  }
+
+  AssignmentEvent copyWith({
+    int? id,
+    String? assetId,
+    Value<String?> fromClassId = const Value.absent(),
+    Value<String?> toClassId = const Value.absent(),
+    AssignSource? source,
+    Value<double?> confidence = const Value.absent(),
+    DateTime? at,
+  }) => AssignmentEvent(
+    id: id ?? this.id,
+    assetId: assetId ?? this.assetId,
+    fromClassId: fromClassId.present ? fromClassId.value : this.fromClassId,
+    toClassId: toClassId.present ? toClassId.value : this.toClassId,
+    source: source ?? this.source,
+    confidence: confidence.present ? confidence.value : this.confidence,
+    at: at ?? this.at,
+  );
+  AssignmentEvent copyWithCompanion(AssignmentEventsCompanion data) {
+    return AssignmentEvent(
+      id: data.id.present ? data.id.value : this.id,
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      fromClassId: data.fromClassId.present
+          ? data.fromClassId.value
+          : this.fromClassId,
+      toClassId: data.toClassId.present ? data.toClassId.value : this.toClassId,
+      source: data.source.present ? data.source.value : this.source,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      at: data.at.present ? data.at.value : this.at,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AssignmentEvent(')
+          ..write('id: $id, ')
+          ..write('assetId: $assetId, ')
+          ..write('fromClassId: $fromClassId, ')
+          ..write('toClassId: $toClassId, ')
+          ..write('source: $source, ')
+          ..write('confidence: $confidence, ')
+          ..write('at: $at')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(id, assetId, fromClassId, toClassId, source, confidence, at);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AssignmentEvent &&
+          other.id == this.id &&
+          other.assetId == this.assetId &&
+          other.fromClassId == this.fromClassId &&
+          other.toClassId == this.toClassId &&
+          other.source == this.source &&
+          other.confidence == this.confidence &&
+          other.at == this.at);
+}
+
+class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
+  final Value<int> id;
+  final Value<String> assetId;
+  final Value<String?> fromClassId;
+  final Value<String?> toClassId;
+  final Value<AssignSource> source;
+  final Value<double?> confidence;
+  final Value<DateTime> at;
+  const AssignmentEventsCompanion({
+    this.id = const Value.absent(),
+    this.assetId = const Value.absent(),
+    this.fromClassId = const Value.absent(),
+    this.toClassId = const Value.absent(),
+    this.source = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.at = const Value.absent(),
+  });
+  AssignmentEventsCompanion.insert({
+    this.id = const Value.absent(),
+    required String assetId,
+    this.fromClassId = const Value.absent(),
+    this.toClassId = const Value.absent(),
+    required AssignSource source,
+    this.confidence = const Value.absent(),
+    required DateTime at,
+  }) : assetId = Value(assetId),
+       source = Value(source),
+       at = Value(at);
+  static Insertable<AssignmentEvent> custom({
+    Expression<int>? id,
+    Expression<String>? assetId,
+    Expression<String>? fromClassId,
+    Expression<String>? toClassId,
+    Expression<String>? source,
+    Expression<double>? confidence,
+    Expression<DateTime>? at,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (assetId != null) 'asset_id': assetId,
+      if (fromClassId != null) 'from_class_id': fromClassId,
+      if (toClassId != null) 'to_class_id': toClassId,
+      if (source != null) 'source': source,
+      if (confidence != null) 'confidence': confidence,
+      if (at != null) 'at': at,
+    });
+  }
+
+  AssignmentEventsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? assetId,
+    Value<String?>? fromClassId,
+    Value<String?>? toClassId,
+    Value<AssignSource>? source,
+    Value<double?>? confidence,
+    Value<DateTime>? at,
+  }) {
+    return AssignmentEventsCompanion(
+      id: id ?? this.id,
+      assetId: assetId ?? this.assetId,
+      fromClassId: fromClassId ?? this.fromClassId,
+      toClassId: toClassId ?? this.toClassId,
+      source: source ?? this.source,
+      confidence: confidence ?? this.confidence,
+      at: at ?? this.at,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (fromClassId.present) {
+      map['from_class_id'] = Variable<String>(fromClassId.value);
+    }
+    if (toClassId.present) {
+      map['to_class_id'] = Variable<String>(toClassId.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(
+        $AssignmentEventsTable.$convertersource.toSql(source.value),
+      );
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<double>(confidence.value);
+    }
+    if (at.present) {
+      map['at'] = Variable<DateTime>(at.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AssignmentEventsCompanion(')
+          ..write('id: $id, ')
+          ..write('assetId: $assetId, ')
+          ..write('fromClassId: $fromClassId, ')
+          ..write('toClassId: $toClassId, ')
+          ..write('source: $source, ')
+          ..write('confidence: $confidence, ')
+          ..write('at: $at')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -4097,6 +4919,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PeriodsTable periods = $PeriodsTable(this);
   late final $MediaItemsTable mediaItems = $MediaItemsTable(this);
   late final $DeadlinesTable deadlines = $DeadlinesTable(this);
+  late final $AppKvTable appKv = $AppKvTable(this);
+  late final $AssignmentEventsTable assignmentEvents = $AssignmentEventsTable(
+    this,
+  );
+  late final Index mediaItemsStatus = Index(
+    'media_items_status',
+    'CREATE INDEX media_items_status ON media_items (status)',
+  );
+  late final Index mediaItemsClassTaken = Index(
+    'media_items_class_taken',
+    'CREATE INDEX media_items_class_taken ON media_items (class_id, taken_at)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -4109,6 +4943,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     periods,
     mediaItems,
     deadlines,
+    appKv,
+    assignmentEvents,
+    mediaItemsStatus,
+    mediaItemsClassTaken,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -4159,6 +4997,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         'class_sections',
         limitUpdateKind: UpdateKind.delete,
       ),
+      result: [TableUpdate('media_items', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
       result: [TableUpdate('deadlines', kind: UpdateKind.update)],
     ),
     WritePropagation(
@@ -4180,6 +5025,8 @@ typedef $$SemestersTableCreateCompanionBuilder = SemestersCompanion Function({
   required DateTime importedAt,
   Value<bool> isActive,
   Value<String?> rawPaste,
+  Value<DateTime?> startDate,
+  Value<DateTime?> endDate,
 });
 typedef $$SemestersTableUpdateCompanionBuilder = SemestersCompanion Function({
   Value<int> id,
@@ -4187,6 +5034,8 @@ typedef $$SemestersTableUpdateCompanionBuilder = SemestersCompanion Function({
   Value<DateTime> importedAt,
   Value<bool> isActive,
   Value<String?> rawPaste,
+  Value<DateTime?> startDate,
+  Value<DateTime?> endDate,
 });
 
 final class $$SemestersTableReferences
@@ -4299,6 +5148,16 @@ class $$SemestersTableFilterComposer
 
   ColumnFilters<String> get rawPaste => $composableBuilder(
     column: $table.rawPaste,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -4436,6 +5295,16 @@ class $$SemestersTableOrderingComposer
     column: $table.rawPaste,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<DateTime> get startDate => $composableBuilder(
+    column: $table.startDate,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get endDate => $composableBuilder(
+    column: $table.endDate,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SemestersTableAnnotationComposer
@@ -4463,6 +5332,12 @@ class $$SemestersTableAnnotationComposer
 
   GeneratedColumn<String> get rawPaste =>
       $composableBuilder(column: $table.rawPaste, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get startDate =>
+      $composableBuilder(column: $table.startDate, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get endDate =>
+      $composableBuilder(column: $table.endDate, builder: (column) => column);
 
   Expression<T> coursesRefs<T extends Object>(
     Expression<T> Function($$CoursesTableAnnotationComposer a) f,
@@ -4603,12 +5478,16 @@ class $$SemestersTableTableManager
                 Value<DateTime> importedAt = const Value.absent(),
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> rawPaste = const Value.absent(),
+                Value<DateTime?> startDate = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
               }) => SemestersCompanion(
                 id: id,
                 name: name,
                 importedAt: importedAt,
                 isActive: isActive,
                 rawPaste: rawPaste,
+                startDate: startDate,
+                endDate: endDate,
               ),
           createCompanionCallback:
               ({
@@ -4617,12 +5496,16 @@ class $$SemestersTableTableManager
                 required DateTime importedAt,
                 Value<bool> isActive = const Value.absent(),
                 Value<String?> rawPaste = const Value.absent(),
+                Value<DateTime?> startDate = const Value.absent(),
+                Value<DateTime?> endDate = const Value.absent(),
               }) => SemestersCompanion.insert(
                 id: id,
                 name: name,
                 importedAt: importedAt,
                 isActive: isActive,
                 rawPaste: rawPaste,
+                startDate: startDate,
+                endDate: endDate,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -5116,23 +5999,6 @@ final class $$ClassSectionsTableReferences
     );
   }
 
-  static MultiTypedResultKey<$MediaItemsTable, List<MediaItem>>
-  _mediaItemsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
-    db.mediaItems,
-    aliasName: 'class_sections__class_id__media_items__class_id',
-  );
-
-  $$MediaItemsTableProcessedTableManager get mediaItemsRefs {
-    final manager = $$MediaItemsTableTableManager($_db, $_db.mediaItems).filter(
-      (f) => f.classId.classId.sqlEquals($_itemColumn<String>('class_id')!),
-    );
-
-    final cache = $_typedResult.readTableOrNull(_mediaItemsRefsTable($_db));
-    return ProcessedTableManager(
-      manager.$state.copyWith(prefetchedData: cache),
-    );
-  }
-
   static MultiTypedResultKey<$DeadlinesTable, List<Deadline>>
   _deadlinesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.deadlines,
@@ -5230,31 +6096,6 @@ class $$ClassSectionsTableFilterComposer
           }) => $$SessionsTableFilterComposer(
             $db: $db,
             $table: $db.sessions,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
-  Expression<bool> mediaItemsRefs(
-    Expression<bool> Function($$MediaItemsTableFilterComposer f) f,
-  ) {
-    final $$MediaItemsTableFilterComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.classId,
-      referencedTable: $db.mediaItems,
-      getReferencedColumn: (t) => t.classId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$MediaItemsTableFilterComposer(
-            $db: $db,
-            $table: $db.mediaItems,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5430,31 +6271,6 @@ class $$ClassSectionsTableAnnotationComposer
     return f(composer);
   }
 
-  Expression<T> mediaItemsRefs<T extends Object>(
-    Expression<T> Function($$MediaItemsTableAnnotationComposer a) f,
-  ) {
-    final $$MediaItemsTableAnnotationComposer composer = $composerBuilder(
-      composer: this,
-      getCurrentColumn: (t) => t.classId,
-      referencedTable: $db.mediaItems,
-      getReferencedColumn: (t) => t.classId,
-      builder:
-          (
-            joinBuilder, {
-            $addJoinBuilderToRootComposer,
-            $removeJoinBuilderFromRootComposer,
-          }) => $$MediaItemsTableAnnotationComposer(
-            $db: $db,
-            $table: $db.mediaItems,
-            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
-            joinBuilder: joinBuilder,
-            $removeJoinBuilderFromRootComposer:
-                $removeJoinBuilderFromRootComposer,
-          ),
-    );
-    return f(composer);
-  }
-
   Expression<T> deadlinesRefs<T extends Object>(
     Expression<T> Function($$DeadlinesTableAnnotationComposer a) f,
   ) {
@@ -5497,7 +6313,6 @@ class $$ClassSectionsTableTableManager
           PrefetchHooks Function({
             bool semesterId,
             bool sessionsRefs,
-            bool mediaItemsRefs,
             bool deadlinesRefs,
           })
         > {
@@ -5564,14 +6379,12 @@ class $$ClassSectionsTableTableManager
               ({
                 semesterId = false,
                 sessionsRefs = false,
-                mediaItemsRefs = false,
                 deadlinesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (sessionsRefs) db.sessions,
-                    if (mediaItemsRefs) db.mediaItems,
                     if (deadlinesRefs) db.deadlines,
                   ],
                   addJoins:
@@ -5626,26 +6439,6 @@ class $$ClassSectionsTableTableManager
                           referencedColumn: 'class_id',
                           typedResults: items,
                         ),
-                      if (mediaItemsRefs)
-                        await $_getPrefetchedDataByColumns<
-                          ClassSection,
-                          $ClassSectionsTable,
-                          MediaItem,
-                          $MediaItemsTable
-                        >(
-                          currentTable: table,
-                          referencedTable: $$ClassSectionsTableReferences
-                              ._mediaItemsRefsTable(db),
-                          managerFromTypedResult: (p0) =>
-                              $$ClassSectionsTableReferences(
-                                db,
-                                table,
-                                p0,
-                              ).mediaItemsRefs,
-                          currentColumn: 'class_id',
-                          referencedColumn: 'class_id',
-                          typedResults: items,
-                        ),
                       if (deadlinesRefs)
                         await $_getPrefetchedDataByColumns<
                           ClassSection,
@@ -5689,7 +6482,6 @@ typedef $$ClassSectionsTableProcessedTableManager =
       PrefetchHooks Function({
         bool semesterId,
         bool sessionsRefs,
-        bool mediaItemsRefs,
         bool deadlinesRefs,
       })
     >;
@@ -6523,6 +7315,7 @@ typedef $$MediaItemsTableCreateCompanionBuilder = MediaItemsCompanion Function({
   Value<String?> ocrText,
   Value<DocType?> docType,
   Value<String?> classId,
+  Value<String?> suggestedClassId,
   Value<double?> assignConfidence,
   Value<AssignSource?> assignSource,
   Value<MediaStatus> status,
@@ -6546,6 +7339,7 @@ typedef $$MediaItemsTableUpdateCompanionBuilder = MediaItemsCompanion Function({
   Value<String?> ocrText,
   Value<DocType?> docType,
   Value<String?> classId,
+  Value<String?> suggestedClassId,
   Value<double?> assignConfidence,
   Value<AssignSource?> assignSource,
   Value<MediaStatus> status,
@@ -6570,6 +7364,24 @@ final class $$MediaItemsTableReferences
       $_db.classSections,
     ).filter((f) => f.classId.sqlEquals($_column));
     final item = $_typedResult.readTableOrNull(_classIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ClassSectionsTable _suggestedClassIdTable(_$AppDatabase db) => db
+      .classSections
+      .createAlias('media_items__suggested_class_id__class_sections__class_id');
+
+  $$ClassSectionsTableProcessedTableManager? get suggestedClassId {
+    final $_column = $_itemColumn<String>('suggested_class_id');
+    if ($_column == null) return null;
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_suggestedClassIdTable($_db));
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
@@ -6707,6 +7519,29 @@ class $$MediaItemsTableFilterComposer
     final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableFilterComposer get suggestedClassId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.suggestedClassId,
       referencedTable: $db.classSections,
       getReferencedColumn: (t) => t.classId,
       builder:
@@ -6878,6 +7713,29 @@ class $$MediaItemsTableOrderingComposer
     );
     return composer;
   }
+
+  $$ClassSectionsTableOrderingComposer get suggestedClassId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.suggestedClassId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
 }
 
 class $$MediaItemsTableAnnotationComposer
@@ -6984,6 +7842,29 @@ class $$MediaItemsTableAnnotationComposer
     return composer;
   }
 
+  $$ClassSectionsTableAnnotationComposer get suggestedClassId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.suggestedClassId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   Expression<T> deadlinesRefs<T extends Object>(
     Expression<T> Function($$DeadlinesTableAnnotationComposer a) f,
   ) {
@@ -7023,7 +7904,11 @@ class $$MediaItemsTableTableManager
           $$MediaItemsTableUpdateCompanionBuilder,
           (MediaItem, $$MediaItemsTableReferences),
           MediaItem,
-          PrefetchHooks Function({bool classId, bool deadlinesRefs})
+          PrefetchHooks Function({
+            bool classId,
+            bool suggestedClassId,
+            bool deadlinesRefs,
+          })
         > {
   $$MediaItemsTableTableManager(_$AppDatabase db, $MediaItemsTable table)
     : super(
@@ -7052,6 +7937,7 @@ class $$MediaItemsTableTableManager
                 Value<String?> ocrText = const Value.absent(),
                 Value<DocType?> docType = const Value.absent(),
                 Value<String?> classId = const Value.absent(),
+                Value<String?> suggestedClassId = const Value.absent(),
                 Value<double?> assignConfidence = const Value.absent(),
                 Value<AssignSource?> assignSource = const Value.absent(),
                 Value<MediaStatus> status = const Value.absent(),
@@ -7074,6 +7960,7 @@ class $$MediaItemsTableTableManager
                 ocrText: ocrText,
                 docType: docType,
                 classId: classId,
+                suggestedClassId: suggestedClassId,
                 assignConfidence: assignConfidence,
                 assignSource: assignSource,
                 status: status,
@@ -7098,6 +7985,7 @@ class $$MediaItemsTableTableManager
                 Value<String?> ocrText = const Value.absent(),
                 Value<DocType?> docType = const Value.absent(),
                 Value<String?> classId = const Value.absent(),
+                Value<String?> suggestedClassId = const Value.absent(),
                 Value<double?> assignConfidence = const Value.absent(),
                 Value<AssignSource?> assignSource = const Value.absent(),
                 Value<MediaStatus> status = const Value.absent(),
@@ -7120,6 +8008,7 @@ class $$MediaItemsTableTableManager
                 ocrText: ocrText,
                 docType: docType,
                 classId: classId,
+                suggestedClassId: suggestedClassId,
                 assignConfidence: assignConfidence,
                 assignSource: assignSource,
                 status: status,
@@ -7136,66 +8025,82 @@ class $$MediaItemsTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({classId = false, deadlinesRefs = false}) {
-            return PrefetchHooks(
-              db: db,
-              explicitlyWatchedTables: [if (deadlinesRefs) db.deadlines],
-              addJoins:
-                  <
-                    T extends TableManagerState<
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic,
-                      dynamic
-                    >
-                  >(state) {
-                    if (classId) {
-                      state = state.withJoin(
-                        currentTable: table,
-                        currentColumn: table.classId,
-                        referencedTable: $$MediaItemsTableReferences
-                            ._classIdTable(db),
-                        referencedColumn: $$MediaItemsTableReferences
-                            ._classIdTable(db)
-                            .classId,
-                      ) as T;
-                    }
+          prefetchHooksCallback:
+              ({
+                classId = false,
+                suggestedClassId = false,
+                deadlinesRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [if (deadlinesRefs) db.deadlines],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (classId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.classId,
+                            referencedTable: $$MediaItemsTableReferences
+                                ._classIdTable(db),
+                            referencedColumn: $$MediaItemsTableReferences
+                                ._classIdTable(db)
+                                .classId,
+                          ) as T;
+                        }
+                        if (suggestedClassId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.suggestedClassId,
+                            referencedTable: $$MediaItemsTableReferences
+                                ._suggestedClassIdTable(db),
+                            referencedColumn: $$MediaItemsTableReferences
+                                ._suggestedClassIdTable(db)
+                                .classId,
+                          ) as T;
+                        }
 
-                    return state;
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (deadlinesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MediaItem,
+                          $MediaItemsTable,
+                          Deadline,
+                          $DeadlinesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MediaItemsTableReferences
+                              ._deadlinesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MediaItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).deadlinesRefs,
+                          currentColumn: 'asset_id',
+                          referencedColumn: 'source_media_id',
+                          typedResults: items,
+                        ),
+                    ];
                   },
-              getPrefetchedDataCallback: (items) async {
-                return [
-                  if (deadlinesRefs)
-                    await $_getPrefetchedDataByColumns<
-                      MediaItem,
-                      $MediaItemsTable,
-                      Deadline,
-                      $DeadlinesTable
-                    >(
-                      currentTable: table,
-                      referencedTable: $$MediaItemsTableReferences
-                          ._deadlinesRefsTable(db),
-                      managerFromTypedResult: (p0) =>
-                          $$MediaItemsTableReferences(
-                            db,
-                            table,
-                            p0,
-                          ).deadlinesRefs,
-                      currentColumn: 'asset_id',
-                      referencedColumn: 'source_media_id',
-                      typedResults: items,
-                    ),
-                ];
+                );
               },
-            );
-          },
         ),
       );
 }
@@ -7212,7 +8117,11 @@ typedef $$MediaItemsTableProcessedTableManager =
       $$MediaItemsTableUpdateCompanionBuilder,
       (MediaItem, $$MediaItemsTableReferences),
       MediaItem,
-      PrefetchHooks Function({bool classId, bool deadlinesRefs})
+      PrefetchHooks Function({
+        bool classId,
+        bool suggestedClassId,
+        bool deadlinesRefs,
+      })
     >;
 typedef $$DeadlinesTableCreateCompanionBuilder = DeadlinesCompanion Function({
   Value<int> id,
@@ -7766,6 +8675,391 @@ typedef $$DeadlinesTableProcessedTableManager =
       Deadline,
       PrefetchHooks Function({bool classId, bool sourceMediaId})
     >;
+typedef $$AppKvTableCreateCompanionBuilder = AppKvCompanion Function({
+  required String key,
+  required String value,
+  Value<int> rowid,
+});
+typedef $$AppKvTableUpdateCompanionBuilder = AppKvCompanion Function({
+  Value<String> key,
+  Value<String> value,
+  Value<int> rowid,
+});
+
+class $$AppKvTableFilterComposer extends Composer<_$AppDatabase, $AppKvTable> {
+  $$AppKvTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AppKvTableOrderingComposer
+    extends Composer<_$AppDatabase, $AppKvTable> {
+  $$AppKvTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get key => $composableBuilder(
+    column: $table.key,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get value => $composableBuilder(
+    column: $table.value,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AppKvTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AppKvTable> {
+  $$AppKvTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get key =>
+      $composableBuilder(column: $table.key, builder: (column) => column);
+
+  GeneratedColumn<String> get value =>
+      $composableBuilder(column: $table.value, builder: (column) => column);
+}
+
+class $$AppKvTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AppKvTable,
+          AppKvData,
+          $$AppKvTableFilterComposer,
+          $$AppKvTableOrderingComposer,
+          $$AppKvTableAnnotationComposer,
+          $$AppKvTableCreateCompanionBuilder,
+          $$AppKvTableUpdateCompanionBuilder,
+          (AppKvData, BaseReferences<_$AppDatabase, $AppKvTable, AppKvData>),
+          AppKvData,
+          PrefetchHooks Function()
+        > {
+  $$AppKvTableTableManager(_$AppDatabase db, $AppKvTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AppKvTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AppKvTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AppKvTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> key = const Value.absent(),
+            Value<String> value = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => AppKvCompanion(key: key, value: value, rowid: rowid),
+          createCompanionCallback: ({
+            required String key,
+            required String value,
+            Value<int> rowid = const Value.absent(),
+          }) => AppKvCompanion.insert(key: key, value: value, rowid: rowid),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AppKvTable, AppKvData>(table),
+                  BaseReferences<_$AppDatabase, $AppKvTable, AppKvData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AppKvTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AppKvTable,
+      AppKvData,
+      $$AppKvTableFilterComposer,
+      $$AppKvTableOrderingComposer,
+      $$AppKvTableAnnotationComposer,
+      $$AppKvTableCreateCompanionBuilder,
+      $$AppKvTableUpdateCompanionBuilder,
+      (AppKvData, BaseReferences<_$AppDatabase, $AppKvTable, AppKvData>),
+      AppKvData,
+      PrefetchHooks Function()
+    >;
+typedef $$AssignmentEventsTableCreateCompanionBuilder =
+    AssignmentEventsCompanion Function({
+      Value<int> id,
+      required String assetId,
+      Value<String?> fromClassId,
+      Value<String?> toClassId,
+      required AssignSource source,
+      Value<double?> confidence,
+      required DateTime at,
+    });
+typedef $$AssignmentEventsTableUpdateCompanionBuilder =
+    AssignmentEventsCompanion Function({
+      Value<int> id,
+      Value<String> assetId,
+      Value<String?> fromClassId,
+      Value<String?> toClassId,
+      Value<AssignSource> source,
+      Value<double?> confidence,
+      Value<DateTime> at,
+    });
+
+class $$AssignmentEventsTableFilterComposer
+    extends Composer<_$AppDatabase, $AssignmentEventsTable> {
+  $$AssignmentEventsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get fromClassId => $composableBuilder(
+    column: $table.fromClassId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get toClassId => $composableBuilder(
+    column: $table.toClassId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<AssignSource, AssignSource, String>
+  get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$AssignmentEventsTableOrderingComposer
+    extends Composer<_$AppDatabase, $AssignmentEventsTable> {
+  $$AssignmentEventsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get fromClassId => $composableBuilder(
+    column: $table.fromClassId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get toClassId => $composableBuilder(
+    column: $table.toClassId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get at => $composableBuilder(
+    column: $table.at,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$AssignmentEventsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AssignmentEventsTable> {
+  $$AssignmentEventsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get assetId =>
+      $composableBuilder(column: $table.assetId, builder: (column) => column);
+
+  GeneratedColumn<String> get fromClassId => $composableBuilder(
+    column: $table.fromClassId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get toClassId =>
+      $composableBuilder(column: $table.toClassId, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<AssignSource, String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<double> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get at =>
+      $composableBuilder(column: $table.at, builder: (column) => column);
+}
+
+class $$AssignmentEventsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AssignmentEventsTable,
+          AssignmentEvent,
+          $$AssignmentEventsTableFilterComposer,
+          $$AssignmentEventsTableOrderingComposer,
+          $$AssignmentEventsTableAnnotationComposer,
+          $$AssignmentEventsTableCreateCompanionBuilder,
+          $$AssignmentEventsTableUpdateCompanionBuilder,
+          (
+            AssignmentEvent,
+            BaseReferences<
+              _$AppDatabase,
+              $AssignmentEventsTable,
+              AssignmentEvent
+            >,
+          ),
+          AssignmentEvent,
+          PrefetchHooks Function()
+        > {
+  $$AssignmentEventsTableTableManager(
+    _$AppDatabase db,
+    $AssignmentEventsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AssignmentEventsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AssignmentEventsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AssignmentEventsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> assetId = const Value.absent(),
+                Value<String?> fromClassId = const Value.absent(),
+                Value<String?> toClassId = const Value.absent(),
+                Value<AssignSource> source = const Value.absent(),
+                Value<double?> confidence = const Value.absent(),
+                Value<DateTime> at = const Value.absent(),
+              }) => AssignmentEventsCompanion(
+                id: id,
+                assetId: assetId,
+                fromClassId: fromClassId,
+                toClassId: toClassId,
+                source: source,
+                confidence: confidence,
+                at: at,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required String assetId,
+                Value<String?> fromClassId = const Value.absent(),
+                Value<String?> toClassId = const Value.absent(),
+                required AssignSource source,
+                Value<double?> confidence = const Value.absent(),
+                required DateTime at,
+              }) => AssignmentEventsCompanion.insert(
+                id: id,
+                assetId: assetId,
+                fromClassId: fromClassId,
+                toClassId: toClassId,
+                source: source,
+                confidence: confidence,
+                at: at,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AssignmentEventsTable, AssignmentEvent>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $AssignmentEventsTable,
+                    AssignmentEvent
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$AssignmentEventsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AssignmentEventsTable,
+      AssignmentEvent,
+      $$AssignmentEventsTableFilterComposer,
+      $$AssignmentEventsTableOrderingComposer,
+      $$AssignmentEventsTableAnnotationComposer,
+      $$AssignmentEventsTableCreateCompanionBuilder,
+      $$AssignmentEventsTableUpdateCompanionBuilder,
+      (
+        AssignmentEvent,
+        BaseReferences<_$AppDatabase, $AssignmentEventsTable, AssignmentEvent>,
+      ),
+      AssignmentEvent,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -7784,4 +9078,8 @@ class $AppDatabaseManager {
       $$MediaItemsTableTableManager(_db, _db.mediaItems);
   $$DeadlinesTableTableManager get deadlines =>
       $$DeadlinesTableTableManager(_db, _db.deadlines);
+  $$AppKvTableTableManager get appKv =>
+      $$AppKvTableTableManager(_db, _db.appKv);
+  $$AssignmentEventsTableTableManager get assignmentEvents =>
+      $$AssignmentEventsTableTableManager(_db, _db.assignmentEvents);
 }

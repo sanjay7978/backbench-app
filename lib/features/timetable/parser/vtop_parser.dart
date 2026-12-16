@@ -26,6 +26,8 @@ ParseResult parseVtopTimetable(String raw) {
     }
   }
 
+  final semesterStart = _earliestDate(lines);
+
   var courses = _parseCourses(lines, warnings);
   final grid = _parseGrid(rawLines, warnings);
 
@@ -68,10 +70,46 @@ ParseResult parseVtopTimetable(String raw) {
   }
   return ParseResult(
     semesterName: semester,
+    semesterStart: semesterStart,
     courses: courses,
     sessions: sessions,
     warnings: warnings,
   );
+}
+
+const _months = {
+  'Jan': 1,
+  'Feb': 2,
+  'Mar': 3,
+  'Apr': 4,
+  'May': 5,
+  'Jun': 6,
+  'Jul': 7,
+  'Aug': 8,
+  'Sep': 9,
+  'Oct': 10,
+  'Nov': 11,
+  'Dec': 12,
+};
+
+/// Earliest date-only line like `02-Nov-2026` (date-times such as
+/// `01-Nov-2026 12:04` don't match the anchored regex).
+DateTime? _earliestDate(List<String> lines) {
+  DateTime? best;
+  for (final l in lines) {
+    if (!dateOnlyRe.hasMatch(l)) continue;
+    final month = _months[l.substring(3, 6)];
+    if (month == null) continue;
+    final d = DateTime(
+      int.parse(l.substring(7)),
+      month,
+      int.parse(l.substring(0, 2)),
+    );
+    // DateTime normalises impossible dates (31-Feb); reject those.
+    if (d.day != int.parse(l.substring(0, 2))) continue;
+    if (best == null || d.isBefore(best)) best = d;
+  }
+  return best;
 }
 
 bool _isCourseOrClassId(String l) =>

@@ -37,6 +37,7 @@ void main() {
     expect(sem.name, 'Winter Semester 2026-27');
     expect(sem.isActive, isTrue);
     expect(sem.rawPaste, paste);
+    expect(sem.startDate, DateTime(2026, 11, 2));
     final monday = await repo.sessionsForWeekday(1);
     expect(monday, isNotEmpty);
     expect(
