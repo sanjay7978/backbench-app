@@ -1,0 +1,123 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:photo_manager/photo_manager.dart';
+
+import '../model/gallery_asset.dart';
+import 'gallery_source.dart';
+
+/// Android implementation backed by the photo_manager plugin.
+class PhotoManagerSource implements GallerySource {
+  // We only ever read images, so only image permission is requested.
+  static const _option = PermissionRequestOption(
+    androidPermission: AndroidPermission(
+      type: RequestType.image,
+      mediaLocation: false,
+    ),
+  );
+
+  static GalleryPermission _map(PermissionState s) => switch (s) {
+    PermissionState.authorized => GalleryPermission.granted,
+    PermissionState.limited => GalleryPermission.limited,
+    _ => GalleryPermission.denied,
+  };
+
+  @override
+  Future<GalleryPermission> permission() async =>
+      _map(await PhotoManager.getPermissionState(requestOption: _option));
+
+  @override
+  Future<GalleryPermission> requestPermission() async =>
+      _map(await PhotoManager.requestPermissionExtend(requestOption: _option));
+
+  @override
+  Future<void> openSystemSettings() => PhotoManager.openSetting();
+
+  @override
+  Future<void> presentLimitedPicker() =>
+      PhotoManager.presentLimited(type: RequestType.image);
+
+  // Oldest first, so an interrupted scan can resume by date. createTimeCond
+  // is photo_manager's "created between min and max" filter; `after` is
+  // exclusive, so we start one second later (its resolution is seconds).
+  PMFilter _filter(DateTime? after) => FilterOptionGroup(
+    createTimeCond: DateTimeCond(
+      min: after?.add(const Duration(seconds: 1)) ?? DateTimeCond.zero,
+      max: DateTime.now().add(const Duration(days: 1)),
+    ),
+    orders: const [OrderOption(type: OrderOptionType.createDate, asc: true)],
+  );
+
+  @override
+  Future<int> countImages({DateTime? after}) => PhotoManager.getAssetCount(
+    filterOption: _filter(after),
+    type: RequestType.image,
+  );
+
+  @override
+  Future<List<GalleryAsset>> page({
+    required int page,
+    int size = 500,
+    DateTime? after,
+  }) async {
+    final list = await PhotoManager.getAssetListPaged(
+      page: page,
+      pageCount: size,
+      filterOption: _filter(after),
+      type: RequestType.image,
+    );
+    return [for (final e in list) _toAsset(e)];
+  }
+
+  GalleryAsset _toAsset(AssetEntity e) => GalleryAsset(
+    id: e.id,
+    // createDateTime is local time; the app stores/compares UTC.
+    createdAt: e.createDateTime.toUtc(),
+    // orientated* accounts for EXIF rotation (a portrait photo stored
+    // sideways), which matters for the screen-size check.
+    width: e.orientatedWidth,
+    height: e.orientatedHeight,
+    relativePath: e.relativePath, // Android only, e.g. "DCIM/Camera/"
+    title: e.title,
+    mimeType: e.mimeType,
+    isVideo: e.type == AssetType.video,
+  );
+
+  @override
+  Future<bool> exists(String id) async {
+    try {
+      final e = await AssetEntity.fromId(id);
+      return e != null && await e.exists;
+    } catch (err) {
+      debugPrint('exists($id) failed: $err');
+      // When unsure, say "exists": never delete a row because of an error.
+      return true;
+    }
+  }
+
+  @override
+  Future<Set<String>> existingIds(Iterable<String> ids) async {
+    final all = ids.toList();
+    final found = <String>{};
+    // photo_manager has no batch lookup; check in small parallel chunks.
+    for (var i = 0; i < all.length; i += 20) {
+      final chunk = all.skip(i).take(20);
+      final results = await Future.wait(chunk.map(exists));
+      var j = 0;
+      for (final id in chunk) {
+        if (results[j++]) found.add(id);
+      }
+    }
+    return found;
+  }
+
+  @override
+  Future<Uint8List?> thumbnail(String id, {int size = 256}) async {
+    final e = await AssetEntity.fromId(id);
+    return e?.thumbnailDataWithSize(ThumbnailSize.square(size));
+  }
+}
+
+/// Override in tests with a fake source.
+final gallerySourceProvider = Provider<GallerySource>(
+  (_) => PhotoManagerSource(),
+);

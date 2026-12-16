@@ -1,0 +1,354 @@
+// Walks the gallery (metadata only) and files photos using the timetable.
+// Pure orchestration: all gallery access goes through [GallerySource].
+
+import 'dart:ui' show Size;
+
+import 'package:drift/drift.dart' show Value;
+import 'package:timezone/timezone.dart' as tz;
+
+import '../../core/db/app_database.dart';
+import '../../core/db/app_kv.dart';
+import '../../core/db/enums.dart';
+import '../../core/time/ist.dart';
+import '../timetable/data/timetable_repository.dart';
+import '../timetable/domain/schedule.dart';
+import 'assign/time_assigner.dart';
+import 'filters/source_classifier.dart';
+import 'gallery/gallery_source.dart';
+import 'ingestion_repository.dart';
+import 'model/gallery_asset.dart';
+
+const kvConsentVersion = 'consent_version';
+const kvLastScanAt = 'last_scan_at'; // newest photo date seen (data cursor)
+const kvLastScanRunAt = 'last_scan_run_at'; // wall-clock time of the last scan
+
+/// With no semester start date we only look this far back.
+const fallbackScanDays = 120;
+
+enum ScanPhase { counting, scanning, cleaning, done }
+
+class ScanProgress {
+  const ScanProgress({
+    required this.phase,
+    this.processed = 0,
+    this.total = 0,
+    this.autoFiled = 0,
+    this.inbox = 0,
+    this.pending = 0,
+  });
+
+  final ScanPhase phase;
+  final int processed;
+  final int total;
+  final int autoFiled;
+  final int inbox;
+  final int pending;
+
+  @override
+  String toString() =>
+      'ScanProgress($phase $processed/$total auto=$autoFiled inbox=$inbox pending=$pending)';
+}
+
+class Scanner {
+  Scanner({
+    required this.gallery,
+    required this.db,
+    required this.repo,
+    required this.timetable,
+    DateTime Function()? clock,
+    this.deviceSize,
+    this.pageSize = 500,
+  }) : _now = clock ?? DateTime.now,
+       _kv = AppKvStore(db);
+
+  final GallerySource gallery;
+  final AppDatabase db;
+  final IngestionRepository repo;
+  final TimetableRepository timetable;
+  final DateTime Function() _now;
+  final AppKvStore _kv;
+
+  /// The phone's own screen size (screenshots match it exactly).
+  final Size? deviceSize;
+  final int pageSize;
+
+  /// First scan, or a re-scan after the timetable changed: everything since
+  /// the semester start. Safe to repeat (no duplicates).
+  // `async*` + `yield` make a Stream that emits progress as work happens.
+  Stream<ScanProgress> fullScan() async* {
+    final ctx = await _loadContext();
+    if (ctx == null) {
+      yield const ScanProgress(phase: ScanPhase.done);
+      return;
+    }
+    yield* _scan(ctx, ctx.fullAfter);
+  }
+
+  /// Only photos newer than the last scan. Falls back to a full scan the
+  /// first time.
+  Stream<ScanProgress> incrementalScan() async* {
+    final last = await _kv.getDateTime(kvLastScanAt);
+    if (last == null) {
+      yield* fullScan();
+      return;
+    }
+    final ctx = await _loadContext();
+    if (ctx == null) {
+      yield const ScanProgress(phase: ScanPhase.done);
+      return;
+    }
+    yield* _scan(ctx, last);
+  }
+
+  /// Removes our rows for photos deleted from the gallery. Returns how many.
+  Future<int> cleanup() async {
+    // With "selected photos only" access, unselected photos look deleted.
+    // Never delete rows on that guess.
+    if (await gallery.permission() != GalleryPermission.granted) return 0;
+    final stored = await repo.allAssetIds();
+    final missing = <String>[];
+    for (var i = 0; i < stored.length; i += 500) {
+      final chunk = stored.skip(i).take(500).toList();
+      final alive = await gallery.existingIds(chunk);
+      missing.addAll(chunk.where((id) => !alive.contains(id)));
+      await Future<void>.delayed(Duration.zero);
+    }
+    if (missing.isNotEmpty) await repo.deleteByIds(missing);
+    return missing.length;
+  }
+
+  Future<_Context?> _loadContext() async {
+    final t = await timetable.loadActive();
+    if (t == null) return null;
+    final periods = await (db.select(
+      db.periods,
+    )..where((p) => p.semesterId.equals(t.semester.id))).get();
+    final start = t.semester.startDate;
+    final DateTime fullAfter;
+    if (start != null) {
+      // Midnight IST of the start day, minus 1 s (the gallery filter is
+      // exclusive), so photos on the first day are included.
+      fullAfter = tz.TZDateTime(
+        ist,
+        start.year,
+        start.month,
+        start.day,
+      ).toUtc().subtract(const Duration(seconds: 1));
+    } else {
+      fullAfter = _now().subtract(const Duration(days: fallbackScanDays));
+    }
+    return _Context(
+      slots: t.classSlots(),
+      semesterStart: start,
+      pauses: [
+        for (final p in periods)
+          if (p.kind == PeriodKind.pause) DateRange(p.startDate, p.endDate),
+      ],
+      fullAfter: fullAfter,
+    );
+  }
+
+  Stream<ScanProgress> _scan(_Context ctx, DateTime after) async* {
+    yield const ScanProgress(phase: ScanPhase.counting);
+    final total = await gallery.countImages(after: after);
+    final device = deviceSize == null
+        ? null
+        : (deviceSize!.width.round(), deviceSize!.height.round());
+
+    var processed = 0, auto = 0, inbox = 0, pending = 0;
+    DateTime? newest;
+    ScanProgress progress() => ScanProgress(
+      phase: ScanPhase.scanning,
+      processed: processed,
+      total: total,
+      autoFiled: auto,
+      inbox: inbox,
+      pending: pending,
+    );
+    yield progress();
+
+    for (var page = 0; ; page++) {
+      final assets = await gallery.page(
+        page: page,
+        size: pageSize,
+        after: after,
+      );
+      if (assets.isEmpty) break;
+      // One transaction per page: fast, and a crash never leaves half a page.
+      await repo.inTransaction(() async {
+        final prev = await repo.mediaByIds(assets.map((a) => a.id));
+        for (final a in assets) {
+          if (newest == null || a.createdAt.isAfter(newest!)) {
+            newest = a.createdAt;
+          }
+          final status = await _process(a, prev[a.id], ctx, device);
+          switch (status) {
+            case MediaStatus.auto:
+              auto++;
+            case MediaStatus.inbox:
+              inbox++;
+            case MediaStatus.pending:
+              pending++;
+            case _:
+              break;
+          }
+        }
+      });
+      processed += assets.length;
+      yield progress();
+      if (assets.length < pageSize) break;
+      // Give the UI a turn to draw between pages.
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    // Move the cursor only now: an interrupted scan is simply redone.
+    // It is the newest *photo* date, not the wall clock, so photos that
+    // arrive later with older dates are not skipped by mistake.
+    if (newest != null) {
+      final old = await _kv.getDateTime(kvLastScanAt);
+      await _kv.setDateTime(
+        kvLastScanAt,
+        old != null && old.isAfter(newest!) ? old : newest!,
+      );
+    }
+    await _kv.setDateTime(kvLastScanRunAt, _now());
+    yield ScanProgress(
+      phase: ScanPhase.done,
+      processed: processed,
+      total: total,
+      autoFiled: auto,
+      inbox: inbox,
+      pending: pending,
+    );
+  }
+
+  /// Handles one asset; returns the status it ends up with (null if not stored).
+  Future<MediaStatus?> _process(
+    GalleryAsset a,
+    MediaItem? prev,
+    _Context ctx,
+    (int, int)? device,
+  ) async {
+    // Rows the user touched are theirs: scans never re-assign them.
+    if (prev != null &&
+        (prev.userCorrected || prev.status == MediaStatus.ignored)) {
+      return prev.status;
+    }
+
+    final cls = classifySource(
+      a,
+      deviceSize: device,
+      semesterStart: ctx.semesterStart,
+      pauses: ctx.pauses,
+    );
+
+    if (cls.kind == MediaSourceKind.skip) {
+      await _dropDerived(prev);
+      return null;
+    }
+
+    if (cls.kind != MediaSourceKind.camera) {
+      // Screenshot / WhatsApp: pending until OCR sorting (M3). A row that
+      // already exists may carry OCR results, so leave it alone.
+      if (prev != null) return prev.status;
+      await repo.upsertMedia(
+        _companion(
+          a,
+          source: cls.kind == MediaSourceKind.whatsapp
+              ? MediaSource.whatsapp
+              : MediaSource.screenshot,
+          status: MediaStatus.pending,
+        ),
+      );
+      return MediaStatus.pending;
+    }
+
+    final t = assignByTime(a.createdAt, ctx.slots);
+    if (t.status == TimeStatus.none) {
+      await _dropDerived(prev);
+      return null;
+    }
+    final isAuto = t.status == TimeStatus.auto;
+    final status = isAuto ? MediaStatus.auto : MediaStatus.inbox;
+    final unchanged =
+        prev != null &&
+        prev.status == status &&
+        prev.classId == t.classId &&
+        prev.suggestedClassId == t.suggestedClassId;
+    if (unchanged) return status;
+
+    await repo.upsertMedia(
+      _companion(
+        a,
+        source: MediaSource.camera,
+        status: status,
+        classId: t.classId,
+        suggestedClassId: t.suggestedClassId,
+        confidence: t.confidence,
+        assignSource: AssignSource.time,
+      ),
+    );
+    await repo.logEvent(
+      assetId: a.id,
+      fromClassId: prev?.classId,
+      // An inbox item has no class yet; its guess lives on the media row.
+      toClassId: t.classId,
+      source: AssignSource.time,
+      confidence: t.confidence,
+      at: _now(),
+    );
+    return status;
+  }
+
+  /// A scan-made row that no longer qualifies (timetable or pause period
+  /// changed) is removed, and the change logged.
+  Future<void> _dropDerived(MediaItem? prev) async {
+    if (prev == null) return;
+    await repo.deleteByIds([prev.assetId]);
+    if (prev.classId != null) {
+      await repo.logEvent(
+        assetId: prev.assetId,
+        fromClassId: prev.classId,
+        source: AssignSource.time,
+        at: _now(),
+      );
+    }
+  }
+
+  MediaItemsCompanion _companion(
+    GalleryAsset a, {
+    required MediaSource source,
+    required MediaStatus status,
+    String? classId,
+    String? suggestedClassId,
+    double? confidence,
+    AssignSource? assignSource,
+  }) => MediaItemsCompanion.insert(
+    assetId: a.id,
+    source: source,
+    takenAt: Value(a.createdAt),
+    relativePath: Value(a.relativePath),
+    isScreenshot: Value(source == MediaSource.screenshot),
+    width: Value(a.width),
+    height: Value(a.height),
+    classId: Value(classId),
+    suggestedClassId: Value(suggestedClassId),
+    assignConfidence: Value(confidence),
+    assignSource: Value(assignSource),
+    status: Value(status),
+    lastSeenAt: Value(_now().toUtc()),
+  );
+}
+
+class _Context {
+  _Context({
+    required this.slots,
+    required this.semesterStart,
+    required this.pauses,
+    required this.fullAfter,
+  });
+  final List<ClassSlot> slots;
+  final DateTime? semesterStart;
+  final List<DateRange> pauses;
+  final DateTime fullAfter;
+}

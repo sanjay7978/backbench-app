@@ -1,11 +1,53 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-/// Placeholder: real UI comes in a later milestone.
-class SettingsScreen extends StatelessWidget {
+import '../../ingestion/scan_controller.dart';
+
+String _fmt(DateTime t) {
+  final l = t.toLocal();
+  String two(int v) => v.toString().padLeft(2, '0');
+  return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
+}
+
+class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(appBar: AppBar(title: const Text('Settings')));
+  Widget build(BuildContext context, WidgetRef ref) {
+    final scan = ref.watch(scanControllerProvider);
+    return Scaffold(
+      appBar: AppBar(title: const Text('Settings')),
+      body: ListView(
+        children: [
+          ListTile(
+            leading: const Icon(Icons.refresh),
+            title: const Text('Rescan gallery'),
+            subtitle: Text(
+              scan.running
+                  ? 'Scanning…'
+                  : scan.lastRunAt == null
+                  ? 'Not scanned yet'
+                  : 'Last scan: ${_fmt(scan.lastRunAt!)}',
+            ),
+            enabled: !scan.running,
+            onTap: () async {
+              final messenger = ScaffoldMessenger.of(context);
+              await ref.read(scanControllerProvider.notifier).startFull();
+              if (!context.mounted) return;
+              final s = ref.read(scanControllerProvider);
+              if (s.error != null) {
+                messenger.showSnackBar(SnackBar(content: Text(s.error!)));
+              } else if (s.lastRunAt == null) {
+                messenger.showSnackBar(
+                  const SnackBar(
+                    content: Text('Allow photo access from Home to scan.'),
+                  ),
+                );
+              }
+            },
+          ),
+        ],
+      ),
+    );
   }
 }

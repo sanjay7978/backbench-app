@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/db/app_database.dart';
+import '../domain/schedule.dart';
 import '../domain/timetable_draft.dart';
 import '../parser/models.dart';
 
@@ -16,6 +17,38 @@ class ActiveTimetable {
   final List<Course> courses;
   final List<ClassSection> classSections;
   final List<SessionRow> sessions;
+
+  /// Display-ready class blocks (adjacent lab periods merged), used by Home
+  /// and by the gallery scanner's time matching.
+  List<ClassSlot> classSlots() {
+    // Faculty lives on the class section; the course row has the title.
+    final sectionByCode = {for (final c in classSections) c.courseCode: c};
+    final parsedCourses = [
+      for (final c in courses)
+        ParsedCourse(
+          code: c.code,
+          title: c.title,
+          type: c.type,
+          classId: sectionByCode[c.code]?.classId,
+          faculty: sectionByCode[c.code]?.faculty,
+          venue: sectionByCode[c.code]?.venue,
+        ),
+    ];
+    final parsedSessions = [
+      for (final s in sessions)
+        ParsedSession(
+          weekday: s.weekday,
+          startMin: s.startMin,
+          endMin: s.endMin,
+          slot: s.slot,
+          courseCode: s.courseCode,
+          kind: s.kind,
+          venue: s.venue ?? '',
+          classId: s.classId,
+        ),
+    ];
+    return buildClassSlots(sessions: parsedSessions, courses: parsedCourses);
+  }
 }
 
 class TimetableRepository {
@@ -150,6 +183,9 @@ class TimetableRepository {
       yield await _loadActive();
     }
   }
+
+  /// One-shot read of the active timetable (null if none imported).
+  Future<ActiveTimetable?> loadActive() => _loadActive();
 
   Future<ActiveTimetable?> _loadActive() async {
     final sem = await (_db.select(

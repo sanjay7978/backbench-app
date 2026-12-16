@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/home/ui/home_screen.dart';
+import '../features/onboarding/ui/consent_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/timetable/data/timetable_providers.dart';
 import '../features/timetable/ui/paste_screen.dart';
@@ -35,6 +36,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: 'review', builder: (_, _) => const ReviewScreen()),
         ],
       ),
+      GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
       GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
     ],
   );

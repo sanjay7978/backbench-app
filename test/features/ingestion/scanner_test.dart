@@ -1,0 +1,251 @@
+import 'dart:io';
+
+import 'package:backbench/core/db/app_database.dart';
+import 'package:backbench/core/db/app_kv.dart';
+import 'package:backbench/core/db/enums.dart';
+import 'package:backbench/features/ingestion/gallery/gallery_source.dart';
+import 'package:backbench/features/ingestion/ingestion_repository.dart';
+import 'package:backbench/features/ingestion/model/gallery_asset.dart';
+import 'package:backbench/features/ingestion/scanner.dart';
+import 'package:backbench/features/timetable/data/timetable_repository.dart';
+import 'package:backbench/features/timetable/domain/timetable_draft.dart';
+import 'package:backbench/features/timetable/parser/vtop_parser.dart';
+import 'package:drift/drift.dart' show Value;
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+import 'package:timezone/timezone.dart' as tz;
+
+import 'fake_gallery_source.dart';
+
+void main() {
+  late AppDatabase db;
+  late IngestionRepository repo;
+  late TimetableRepository timetable;
+  late FakeGallerySource gallery;
+  late Scanner scanner;
+  late String bcse305l;
+  late String otherClass;
+
+  setUpAll(tzdata.initializeTimeZones);
+
+  // IST wall time -> UTC instant. 2026-12-14 is a Monday.
+  DateTime istAt(int month, int day, int h, int m) =>
+      DateTime.fromMillisecondsSinceEpoch(
+        tz.TZDateTime(
+          tz.getLocation('Asia/Kolkata'),
+          2026,
+          month,
+          day,
+          h,
+          m,
+        ).millisecondsSinceEpoch,
+        isUtc: true,
+      );
+
+  GalleryAsset camera(String id, DateTime t) => GalleryAsset(
+    id: id,
+    createdAt: t,
+    width: 3000,
+    height: 4000,
+    relativePath: 'DCIM/Camera/',
+    title: '$id.jpg',
+  );
+
+  late GalleryAsset inside, near, shot, old;
+
+  setUp(() async {
+    final raw = File('test/fixtures/timetables/vtop_sample.txt')
+        .readAsStringSync();
+    final draft = TimetableDraft.fromParseResult(parseVtopTimetable(raw));
+    db = AppDatabase(NativeDatabase.memory());
+    timetable = TimetableRepository(db);
+    await timetable.saveSemester(draft, rawPaste: raw); // starts 2026-11-02
+    final sections = await db.select(db.classSections).get();
+    bcse305l = sections.firstWhere((c) => c.courseCode == 'BCSE305L').classId;
+    otherClass = sections.firstWhere((c) => c.courseCode != 'BCSE305L').classId;
+
+    inside = camera('inside', istAt(12, 14, 8, 20));
+    near = camera('near', istAt(12, 14, 7, 52));
+    shot = GalleryAsset(
+      id: 'shot',
+      createdAt: istAt(12, 15, 22, 0),
+      width: 1080,
+      height: 2400,
+      relativePath: 'Pictures/Screenshots/',
+      title: 'Screenshot.png',
+    );
+    old = camera('old', istAt(10, 20, 8, 20)); // before semester start
+
+    gallery = FakeGallerySource([inside, near, shot, old]);
+    repo = IngestionRepository(db);
+    scanner = Scanner(
+      gallery: gallery,
+      db: db,
+      repo: repo,
+      timetable: timetable,
+      clock: () => DateTime.utc(2026, 12, 16, 6),
+    );
+  });
+  tearDown(() => db.close());
+
+  Future<ScanProgress> run(Stream<ScanProgress> s) => s.last;
+  Future<List<MediaItem>> rows() => db.select(db.mediaItems).get();
+
+  test('full scan files, inboxes, parks screenshots, skips old', () async {
+    final done = await run(scanner.fullScan());
+    expect(done.phase, ScanPhase.done);
+    expect((done.autoFiled, done.inbox, done.pending), (1, 1, 1));
+
+    final byId = {for (final r in await rows()) r.assetId: r};
+    expect(byId.keys.toSet(), {'inside', 'near', 'shot'});
+    expect(byId['inside']!.status, MediaStatus.auto);
+    expect(byId['inside']!.classId, bcse305l);
+    expect(byId['inside']!.assignSource, AssignSource.time);
+    expect(byId['near']!.status, MediaStatus.inbox);
+    expect(byId['near']!.classId, isNull);
+    expect(byId['near']!.suggestedClassId, bcse305l);
+    expect(byId['shot']!.status, MediaStatus.pending);
+    expect(byId['shot']!.isScreenshot, isTrue);
+
+    final events = await db.select(db.assignmentEvents).get();
+    expect(events.map((e) => e.assetId).toSet(), {'inside', 'near'});
+    expect(events.every((e) => e.source == AssignSource.time), isTrue);
+    expect(events.firstWhere((e) => e.assetId == 'inside').toClassId, bcse305l);
+  });
+
+  test('progress is reported per page', () async {
+    final s = Scanner(
+      gallery: gallery,
+      db: db,
+      repo: repo,
+      timetable: timetable,
+      clock: () => DateTime.utc(2026, 12, 16, 6),
+      pageSize: 2,
+    );
+    final all = await s.fullScan().toList();
+    expect(all.first.phase, ScanPhase.counting);
+    expect(all.where((p) => p.phase == ScanPhase.scanning).last.processed, 3);
+    expect(all.last.phase, ScanPhase.done);
+    expect(all.last.total, 3);
+  });
+
+  test('re-running creates no duplicates and no new events', () async {
+    await run(scanner.fullScan());
+    final events = (await db.select(db.assignmentEvents).get()).length;
+    await run(scanner.fullScan());
+    expect((await rows()).length, 3);
+    expect((await db.select(db.assignmentEvents).get()).length, events);
+  });
+
+  test('userCorrected rows survive a rescan untouched', () async {
+    await run(scanner.fullScan());
+    await (db.update(
+      db.mediaItems,
+    )..where((m) => m.assetId.equals('inside'))).write(
+      MediaItemsCompanion(
+        classId: Value(otherClass),
+        userCorrected: const Value(true),
+      ),
+    );
+    await run(scanner.fullScan());
+    final r = (await rows()).firstWhere((m) => m.assetId == 'inside');
+    expect(r.classId, otherClass);
+    expect(r.status, MediaStatus.auto);
+    expect(r.userCorrected, isTrue);
+
+    // The repository also protects them directly.
+    await repo.upsertMedia(
+      MediaItemsCompanion.insert(
+        assetId: 'inside',
+        source: MediaSource.camera,
+        classId: const Value(null),
+        status: const Value(MediaStatus.inbox),
+      ),
+    );
+    final r2 = (await rows()).firstWhere((m) => m.assetId == 'inside');
+    expect((r2.classId, r2.status), (otherClass, MediaStatus.auto));
+  });
+
+  test('timetable change re-assigns auto rows and logs it', () async {
+    await run(scanner.fullScan());
+    // Pretend the scan had filed it to the wrong class.
+    await (db.update(db.mediaItems)..where((m) => m.assetId.equals('inside')))
+        .write(MediaItemsCompanion(classId: Value(otherClass)));
+    await run(scanner.fullScan());
+    final r = (await rows()).firstWhere((m) => m.assetId == 'inside');
+    expect(r.classId, bcse305l);
+    final ev = await (db.select(
+      db.assignmentEvents,
+    )..where((e) => e.assetId.equals('inside'))).get();
+    expect(ev.length, 2);
+    expect(ev.last.fromClassId, otherClass);
+    expect(ev.last.toClassId, bcse305l);
+  });
+
+  test('incremental scans only newer photos and advances lastScanAt', () async {
+    await run(scanner.fullScan());
+    final kv = AppKvStore(db);
+    // Newest asset seen is the screenshot (15 Dec 22:00 IST).
+    expect(await kv.getDateTime(kvLastScanAt), shot.createdAt);
+
+    gallery.resetSeen();
+    final newer = camera('newer', istAt(12, 16, 9, 30)); // Tuesday
+    gallery.assets.add(newer);
+    final done = await run(scanner.incrementalScan());
+    expect(gallery.seen, ['newer']);
+    expect(done.processed, 1);
+    expect(await kv.getDateTime(kvLastScanAt), newer.createdAt);
+    expect(await kv.getDateTime(kvLastScanRunAt), isNotNull);
+
+    gallery.resetSeen();
+    await run(scanner.incrementalScan());
+    expect(gallery.seen, isEmpty);
+    expect(await kv.getDateTime(kvLastScanAt), newer.createdAt);
+  });
+
+  test('incremental without a previous scan does a full scan', () async {
+    final done = await run(scanner.incrementalScan());
+    expect(done.processed, 3);
+    expect((await rows()).length, 3);
+  });
+
+  test('cleanup removes rows for deleted photos', () async {
+    await run(scanner.fullScan());
+    gallery.assets.removeWhere((a) => a.id == 'near' || a.id == 'shot');
+    expect(await scanner.cleanup(), 2);
+    expect((await rows()).map((r) => r.assetId), ['inside']);
+  });
+
+  test('cleanup does nothing without full access', () async {
+    await run(scanner.fullScan());
+    gallery.assets.clear();
+    gallery.perm = GalleryPermission.limited;
+    expect(await scanner.cleanup(), 0);
+    expect((await rows()).length, 3);
+  });
+
+  test('pause periods skip photos', () async {
+    final sem = await db.select(db.semesters).getSingle();
+    await db
+        .into(db.periods)
+        .insert(
+          PeriodsCompanion.insert(
+            semesterId: sem.id,
+            kind: PeriodKind.pause,
+            name: 'Holiday',
+            startDate: DateTime(2026, 12, 14),
+            endDate: DateTime(2026, 12, 14),
+          ),
+        );
+    await run(scanner.fullScan());
+    expect((await rows()).map((r) => r.assetId), ['shot']);
+  });
+
+  test('no active timetable: scan does nothing', () async {
+    await db.delete(db.semesters).go();
+    final done = await run(scanner.fullScan());
+    expect(done.processed, 0);
+    expect(await rows(), isEmpty);
+  });
+}

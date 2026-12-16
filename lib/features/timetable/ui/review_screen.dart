@@ -1,9 +1,12 @@
+import 'dart:async' show unawaited;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/result.dart';
 import '../../../core/time/ist.dart' show formatMinutes;
+import '../../ingestion/scan_controller.dart';
 import '../data/timetable_providers.dart';
 import '../domain/labels.dart';
 import '../parser/models.dart';
@@ -88,6 +91,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         // for the new value so "/" is not bounced back to /import.
         ref.invalidate(hasTimetableProvider);
         await ref.read(hasTimetableProvider.future);
+        // New timetable: re-file the gallery (no-op until consent is given).
+        // Not awaited: the scan runs on while Home is shown.
+        unawaited(ref.read(scanControllerProvider.notifier).startFull());
         if (mounted) context.go('/');
       case Err(:final message):
         _snack(message);

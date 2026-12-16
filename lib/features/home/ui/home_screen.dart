@@ -6,6 +6,7 @@ import '../../../app/app_info.dart';
 import '../../timetable/domain/schedule.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
+import 'gallery_status_card.dart';
 import 'session_tile.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -71,6 +72,7 @@ class _HomeBody extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const GalleryStatusCard(),
         _NextClassCard(next: next, now: now),
         const SizedBox(height: 24),
         Text(

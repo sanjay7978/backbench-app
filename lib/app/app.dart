@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../features/ingestion/ui/scan_lifecycle_hook.dart';
 import 'app_info.dart';
 import 'router.dart';
 import 'theme.dart';
@@ -15,6 +16,9 @@ class App extends ConsumerWidget {
       theme: lightTheme,
       darkTheme: darkTheme,
       routerConfig: ref.watch(routerProvider),
+      // builder wraps every screen, so the hook lives as long as the app.
+      builder: (context, child) =>
+          ScanLifecycleHook(child: child ?? const SizedBox.shrink()),
     );
   }
 }
