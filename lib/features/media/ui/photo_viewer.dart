@@ -11,6 +11,7 @@ import '../../subjects/domain/photo_grouping.dart';
 import '../../subjects/subjects_providers.dart';
 import '../media_providers.dart';
 import 'asset_thumbnail.dart';
+import 'move_followups.dart';
 import 'subject_picker.dart';
 import 'undo_snackbar.dart';
 
@@ -54,11 +55,20 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
     final to = await pickClass(context, currentClassId: item.classId);
     if (to == null || to == item.classId || !mounted) return;
     final label = ref.read(classInfosProvider)[to]?.label ?? 'subject';
-    await runUndoable(
+    final snapshot = await runUndoable(
       context,
       ref,
       message: 'Moved to $label',
       action: (repo) => repo.assignToClass([item.assetId], to),
+    );
+    if (snapshot == null || !mounted) return;
+    await afterUserMove(
+      context,
+      ref,
+      moved: [item],
+      toClassId: to,
+      moveSnapshot: snapshot,
+      moveMessage: 'Moved to $label',
     );
   }
 
@@ -111,7 +121,9 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
 
     String subject = 'Not in a subject';
     if (item != null) {
-      if (item.status == MediaStatus.auto && item.classId != null) {
+      if ((item.status == MediaStatus.auto ||
+              item.status == MediaStatus.user) &&
+          item.classId != null) {
         final info = infos[item.classId];
         subject = info == null ? 'Subject' : '${info.title} · ${info.kind}';
       } else if (item.status == MediaStatus.inbox) {

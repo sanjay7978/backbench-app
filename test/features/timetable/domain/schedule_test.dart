@@ -34,6 +34,18 @@ void main() {
     expect(describeNext(n, at(14, 7, 30)), 'in 30 min');
   });
 
+  test('R-D2.6 a class cancelled today is skipped as next class', () {
+    final first = schedule.nextSlot(at(14, 7, 30))!.slot;
+    final n = schedule.nextSlot(
+      at(14, 7, 30),
+      cancelledToday: {first.classId!},
+    )!;
+    expect(n.slot.classId, isNot(first.classId));
+    expect(n.daysAhead, 0);
+    // Still listed in today's slots (Home shows it struck through).
+    expect(schedule.todaySlots(at(14, 7, 30)), contains(first));
+  });
+
   test('during a class', () {
     final now = at(14, 9, 20); // BCSE301L 09:00-09:50
     final today = schedule.todaySlots(now);

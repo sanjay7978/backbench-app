@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ingestion/scan_controller.dart';
@@ -45,6 +46,24 @@ class SettingsScreen extends ConsumerWidget {
                 );
               }
             },
+          ),
+          ListTile(
+            leading: const Icon(Icons.visibility_off_outlined),
+            title: const Text('Ignored photos'),
+            subtitle: const Text('Rescue photos that were left out'),
+            onTap: () => context.push('/settings/ignored'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.folder_off_outlined),
+            title: const Text('Folders to skip'),
+            subtitle: const Text('Never scan these gallery folders'),
+            onTap: () => context.push('/settings/folders'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.beach_access_outlined),
+            title: const Text('Holidays & leave'),
+            subtitle: const Text('Days with no classes to sort'),
+            onTap: () => context.push('/settings/holidays'),
           ),
         ],
       ),

@@ -1,6 +1,9 @@
+import 'dart:convert';
+
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/core/db/enums.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
+import 'package:backbench/features/ingestion/rules/time_rules.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -57,7 +60,7 @@ void main() {
 
     final r = await row('p1');
     expect(r.classId, 'A');
-    expect(r.status, MediaStatus.auto);
+    expect(r.status, MediaStatus.user);
     expect(r.userCorrected, isTrue);
     expect(r.suggestedClassId, isNull);
     expect(r.assignSource, AssignSource.user);
@@ -139,9 +142,9 @@ void main() {
       final p1 = await row('p1'), p2 = await row('p2'), p3 = await row('p3');
       expect(
         (p1.classId, p1.status, p1.userCorrected),
-        ('A', MediaStatus.auto, true),
+        ('A', MediaStatus.user, true),
       );
-      expect((p2.classId, p2.status), ('B', MediaStatus.auto));
+      expect((p2.classId, p2.status), ('B', MediaStatus.user));
       expect((p3.classId, p3.status), (null, MediaStatus.inbox));
       final ev = await db.select(db.assignmentEvents).get();
       expect(ev, hasLength(2));
@@ -157,4 +160,82 @@ void main() {
       expect(await db.select(db.assignmentEvents).get(), isEmpty);
     },
   );
+
+  // R-M1
+  test('assign sets status user and logs assign_debug + from/to', () async {
+    await inbox('p1', base, suggested: 'B');
+    await repo.updateRow(
+      'p1',
+      const MediaItemsCompanion(
+        assignDebug: Value('{"stage":"time","score":0.6}'),
+      ),
+    );
+    final snap = await repo.assignToClass(['p1'], 'A');
+    final r = await row('p1');
+    expect(
+      (r.status, r.userCorrected, r.assignSource),
+      (MediaStatus.user, true, AssignSource.user),
+    );
+    final ev = (await db.select(db.assignmentEvents).get()).single;
+    final sig = jsonDecode(ev.signalsJson!) as Map<String, dynamic>;
+    expect((sig['stage'], sig['score']), ('time', 0.6));
+    expect((sig['from'], sig['to']), ('B', 'A'));
+
+    // Subject queries include user rows.
+    expect((await repo.watchMediaForClass('A').first).map((m) => m.assetId), [
+      'p1',
+    ]);
+    expect((await repo.watchAutoCountsByClass().first)['A'], 1);
+
+    // Undo restores the previous status.
+    await repo.undo(snap);
+    expect((await row('p1')).status, MediaStatus.inbox);
+  });
+
+  // R-I7
+  test('rescueToInbox marks the row user-corrected; undo restores', () async {
+    await repo.upsertMedia(
+      MediaItemsCompanion.insert(
+        assetId: 'ig',
+        source: MediaSource.camera,
+        takenAt: Value(base),
+        status: Value(MediaStatus.ignored),
+        tags: const Value(['R-E1']),
+      ),
+    );
+    expect((await repo.watchIgnored().first).map((m) => m.assetId), ['ig']);
+    final snap = await repo.rescueToInbox(['ig']);
+    final r = await row('ig');
+    expect((r.status, r.userCorrected), (MediaStatus.inbox, true));
+    expect(await repo.watchIgnored().first, isEmpty);
+    await repo.undo(snap);
+    expect((await row('ig')).status, MediaStatus.ignored);
+  });
+
+  // R-M4
+  test('lectureNeighbourRows: +-20 min, same source, not user rows', () async {
+    await inbox('a', base);
+    await inbox('near', base.add(const Duration(minutes: 15)));
+    await inbox('far', base.add(const Duration(minutes: 25)));
+    await inbox('mine', base.add(const Duration(minutes: 5)));
+    await repo.assignToClass(['mine'], 'B'); // user-owned
+    final moved = await row('a');
+    final n = await repo.lectureNeighbourRows(moved, 'A');
+    expect(n.map((m) => m.assetId), ['near']);
+  });
+
+  // R-M3
+  test('userCameraMoves + slot override save/revert', () async {
+    await inbox('a', base);
+    await inbox('b', base.add(const Duration(minutes: 1)));
+    await repo.assignToClass(['a', 'b'], 'A');
+    final moves = await repo.userCameraMoves({'A', 'B'});
+    expect(moves.map((m) => m.assetId).toSet(), {'a', 'b'});
+    final specs = [const SlotOverrideSpec(1, 480, 'A')];
+    final prev = await repo.saveSlotOverrides(1, specs);
+    expect(prev, isEmpty);
+    expect((await repo.slotOverrideSpecs(1)).single.classId, 'A');
+    await repo.revertSlotOverrides(1, specs, prev);
+    expect(await repo.slotOverrideSpecs(1), isEmpty);
+  });
 }

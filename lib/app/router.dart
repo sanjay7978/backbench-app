@@ -8,6 +8,9 @@ import '../features/media/ui/photo_viewer.dart';
 import '../features/subjects/ui/subject_screen.dart';
 import '../features/subjects/ui/subjects_screen.dart';
 import '../features/onboarding/ui/consent_screen.dart';
+import '../features/settings/ui/folders_screen.dart';
+import '../features/settings/ui/holidays_screen.dart';
+import '../features/settings/ui/ignored_photos_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/timetable/data/timetable_providers.dart';
 import '../features/timetable/ui/paste_screen.dart';
@@ -86,7 +89,18 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
-      GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
+      GoRoute(
+        path: '/settings',
+        builder: (_, _) => const SettingsScreen(),
+        routes: [
+          GoRoute(
+            path: 'ignored',
+            builder: (_, _) => const IgnoredPhotosScreen(),
+          ),
+          GoRoute(path: 'folders', builder: (_, _) => const FoldersScreen()),
+          GoRoute(path: 'holidays', builder: (_, _) => const HolidaysScreen()),
+        ],
+      ),
     ],
   );
   ref.onDispose(router.dispose);

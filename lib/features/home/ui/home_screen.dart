@@ -6,6 +6,8 @@ import '../../../app/app_info.dart';
 import '../../timetable/domain/schedule.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
+import '../../ingestion/scan_controller.dart';
+import '../../settings/data/settings_providers.dart';
 import 'gallery_status_card.dart';
 import 'session_tile.dart';
 
@@ -56,15 +58,18 @@ class HomeScreen extends ConsumerWidget {
   }
 }
 
-class _HomeBody extends StatelessWidget {
+class _HomeBody extends ConsumerWidget {
   const _HomeBody({required this.schedule, required this.now});
   final Schedule schedule;
   final DateTime now;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
-    final next = schedule.nextSlot(now);
+    final cancelledToday = ref.watch(cancelledTodayProvider).value ?? const {};
+    final changes = ref.read(scheduleChangesRepositoryProvider);
+    final scan = ref.read(scanControllerProvider.notifier);
+    final next = schedule.nextSlot(now, cancelledToday: cancelledToday);
     final today = schedule.todaySlots(now);
     // The next class today (if any) gets an outline in the Today list.
     final nextToday = (next != null && next.daysAhead == 0) ? next.slot : null;
@@ -93,6 +98,20 @@ class _HomeBody extends StatelessWidget {
               slot: slot,
               status: schedule.status(slot, now),
               isNext: identical(slot, nextToday),
+              cancelled: cancelledToday.contains(slot.classId),
+              // R-D2.6: photos at that time are no longer matched to it.
+              onCancel: slot.classId == null
+                  ? null
+                  : () async {
+                      await changes.cancel(now, slot.classId!);
+                      await scan.rescanSoon();
+                    },
+              onUndoCancel: slot.classId == null
+                  ? null
+                  : () async {
+                      await changes.undoCancel(now, slot.classId!);
+                      await scan.rescanSoon();
+                    },
             ),
         const SizedBox(height: 24),
         Text('Coming up', style: theme.textTheme.titleMedium),

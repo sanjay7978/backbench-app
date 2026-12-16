@@ -25,3 +25,13 @@ class InboxSelection extends Notifier<Set<String>> {
 final inboxSelectionProvider = NotifierProvider<InboxSelection, Set<String>>(
   InboxSelection.new,
 );
+
+/// Ignored + duplicate items for Settings -> Ignored photos (R-I7), live.
+final ignoredItemsProvider = StreamProvider<List<MediaItem>>(
+  (ref) => ref.watch(ingestionRepositoryProvider).watchIgnored(),
+);
+
+/// Selection on the Ignored photos screen.
+final ignoredSelectionProvider = NotifierProvider<InboxSelection, Set<String>>(
+  InboxSelection.new,
+);

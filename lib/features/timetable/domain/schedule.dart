@@ -109,13 +109,17 @@ class Schedule {
 
   /// First class that has not started yet, looking up to 7 days ahead
   /// (day 7 is the same weekday next week). Null if there are no classes.
-  NextSlot? nextSlot(DateTime now) {
+  ///
+  /// [cancelledToday] are class ids marked "Cancelled today" (R-D2.6); those
+  /// blocks are skipped for today only.
+  NextSlot? nextSlot(DateTime now, {Set<String> cancelledToday = const {}}) {
     final m = minutesOfDay(now);
     for (var ahead = 0; ahead <= 7; ahead++) {
       final weekday = (now.weekday - 1 + ahead) % 7 + 1;
       for (final s in slots) {
         if (s.weekday != weekday) continue;
         if (ahead == 0 && s.startMin <= m) continue;
+        if (ahead == 0 && cancelledToday.contains(s.classId)) continue;
         return NextSlot(s, ahead);
       }
     }

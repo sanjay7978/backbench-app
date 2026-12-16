@@ -97,7 +97,17 @@ ExcludeDecision evaluateExcludes(
 
   // R-C6 never-scan folders (checked before the date rules: it is free)
   final segments = folder.split('/').where((s) => s.isNotEmpty).toList();
-  final names = [for (final n in neverScanFolders) n.toLowerCase()];
+  // Entries ending in '/' are full relative paths (a folder and what is
+  // under it); the others are folder names matching any path segment.
+  final names = [
+    for (final n in neverScanFolders)
+      if (!n.endsWith('/')) n.toLowerCase(),
+  ];
+  for (final n in neverScanFolders) {
+    if (n.endsWith('/') && folder.startsWith(normalizeFolder(n))) {
+      return ExcludeDecision.exclude('R-C6', 'never-scan folder "$n"');
+    }
+  }
   for (final seg in segments) {
     if (seg.startsWith('.') &&
         names.contains(IngestionConfig.neverScanHidden)) {

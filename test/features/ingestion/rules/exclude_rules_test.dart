@@ -187,6 +187,17 @@ void main() {
         'R-C6',
       );
     });
+    test('R-C6 path entries match the folder, not other same-named ones', () {
+      const never = ['dcim/camera/'];
+      expect(ex(asset(path: 'DCIM/Camera/'), never: never).rule, 'R-C6');
+      expect(ex(asset(path: 'DCIM/Camera/Sub/'), never: never).rule, 'R-C6');
+      expect(ex(asset(path: 'Pictures/Camera/'), never: never).excluded, false);
+      // A bare name still matches any segment.
+      expect(
+        ex(asset(path: 'Pictures/Camera/'), never: ['camera']).rule,
+        'R-C6',
+      );
+    });
     test('R-C6 game screenshots stay out', () {
       expect(
         ex(

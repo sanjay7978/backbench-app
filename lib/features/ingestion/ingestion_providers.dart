@@ -9,6 +9,7 @@ import '../timetable/ui/timetable_view_providers.dart';
 import 'gallery/gallery_source.dart';
 import 'gallery/photo_manager_source.dart';
 import 'ingestion_repository.dart';
+import 'rules/learning_rules.dart';
 import 'scanner.dart';
 
 export 'gallery/photo_manager_source.dart' show gallerySourceProvider;
@@ -25,9 +26,16 @@ final ingestionRepositoryProvider = Provider<IngestionRepository>(
 );
 
 /// Number of photos waiting in the Inbox (live).
-final inboxCountProvider = StreamProvider<int>(
-  (ref) => ref.watch(ingestionRepositoryProvider).watchInboxCount(),
-);
+/// R-M5: items older than 30 days stay in the Inbox but are not counted.
+final inboxCountProvider = StreamProvider<int>((ref) {
+  final clock = ref.watch(clockProvider);
+  return ref
+      .watch(ingestionRepositoryProvider)
+      .watchInbox()
+      .map(
+        (rows) => inboxBadgeCount([for (final r in rows) r.takenAt], clock()),
+      );
+});
 
 /// The phone's screen size in pixels. Overridable in tests.
 final deviceSizeProvider = Provider<Size?>((_) {

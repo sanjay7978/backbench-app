@@ -22,19 +22,40 @@ Future<void> openVenueInMaps(BuildContext context, String venue) async {
   }
 }
 
-class SessionTile extends StatelessWidget {
+class SessionTile extends StatefulWidget {
   const SessionTile({
     super.key,
     required this.slot,
     required this.status,
     this.isNext = false,
+    this.cancelled = false,
+    this.onCancel,
+    this.onUndoCancel,
   });
   final ClassSlot slot;
   final SlotStatus status;
   final bool isNext;
 
+  /// R-D2.6: marked "Cancelled today" (shown struck through).
+  final bool cancelled;
+
+  /// Null hides the menu (only today's tiles can be cancelled).
+  final VoidCallback? onCancel;
+  final VoidCallback? onUndoCancel;
+
+  @override
+  State<SessionTile> createState() => _SessionTileState();
+}
+
+class _SessionTileState extends State<SessionTile> {
+  final _menuKey = GlobalKey<PopupMenuButtonState<String>>();
+
   @override
   Widget build(BuildContext context) {
+    final slot = widget.slot;
+    final status = widget.status;
+    final isNext = widget.isNext;
+    final cancelled = widget.cancelled;
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isNow = status == SlotStatus.now;
@@ -64,7 +85,27 @@ class SessionTile extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(slot.title, style: theme.textTheme.titleMedium),
+                  Text(
+                    slot.title,
+                    style: theme.textTheme.titleMedium?.copyWith(
+                      decoration: cancelled ? TextDecoration.lineThrough : null,
+                    ),
+                  ),
+                  if (cancelled)
+                    Row(
+                      children: [
+                        Text(
+                          'Cancelled',
+                          style: theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.error,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: widget.onUndoCancel,
+                          child: const Text('Undo'),
+                        ),
+                      ],
+                    ),
                   const SizedBox(height: 2),
                   Wrap(
                     spacing: 8,
@@ -91,11 +132,32 @@ class SessionTile extends StatelessWidget {
                 icon: const Icon(Icons.directions),
                 onPressed: () => openVenueInMaps(context, slot.venue!),
               ),
+            if (widget.onCancel != null && !cancelled)
+              PopupMenuButton<String>(
+                key: _menuKey,
+                tooltip: 'More',
+                onSelected: (_) => widget.onCancel!(),
+                itemBuilder: (_) => const [
+                  PopupMenuItem(
+                    value: 'cancel',
+                    child: Text('Cancelled today'),
+                  ),
+                ],
+              ),
           ],
         ),
       ),
     );
-    // Dim finished classes.
-    return done ? Opacity(opacity: 0.5, child: card) : card;
+    // Dim finished and cancelled classes.
+    final dimmed = done || cancelled
+        ? Opacity(opacity: 0.5, child: card)
+        : card;
+    // Long-press opens the same menu as the "more" button.
+    return widget.onCancel == null || cancelled
+        ? dimmed
+        : GestureDetector(
+            onLongPress: () => _menuKey.currentState?.showButtonMenu(),
+            child: dimmed,
+          );
   }
 }

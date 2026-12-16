@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/app_info.dart';
 import '../../../core/db/app_database.dart';
 import '../../media/ui/asset_thumbnail.dart';
+import '../../media/ui/move_followups.dart';
 import '../../media/ui/subject_picker.dart';
 import '../../media/ui/undo_snackbar.dart';
 import '../../subjects/subjects_providers.dart';
@@ -27,13 +28,27 @@ class InboxScreen extends ConsumerWidget {
       if (to == null || !context.mounted) return;
       final label = ref.read(classInfosProvider)[to]?.label ?? 'subject';
       selection.clear();
-      await runUndoable(
+      final rows = [
+        for (final m in list)
+          if (ids.contains(m.assetId)) m,
+      ];
+      final msg = ids.length == 1
+          ? 'Assigned to $label'
+          : '${ids.length} photos assigned to $label';
+      final snapshot = await runUndoable(
         context,
         ref,
-        message: ids.length == 1
-            ? 'Assigned to $label'
-            : '${ids.length} photos assigned to $label',
+        message: msg,
         action: (repo) => repo.assignToClass(ids, to),
+      );
+      if (snapshot == null || !context.mounted) return;
+      await afterUserMove(
+        context,
+        ref,
+        moved: rows,
+        toClassId: to,
+        moveSnapshot: snapshot,
+        moveMessage: msg,
       );
     }
 
@@ -166,13 +181,28 @@ class InboxScreen extends ConsumerWidget {
                         : '${ids.length} photos filed',
                     action: (repo) => repo.acceptSuggestions(ids),
                   ),
-                  onAssignOne: (id, classId) => runUndoable(
-                    context,
-                    ref,
-                    message:
-                        'Assigned to ${ref.read(classInfosProvider)[classId]?.label ?? 'subject'}',
-                    action: (repo) => repo.assignToClass([id], classId),
-                  ),
+                  onAssignOne: (id, classId) async {
+                    final row = list.where((m) => m.assetId == id).firstOrNull;
+                    final msg =
+                        'Assigned to ${ref.read(classInfosProvider)[classId]?.label ?? 'subject'}';
+                    final snapshot = await runUndoable(
+                      context,
+                      ref,
+                      message: msg,
+                      action: (repo) => repo.assignToClass([id], classId),
+                    );
+                    if (snapshot == null || row == null || !context.mounted) {
+                      return;
+                    }
+                    await afterUserMove(
+                      context,
+                      ref,
+                      moved: [row],
+                      toClassId: classId,
+                      moveSnapshot: snapshot,
+                      moveMessage: msg,
+                    );
+                  },
                 ),
         ),
       ),

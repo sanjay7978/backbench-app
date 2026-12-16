@@ -1,0 +1,146 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../../core/db/app_database.dart';
+import '../../../core/db/enums.dart';
+import '../../ingestion/scan_controller.dart';
+import '../../timetable/data/timetable_providers.dart';
+import '../data/settings_providers.dart';
+
+const _mon = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+String _d(DateTime d) => '${d.day} ${_mon[d.month - 1]} ${d.year}';
+
+/// "20 Dec 2026" or "20 Dec 2026 – 24 Dec 2026".
+String formatRange(DateTime a, DateTime b) =>
+    DateUtils.isSameDay(a, b) ? _d(a) : '${_d(a)} – ${_d(b)}';
+
+/// R-D2.3 holidays and R-D2.7 personal leave: camera photos on these days are
+/// not matched to classes.
+class HolidaysScreen extends ConsumerWidget {
+  const HolidaysScreen({super.key});
+
+  Future<void> _add(
+    BuildContext context,
+    WidgetRef ref, {
+    required bool leave,
+  }) async {
+    final semester = ref.read(activeTimetableProvider).value?.semester;
+    if (semester == null) return;
+    final now = DateTime.now();
+    final range = await showDateRangePicker(
+      context: context,
+      firstDate: DateTime(now.year - 1),
+      lastDate: DateTime(now.year + 2),
+      helpText: leave ? 'When are you away?' : 'Holiday dates',
+    );
+    if (range == null || !context.mounted) return;
+    final controller = TextEditingController();
+    final name = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          leave ? 'Away: name (optional)' : 'Holiday name (optional)',
+        ),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            hintText: leave ? 'e.g. Home visit' : 'e.g. Pongal',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, controller.text),
+            child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+    controller.dispose();
+    if (name == null) return; // cancelled
+    final repo = ref.read(scheduleChangesRepositoryProvider);
+    if (leave) {
+      await repo.addLeave(semester.id, range.start, range.end, name: name);
+    } else {
+      await repo.addHoliday(semester.id, range.start, range.end, name: name);
+    }
+    await ref.read(scanControllerProvider.notifier).rescanSoon();
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final periods = ref.watch(holidaysAndLeaveProvider).value ?? const [];
+    final theme = Theme.of(context);
+    final holidays = [
+      for (final p in periods)
+        if (p.kind == PeriodKind.holiday) p,
+    ];
+    final leave = [
+      for (final p in periods)
+        if (p.kind != PeriodKind.holiday) p,
+    ];
+
+    Widget section(
+      String title,
+      String addLabel,
+      bool isLeave,
+      List<Period> ps,
+    ) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
+          child: Row(
+            children: [
+              Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
+              TextButton.icon(
+                onPressed: () => _add(context, ref, leave: isLeave),
+                icon: const Icon(Icons.add),
+                label: Text(addLabel),
+              ),
+            ],
+          ),
+        ),
+        if (ps.isEmpty) const ListTile(title: Text('None yet')),
+        for (final p in ps)
+          ListTile(
+            title: Text(p.name),
+            subtitle: Text(formatRange(p.startDate, p.endDate)),
+            trailing: IconButton(
+              tooltip: 'Delete ${p.name}',
+              icon: const Icon(Icons.delete_outline),
+              onPressed: () async {
+                await ref
+                    .read(scheduleChangesRepositoryProvider)
+                    .deletePeriod(p.id);
+                await ref.read(scanControllerProvider.notifier).rescanSoon();
+              },
+            ),
+          ),
+      ],
+    );
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Holidays & leave')),
+      body: ListView(
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+            child: Text(
+              'Camera photos taken on these days are not filed under a class.',
+            ),
+          ),
+          section('Holidays', 'Add holiday', false, holidays),
+          section("I'm away", 'Add leave', true, leave),
+        ],
+      ),
+    );
+  }
+}

@@ -27,6 +27,7 @@ import 'ingestion_repository.dart';
 import 'model/gallery_asset.dart';
 import 'quality/image_quality.dart';
 import 'rules/duplicate_rules.dart';
+import 'never_scan.dart';
 import 'rules/exclude_rules.dart';
 import 'rules/quality_rules.dart';
 import 'rules/source_rules.dart';
@@ -213,7 +214,8 @@ class Scanner {
       for (final e in exceptions)
         if (e.kind == 'cancelled') CancelledSession(e.classId, e.date),
     ];
-    const neverScan = IngestionConfig.defaultNeverScanFolders;
+    // R-C6: the user's list (Settings), or the defaults.
+    final neverScan = await readNeverScanFolders(_kv);
     final parts = <String>[
       'sem=${t.semester.id}|${start?.toIso8601String()}|'
           '${t.semester.endDate?.toIso8601String()}',

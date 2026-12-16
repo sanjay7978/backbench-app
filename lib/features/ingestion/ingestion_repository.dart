@@ -1,7 +1,11 @@
+import 'dart:convert';
+
 import 'package:drift/drift.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/db/enums.dart';
+import 'rules/learning_rules.dart';
+import 'rules/time_rules.dart' show SlotOverrideSpec;
 
 /// Database access for scanned media and the assignment log.
 class IngestionRepository {
@@ -193,14 +197,9 @@ class IngestionRepository {
     };
   }
 
-  /// Number of items waiting in the Inbox (live).
-  Stream<int> watchInboxCount() {
-    final count = _db.mediaItems.assetId.count();
-    final q = _db.selectOnly(_db.mediaItems)
-      ..addColumns([count])
-      ..where(_db.mediaItems.status.equals(MediaStatus.inbox.name));
-    return q.map((r) => r.read(count)!).watchSingle();
-  }
+  /// Statuses that mean "filed under a class". `auto` + `userCorrected`
+  /// rows from before schema v3 are also filed (they are `auto`).
+  static final _filedStatuses = [MediaStatus.auto.name, MediaStatus.user.name];
 
   /// Auto-filed photos of one class, newest first (live). Includes the
   /// duplicates of those photos (they carry `duplicateOf`).
@@ -216,12 +215,12 @@ class IngestionRepository {
       ..addColumns([_db.mediaItems.assetId])
       ..where(
         _db.mediaItems.classId.isIn(ids) &
-            _db.mediaItems.status.equals(MediaStatus.auto.name),
+            _db.mediaItems.status.isIn(_filedStatuses),
       );
     return (_db.select(_db.mediaItems)
           ..where(
             (m) =>
-                (m.classId.isIn(ids) & m.status.equals(MediaStatus.auto.name)) |
+                (m.classId.isIn(ids) & m.status.isIn(_filedStatuses)) |
                 (m.status.equals(MediaStatus.duplicate.name) &
                     m.duplicateOf.isInQuery(primaries)),
           )
@@ -247,7 +246,7 @@ class IngestionRepository {
     final q = _db.selectOnly(_db.mediaItems)
       ..addColumns([_db.mediaItems.classId, count])
       ..where(
-        _db.mediaItems.status.equals(MediaStatus.auto.name) &
+        _db.mediaItems.status.isIn(_filedStatuses) &
             _db.mediaItems.classId.isNotNull(),
       )
       ..groupBy([_db.mediaItems.classId]);
@@ -274,8 +273,9 @@ class IngestionRepository {
             MediaItemsCompanion(
               classId: Value(classId),
               suggestedClassId: const Value(null),
-              status: const Value(MediaStatus.auto),
+              status: const Value(MediaStatus.user), // R-M1
               userCorrected: const Value(true),
+              duplicateOf: const Value(null),
               assignSource: const Value(AssignSource.user),
               assignConfidence: const Value(1.0),
             ),
@@ -287,6 +287,11 @@ class IngestionRepository {
               toClassId: classId,
               source: AssignSource.user,
               at: at,
+              signalsJson: correctionSignals(
+                r,
+                r.classId ?? r.suggestedClassId,
+                classId,
+              ),
             ),
           );
         }
@@ -344,8 +349,9 @@ class IngestionRepository {
             MediaItemsCompanion(
               classId: Value(to),
               suggestedClassId: const Value(null),
-              status: const Value(MediaStatus.auto),
+              status: const Value(MediaStatus.user), // R-M1
               userCorrected: const Value(true),
+              duplicateOf: const Value(null),
               assignSource: const Value(AssignSource.user),
               assignConfidence: const Value(1.0),
             ),
@@ -353,10 +359,15 @@ class IngestionRepository {
           events.add(
             await logEvent(
               assetId: r.assetId,
-              fromClassId: r.classId,
+              fromClassId: r.classId ?? r.suggestedClassId,
               toClassId: to,
               source: AssignSource.user,
               at: at,
+              signalsJson: correctionSignals(
+                r,
+                r.classId ?? r.suggestedClassId,
+                to,
+              ),
             ),
           );
         }
@@ -404,12 +415,189 @@ class IngestionRepository {
           userCorrected: Value(r.userCorrected),
           assignSource: Value(r.assignSource),
           assignConfidence: Value(r.assignConfidence),
+          duplicateOf: Value(r.duplicateOf),
         ),
       );
     }
     await (_db.delete(
       _db.assignmentEvents,
     )..where((e) => e.id.isIn(s.eventIds))).go();
+  });
+
+  /// R-I7: the user rescues ignored/duplicate rows into the Inbox. Marked
+  /// user-corrected so the scanner never ignores them again (R-00).
+  Future<UndoSnapshot> rescueToInbox(Iterable<String> ids) =>
+      _db.transaction(() async {
+        final rows = (await mediaByIds(ids)).values.toList();
+        final at = _now().toUtc();
+        final events = <int>[];
+        for (final r in rows) {
+          await _updateRow(
+            r.assetId,
+            const MediaItemsCompanion(
+              status: Value(MediaStatus.inbox),
+              userCorrected: Value(true),
+              assignSource: Value(AssignSource.user),
+              duplicateOf: Value(null),
+            ),
+          );
+          events.add(
+            await logEvent(
+              assetId: r.assetId,
+              fromClassId: r.classId,
+              source: AssignSource.user,
+              at: at,
+              signalsJson: correctionSignals(r, r.classId, null),
+            ),
+          );
+        }
+        return UndoSnapshot(rows, events);
+      });
+
+  /// Ignored and duplicate rows, newest first (live), for R-I7.
+  Stream<List<MediaItem>> watchIgnored() =>
+      (_db.select(_db.mediaItems)
+            ..where(
+              (m) => m.status.isIn([
+                MediaStatus.ignored.name,
+                MediaStatus.duplicate.name,
+              ]),
+            )
+            ..orderBy([(m) => OrderingTerm.desc(m.takenAt)]))
+          .watch();
+
+  /// R-M4: other photos of the same lecture as [moved], now moved to
+  /// [toClassId].
+  Future<List<MediaItem>> lectureNeighbourRows(
+    MediaItem moved,
+    String toClassId,
+  ) async {
+    final t = moved.takenAt;
+    if (t == null) return const [];
+    final rows =
+        await (_db.select(_db.mediaItems)..where(
+              (m) =>
+                  m.status.isIn([
+                    MediaStatus.inbox.name,
+                    MediaStatus.auto.name,
+                    MediaStatus.pending.name,
+                  ]) &
+                  m.takenAt.isBetweenValues(
+                    t.subtract(lectureNeighbourWindow),
+                    t.add(lectureNeighbourWindow),
+                  ),
+            ))
+            .get();
+    final keep = lectureNeighbours(
+      movedId: moved.assetId,
+      movedAt: t,
+      movedSource: moved.source,
+      toClassId: toClassId,
+      candidates: [
+        for (final r in rows)
+          NeighbourCandidate(
+            assetId: r.assetId,
+            takenAt: r.takenAt,
+            source: r.source,
+            status: r.status,
+            userCorrected: r.userCorrected,
+            classId: r.classId,
+          ),
+      ],
+    ).toSet();
+    return [
+      for (final r in rows)
+        if (keep.contains(r.assetId)) r,
+    ];
+  }
+
+  /// R-M3: the user's latest move per camera photo (current semester's
+  /// classes only), from the event log. A move that was undone has no event.
+  Future<List<UserMove>> userCameraMoves(Set<String> classIds) async {
+    final e = _db.assignmentEvents;
+    final events =
+        await (_db.select(e)
+              ..where(
+                (x) =>
+                    x.source.equals(AssignSource.user.name) &
+                    x.toClassId.isIn(classIds),
+              )
+              ..orderBy([(x) => OrderingTerm.asc(x.id)]))
+            .get();
+    final latest = <String, AssignmentEvent>{};
+    for (final ev in events) {
+      latest[ev.assetId] = ev; // later events win
+    }
+    final rows = await mediaByIds(latest.keys);
+    return [
+      for (final ev in latest.values)
+        if (rows[ev.assetId] case final r?
+            when r.takenAt != null &&
+                r.userCorrected &&
+                (r.source == MediaSource.camera ||
+                    r.source == MediaSource.inApp) &&
+                r.classId == ev.toClassId)
+          UserMove(r.assetId, r.takenAt!, ev.toClassId!),
+    ];
+  }
+
+  /// Current R-M3 overrides of [semesterId].
+  Future<List<SlotOverrideSpec>> slotOverrideSpecs(int semesterId) async => [
+    for (final o in await (_db.select(
+      _db.slotOverrides,
+    )..where((o) => o.semesterId.equals(semesterId))).get())
+      SlotOverrideSpec(o.weekday, o.startMin, o.classId),
+  ];
+
+  /// R-M3: stores the learned overrides; returns the rows they replaced so
+  /// [revertSlotOverrides] can restore them.
+  Future<List<SlotOverride>> saveSlotOverrides(
+    int semesterId,
+    List<SlotOverrideSpec> specs,
+  ) => _db.transaction(() async {
+    final previous = <SlotOverride>[];
+    for (final s in specs) {
+      final old =
+          await (_db.select(_db.slotOverrides)..where(
+                (o) =>
+                    o.semesterId.equals(semesterId) &
+                    o.weekday.equals(s.weekday) &
+                    o.startMin.equals(s.startMin),
+              ))
+              .getSingleOrNull();
+      if (old != null) previous.add(old);
+      await _db
+          .into(_db.slotOverrides)
+          .insertOnConflictUpdate(
+            SlotOverride(
+              semesterId: semesterId,
+              weekday: s.weekday,
+              startMin: s.startMin,
+              classId: s.classId,
+            ),
+          );
+    }
+    return previous;
+  });
+
+  /// Undo of [saveSlotOverrides].
+  Future<void> revertSlotOverrides(
+    int semesterId,
+    List<SlotOverrideSpec> specs,
+    List<SlotOverride> previous,
+  ) => _db.transaction(() async {
+    for (final s in specs) {
+      await (_db.delete(_db.slotOverrides)..where(
+            (o) =>
+                o.semesterId.equals(semesterId) &
+                o.weekday.equals(s.weekday) &
+                o.startMin.equals(s.startMin),
+          ))
+          .go();
+    }
+    for (final p in previous) {
+      await _db.into(_db.slotOverrides).insertOnConflictUpdate(p);
+    }
   });
 
   Future<void> _updateRow(String assetId, MediaItemsCompanion c) => (_db.update(
@@ -428,4 +616,23 @@ class UndoSnapshot {
   /// Rows as they were before the action.
   final List<MediaItem> rows;
   final List<int> eventIds;
+}
+
+/// R-M1: JSON for `assignment_events.signals_json`: what the pipeline
+/// believed (the row's `assign_debug`) plus where the user moved it.
+String correctionSignals(MediaItem r, String? from, String? to) {
+  Object? debug;
+  final raw = r.assignDebug;
+  if (raw != null) {
+    try {
+      debug = jsonDecode(raw);
+    } catch (_) {
+      debug = raw;
+    }
+  }
+  return jsonEncode({
+    if (debug is Map) ...debug else 'assign_debug': ?debug,
+    'from': from,
+    'to': to,
+  });
 }

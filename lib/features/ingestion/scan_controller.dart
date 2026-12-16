@@ -67,6 +67,12 @@ class ScanController extends Notifier<ScanState> {
   /// Scan of new photos only, then drop rows of deleted photos.
   Future<void> startIncremental() => _run(full: false);
 
+  /// Settings that change how old photos are sorted (never-scan folders,
+  /// holidays, leave, "cancelled today") call this. The scanner notices the
+  /// changed context fingerprint and re-evaluates unchanged photos too; if
+  /// a scan is already running it is repeated afterwards.
+  Future<void> rescanSoon() => state.running ? startFull() : startIncremental();
+
   Future<void> _run({required bool full}) async {
     var rulesStale = false;
     if (state.running) {
