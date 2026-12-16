@@ -10,6 +10,7 @@ import 'package:backbench/features/timetable/domain/timetable_draft.dart';
 import 'package:backbench/features/timetable/parser/vtop_parser.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:backbench/features/timetable/domain/schedule.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
@@ -88,6 +89,32 @@ void main() {
     expect(s.single.assetId, 'a');
     expect(s.single.classId, classId);
   });
+
+  test(
+    'Inbox screenshot: subject taken from the course title in the text',
+    () async {
+      final r = parseVtopTimetable(
+        File('test/fixtures/timetables/vtop_sample.txt').readAsStringSync(),
+      );
+      final withSlots = SuggestionService(
+        db,
+        repo,
+        classSlots: () =>
+            buildClassSlots(sessions: r.sessions, courses: r.courses),
+        examDates: () => const ExamDates(),
+        clock: () => now,
+      );
+      final m = await addMedia(
+        'inbox1',
+        'Data privacy quiz 1 on 23rd dec',
+        takenAt: istNoon(16),
+        status: MediaStatus.inbox,
+      );
+      final s = (await withSlots.forMedia(m)).single;
+      expect(s.classId, classId);
+      expect(s.date, DateTime(2026, 12, 23));
+    },
+  );
 
   test('R-L4: a date before today is not suggested', () async {
     final m = await addMedia('a', 'Quiz 2 on 10 Dec', takenAt: istNoon(5));
