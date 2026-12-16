@@ -19,6 +19,8 @@ void main() {
     isScreenshot: false,
     status: MediaStatus.inbox,
     userCorrected: false,
+    pipelineVersion: 0,
+    tags: const [],
     lastSeenAt: DateTime.utc(2026, 12, 16),
   );
 

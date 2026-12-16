@@ -1,6 +1,7 @@
 import 'dart:math';
 import 'dart:typed_data';
 
+import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/quality/image_quality.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart';
@@ -34,12 +35,15 @@ void main() {
     final blurred = gaussianBlur(checker(), radius: 12);
     final s = blurScore(sharp), b = blurScore(blurred);
     expect(s, greaterThan(b * 10));
-    expect(b, lessThan(kBlurryThreshold));
-    expect(s, greaterThan(kBlurryThreshold));
+    expect(b, lessThan(IngestionConfig.blurSoft));
+    expect(s, greaterThan(IngestionConfig.blurSoft));
   });
 
-  test('blur score resizes large images to a 256 long side', () {
-    expect(blurScore(checker(size: 512)), greaterThan(kBlurryThreshold));
+  test('blur score resizes images to a 512 long side (R-E)', () {
+    expect(
+      blurScore(checker(size: 512)),
+      greaterThan(IngestionConfig.blurSoft),
+    );
     // Flat image has no edges.
     expect(blurScore(Image(width: 100, height: 50)), 0);
   });
@@ -69,7 +73,7 @@ void main() {
     final img = checker();
     for (final bytes in [encodePng(img), encodeJpg(img)]) {
       final r = analyzeBytes(Uint8List.fromList(bytes))!;
-      expect(r.blurScore, greaterThan(kBlurryThreshold));
+      expect(r.blurScore, greaterThan(IngestionConfig.blurSoft));
       expect(r.dhash.length, 16);
     }
     expect(analyzeBytes(Uint8List.fromList([1, 2, 3])), isNull);

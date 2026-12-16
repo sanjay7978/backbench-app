@@ -15,28 +15,23 @@ import '../../core/db/enums.dart';
 import '../../core/time/ist.dart';
 import '../timetable/data/timetable_repository.dart';
 import '../timetable/domain/schedule.dart';
-import 'assign/time_assigner.dart';
-import 'filters/source_classifier.dart';
 import 'gallery/gallery_source.dart';
+import 'ingestion_config.dart';
 import 'ingestion_repository.dart';
 import 'model/gallery_asset.dart';
 import 'quality/image_quality.dart';
+import 'rules/exclude_rules.dart';
+import 'rules/source_rules.dart';
+import 'rules/time_rules.dart';
 
 const kvConsentVersion = 'consent_version';
 const kvLastScanAt = 'last_scan_at'; // newest photo date seen (data cursor)
 const kvLastScanRunAt = 'last_scan_run_at'; // wall-clock time of the last scan
-const kvSortingRulesVersion = 'sorting_rules_version';
+const kvPipelineVersion = 'pipeline_version';
 
-/// Bump when the sorting rules change: the next scan re-evaluates every row.
-const kSortingRulesVersion = 2;
-
-/// When false, a camera photo matching a class time goes to the Inbox with a
-/// suggestion (most class-time photos are not study material). Set true to
-/// restore the old behaviour of filing "inside class" photos automatically.
-const kAutoFileByTimeOnly = false;
-
-/// With no semester start date we only look this far back.
-const fallbackScanDays = 120;
+/// Key used before M2.5 (value 2). Still read, so a phone that scanned with
+/// the old rules is seen as stale (2 != IngestionConfig.pipelineVersion).
+const kvLegacySortingRulesVersion = 'sorting_rules_version';
 
 enum ScanPhase { counting, scanning, cleaning, quality, done }
 
@@ -117,11 +112,15 @@ class Scanner {
   }
 
   /// True when rows were sorted by older rules and need a full re-evaluation.
-  Future<bool> sortingRulesStale() async =>
-      await _kv.getString(kvSortingRulesVersion) != '$kSortingRulesVersion';
+  Future<bool> sortingRulesStale() async {
+    final stored =
+        await _kv.getString(kvPipelineVersion) ??
+        await _kv.getString(kvLegacySortingRulesVersion);
+    return stored != '${IngestionConfig.pipelineVersion}';
+  }
 
   Future<void> markSortingRulesCurrent() =>
-      _kv.setString(kvSortingRulesVersion, '$kSortingRulesVersion');
+      _kv.setString(kvPipelineVersion, '${IngestionConfig.pipelineVersion}');
 
   /// Removes our rows for photos deleted from the gallery. Returns how many.
   Future<int> cleanup() async {
@@ -149,23 +148,42 @@ class Scanner {
     final start = t.semester.startDate;
     final DateTime fullAfter;
     if (start != null) {
-      // Midnight IST of the start day, minus 1 s (the gallery filter is
-      // exclusive), so photos on the first day are included.
+      // Midnight IST of (start - R-C4 margin), minus 1 s (the gallery filter
+      // is exclusive), so photos on the first day are included.
       fullAfter = tz.TZDateTime(
         ist,
         start.year,
         start.month,
-        start.day,
+        start.day - IngestionConfig.semesterMarginBeforeDays,
       ).toUtc().subtract(const Duration(seconds: 1));
     } else {
-      fullAfter = _now().subtract(const Duration(days: fallbackScanDays));
+      fullAfter = _now().subtract(
+        const Duration(days: IngestionConfig.fallbackScanDays),
+      );
     }
+    final overrides = await (db.select(
+      db.slotOverrides,
+    )..where((o) => o.semesterId.equals(t.semester.id))).get();
+    final exceptions = await db.select(db.sessionExceptions).get();
     return _Context(
       slots: t.classSlots(),
       semesterStart: start,
-      pauses: [
+      semesterEnd: t.semester.endDate,
+      periods: [
         for (final p in periods)
-          if (p.kind == PeriodKind.pause) DateRange(p.startDate, p.endDate),
+          PeriodSpan(
+            DateRange(p.startDate, p.endDate),
+            kind: p.kind,
+            scope: p.scope,
+          ),
+      ],
+      overrides: [
+        for (final o in overrides)
+          SlotOverrideSpec(o.weekday, o.startMin, o.classId),
+      ],
+      exceptions: [
+        for (final e in exceptions)
+          if (e.kind == 'cancelled') CancelledSession(e.classId, e.date),
       ],
       fullAfter: fullAfter,
     );
@@ -273,7 +291,10 @@ class Scanner {
       // Thumbnails come from the platform plugin, so fetch on this isolate.
       final thumbs = <String, Uint8List>{};
       for (final id in batch) {
-        final t = await gallery.thumbnail(id, size: 256);
+        final t = await gallery.thumbnail(
+          id,
+          size: IngestionConfig.analysisLongSide,
+        );
         if (t != null) thumbs[id] = t;
       }
       // ONE isolate per batch (spawning one per image would cost more than
@@ -318,23 +339,30 @@ class Scanner {
       return prev.status;
     }
 
-    final cls = classifySource(
+    final det = detectSource(a, deviceSize: device);
+    final ex = evaluateExcludes(
       a,
-      deviceSize: device,
+      det.source,
       semesterStart: ctx.semesterStart,
-      pauses: ctx.pauses,
+      semesterEnd: ctx.semesterEnd,
+      periods: ctx.periods,
     );
-
-    if (cls.kind == MediaSourceKind.skip) {
+    // M2.5a: excluded rows are simply not stored (as before). M2.5b stores
+    // them with status `excluded` for R-C7 and evals. Sources outside
+    // camera/screenshot/WhatsApp are not sorted yet (M2.5b widens this).
+    final sorted = const {
+      IngestSource.camera,
+      IngestSource.screenshot,
+      IngestSource.whatsapp,
+    };
+    if (ex.excluded || !sorted.contains(det.source)) {
       await _dropDerived(prev);
       return null;
     }
 
-    if (cls.kind != MediaSourceKind.camera) {
+    if (det.source != IngestSource.camera) {
       // Screenshot / WhatsApp: pending until OCR sorting (M3).
-      final source = cls.kind == MediaSourceKind.whatsapp
-          ? MediaSource.whatsapp
-          : MediaSource.screenshot;
+      final source = det.source.toMediaSource();
       // A row of the same source may carry OCR results, so leave it alone.
       // A row filed under another source (old rules) is parked again.
       if (prev != null && prev.source == source) return prev.status;
@@ -344,19 +372,28 @@ class Scanner {
       return MediaStatus.pending;
     }
 
-    final t = assignByTime(a.createdAt, ctx.slots);
-    if (t.status == TimeStatus.none) {
+    final cands = timeCandidates(
+      a.createdAt,
+      ctx.slots,
+      source: IngestSource.camera,
+      cancelled: ctx.exceptions,
+      slotOverrides: ctx.overrides,
+      now: _now(),
+    ).where((c) => c.score > 0).toList();
+    if (cands.isEmpty) {
       await _dropDerived(prev);
       return null;
     }
-    // TODO(M3): auto-file when the content check says "study material".
-    // Until then a time match is only a suggestion (see kAutoFileByTimeOnly).
-    final isAuto = t.status == TimeStatus.auto && kAutoFileByTimeOnly;
+    final best = cands.first;
+    // TODO(M3): auto-file when the R-I4 presence gate passes. Until then a
+    // time match is only a suggestion (see IngestionConfig.autoFileByTimeOnly).
+    final isAuto =
+        IngestionConfig.autoFileByTimeOnly &&
+        cands.length == 1 &&
+        best.zone == TimeZoneKind.core;
     final status = isAuto ? MediaStatus.auto : MediaStatus.inbox;
-    final classId = isAuto ? t.classId : null;
-    final suggested = isAuto
-        ? t.suggestedClassId
-        : t.classId ?? t.suggestedClassId;
+    final classId = isAuto ? best.classId : null;
+    final suggested = isAuto ? null : best.classId;
     final unchanged =
         prev != null &&
         prev.status == status &&
@@ -371,7 +408,7 @@ class Scanner {
         status: status,
         classId: classId,
         suggestedClassId: suggested,
-        confidence: t.confidence,
+        confidence: best.score,
         assignSource: AssignSource.time,
       ),
     );
@@ -381,7 +418,7 @@ class Scanner {
       // An inbox item has no class yet; its guess lives on the media row.
       toClassId: classId,
       source: AssignSource.time,
-      confidence: t.confidence,
+      confidence: best.score,
       at: _now(),
     );
     return status;
@@ -424,6 +461,8 @@ class Scanner {
     assignSource: Value(assignSource),
     status: Value(status),
     lastSeenAt: Value(_now().toUtc()),
+    modifiedAt: Value(a.modifiedAt),
+    pipelineVersion: const Value(IngestionConfig.pipelineVersion),
   );
 }
 
@@ -431,11 +470,17 @@ class _Context {
   _Context({
     required this.slots,
     required this.semesterStart,
-    required this.pauses,
+    required this.semesterEnd,
+    required this.periods,
+    required this.overrides,
+    required this.exceptions,
     required this.fullAfter,
   });
   final List<ClassSlot> slots;
   final DateTime? semesterStart;
-  final List<DateRange> pauses;
+  final DateTime? semesterEnd;
+  final List<PeriodSpan> periods;
+  final List<SlotOverrideSpec> overrides;
+  final List<CancelledSession> exceptions;
   final DateTime fullAfter;
 }

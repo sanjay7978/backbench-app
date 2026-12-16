@@ -19,6 +19,9 @@ part 'app_database.g.dart';
     Deadlines,
     AppKv,
     AssignmentEvents,
+    MediaLinks,
+    SlotOverrides,
+    SessionExceptions,
   ],
 )
 class AppDatabase extends _$AppDatabase {
@@ -26,7 +29,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -44,6 +47,27 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(schema.assignmentEvents);
         await m.createIndex(schema.mediaItemsStatus);
         await m.createIndex(schema.mediaItemsClassTaken);
+      },
+      from2To3: (m, schema) async {
+        final media = schema.mediaItems;
+        await m.addColumn(media, media.modifiedAt);
+        await m.addColumn(media, media.pipelineVersion);
+        await m.addColumn(media, media.assignDebug);
+        await m.addColumn(media, media.tags);
+        await m.addColumn(media, media.visualType);
+        await m.addColumn(media, media.visualConf);
+        await m.addColumn(media, media.ocrConf);
+        await m.addColumn(media, media.duplicateOf);
+        await m.addColumn(media, media.secondSuggestedClassId);
+        await m.addColumn(media, media.portion);
+        await m.addColumn(
+          schema.assignmentEvents,
+          schema.assignmentEvents.signalsJson,
+        );
+        await m.addColumn(schema.periods, schema.periods.scope);
+        await m.createTable(schema.mediaLinks);
+        await m.createTable(schema.slotOverrides);
+        await m.createTable(schema.sessionExceptions);
       },
     ),
     // SQLite ignores foreign keys unless this is switched on per connection.

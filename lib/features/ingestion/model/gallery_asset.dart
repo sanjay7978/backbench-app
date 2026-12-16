@@ -12,6 +12,7 @@ class GalleryAsset {
     this.title,
     this.mimeType,
     this.isVideo = false,
+    this.modifiedAt,
   });
 
   final String id;
@@ -28,4 +29,7 @@ class GalleryAsset {
   final String? title;
   final String? mimeType;
   final bool isVideo;
+
+  /// Last edit time (UTC); used by R-C7 to skip unchanged assets.
+  final DateTime? modifiedAt;
 }

@@ -1,6 +1,6 @@
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/core/db/enums.dart';
-import 'package:backbench/features/ingestion/quality/image_quality.dart';
+import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/subjects/domain/photo_grouping.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -20,11 +20,13 @@ void main() {
         blurScore: blur,
         status: MediaStatus.auto,
         userCorrected: false,
+        pipelineVersion: 0,
+        tags: const [],
       );
 
   const h0 = '0000000000000000';
-  const h8 = '00000000000000ff'; // 8 bits from h0
-  const h16 = '000000000000ffff'; // 16 from h0, 8 from h8
+  const h8 = '000000000000001f'; // 5 bits from h0 (R-E4 limit is 6)
+  const h16 = '00000000000003ff'; // 10 from h0, 5 from h8
 
   List<List<String>> clusters(List<MediaItem> items) {
     // groupPhotos wants newest first.
@@ -47,7 +49,7 @@ void main() {
     expect(out.single.toSet(), {'a', 'b', 'c'});
   });
 
-  test('hash distance above 10 splits clusters', () {
+  test('R-E4: hash distance above 6 splits clusters', () {
     final out = clusters([
       photo('a', 0, hash: h0, blur: 100),
       photo('b', 1, hash: h16, blur: 100),
@@ -79,7 +81,12 @@ void main() {
   });
 
   test('blurry clusters sort after sharp ones; unknown score is sharp', () {
-    final blurry = photo('blurry', 30, hash: h0, blur: kBlurryThreshold - 1);
+    final blurry = photo(
+      'blurry',
+      30,
+      hash: h0,
+      blur: IngestionConfig.blurSoft - 1,
+    );
     final sharp = photo('sharp', 0, hash: h16, blur: 500);
     final unknown = photo('unknown', 1);
     expect(isBlurry(blurry), isTrue);

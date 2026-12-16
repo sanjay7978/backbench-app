@@ -4,8 +4,10 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/db/app_database.dart';
 import '../../../core/time/ist.dart';
-import '../../ingestion/assign/time_assigner.dart';
-import '../../ingestion/quality/image_quality.dart';
+import '../../ingestion/ingestion_config.dart';
+import '../../ingestion/rules/duplicate_rules.dart';
+import '../../ingestion/rules/source_rules.dart';
+import '../../ingestion/rules/time_rules.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/domain/schedule.dart';
 
@@ -49,56 +51,41 @@ class PhotoCluster {
   List<MediaItem> get all => [best, ...others];
 }
 
-/// Photos at most this far apart in time can be near-duplicates.
-const dupMaxGap = Duration(minutes: 10);
-
-/// dHash hamming distance (of 64 bits) at or below which photos are alike.
-const dupMaxDistance = 10;
-
 bool isBlurry(MediaItem m) =>
-    m.blurScore != null && m.blurScore! < kBlurryThreshold;
+    m.blurScore != null && m.blurScore! < IngestionConfig.blurSoft; // R-E2
 
-/// Single-link clustering: A~B and B~C put all three together even if A and
-/// C differ more. Photos without a hash (or date) stay alone.
+/// Groups near-duplicates with the R-E4/R-E5 rules (see [findDuplicates]);
+/// photos without a duplicate become one-photo clusters. The primary shown
+/// is the sharpest (camera original wins over copies).
 List<PhotoCluster> clusterDuplicates(List<MediaItem> items) {
-  final parent = List<int>.generate(items.length, (i) => i);
-  int find(int i) {
-    while (parent[i] != i) {
-      parent[i] = parent[parent[i]];
-      i = parent[i];
-    }
-    return i;
-  }
-
-  bool alike(MediaItem a, MediaItem b) {
-    final ha = a.phash, hb = b.phash;
-    if (ha == null || hb == null || a.takenAt == null || b.takenAt == null) {
-      return false;
-    }
-    return a.takenAt!.difference(b.takenAt!).abs() <= dupMaxGap &&
-        hamming(ha, hb) <= dupMaxDistance;
-  }
-
-  for (var i = 0; i < items.length; i++) {
-    for (var j = i + 1; j < items.length; j++) {
-      if (alike(items[i], items[j])) parent[find(j)] = find(i);
-    }
-  }
-  final byRoot = <int, List<MediaItem>>{};
-  for (var i = 0; i < items.length; i++) {
-    byRoot.putIfAbsent(find(i), () => []).add(items[i]);
-  }
+  final byId = {for (final m in items) m.assetId: m};
+  final groups = findDuplicates([
+    for (final m in items)
+      DupItem(
+        id: m.assetId,
+        source: IngestSource.fromMediaSource(m.source),
+        takenAt: m.takenAt,
+        phash: m.phash,
+        blurScore: m.blurScore,
+      ),
+  ]);
+  final grouped = <String>{};
   final out = <PhotoCluster>[];
-  for (final members in byRoot.values) {
-    // Sharpest first; unknown score counts as sharp. Stable for ties
-    // (keeps the newest-first input order).
-    final sorted = [...members]
+  for (final g in groups) {
+    final others = [for (final id in g.duplicateIds) byId[id]!]
+      // Sharp first; unknown score counts as sharp. Stable for ties.
       ..sort(
         (a, b) => (b.blurScore ?? double.infinity).compareTo(
           a.blurScore ?? double.infinity,
         ),
       );
-    out.add(PhotoCluster(sorted.first, sorted.sublist(1)));
+    out.add(PhotoCluster(byId[g.primaryId]!, others));
+    grouped
+      ..add(g.primaryId)
+      ..addAll(g.duplicateIds);
+  }
+  for (final m in items) {
+    if (!grouped.contains(m.assetId)) out.add(PhotoCluster(m, const []));
   }
   return out;
 }
@@ -127,7 +114,8 @@ List<DayGroup> groupPhotos(List<MediaItem> items, List<ClassSlot> slots) {
       final key = t.year * 10000 + t.month * 100 + t.day;
       day = days.putIfAbsent(key, () => DayGroup(formatDayHeader(t), key));
       final mine = slots.where((s) => s.classId == item.classId).toList();
-      final slot = assignByTime(taken, mine).matchedSession;
+      final cands = timeCandidates(taken, mine);
+      final slot = cands.isEmpty ? null : cands.first.slot;
       if (slot != null) {
         final label = '${formatMinutes(slot.startMin)} ${kindLabel(slot.kind)}';
         session = day.sessions.where((s) => s.label == label).firstOrNull;

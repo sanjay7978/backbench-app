@@ -70,6 +70,11 @@ class Periods extends Table {
   TextColumn get name => text()();
   DateTimeColumn get startDate => dateTime()();
   DateTimeColumn get endDate => dateTime()();
+
+  /// 'academic' or 'personal' (R-D2.7); added in schema v3.
+  TextColumn get scope => textEnum<PeriodScope>().withDefault(
+    Constant(PeriodScope.academic.name),
+  )();
 }
 
 @TableIndex(name: 'media_items_status', columns: {#status})
@@ -110,8 +115,77 @@ class MediaItems extends Table {
   TextColumn get note => text().nullable()();
   DateTimeColumn get lastSeenAt => dateTime().nullable()();
 
+  // ---- Added in schema v3 (SORTING_RULES.md, M2.5) ----
+
+  /// Gallery modified time (UTC), for R-C7 "skip unchanged".
+  DateTimeColumn get modifiedAt => dateTime().nullable()();
+
+  /// Pipeline version that produced this row (section N re-runs).
+  IntColumn get pipelineVersion => integer().withDefault(const Constant(0))();
+
+  /// JSON of every signal behind the decision (R-Q "Why is this here?").
+  TextColumn get assignDebug => text().nullable()();
+
+  /// JSON list of flags: blurry, clock_suspect, exclude reason...
+  TextColumn get tags => text()
+      .map(const StringListConverter())
+      .withDefault(const Constant('[]'))();
+  TextColumn get visualType => text().nullable()();
+  RealColumn get visualConf => real().nullable()();
+  RealColumn get ocrConf => real().nullable()();
+
+  /// The better copy this item duplicates (R-E4/R-E5).
+  TextColumn get duplicateOf => text().nullable().references(
+    MediaItems,
+    #assetId,
+    onDelete: KeyAction.setNull,
+  )();
+  TextColumn get secondSuggestedClassId => text().nullable().references(
+    ClassSections,
+    #classId,
+    onDelete: KeyAction.setNull,
+  )();
+
+  /// Exam portion tag (CAT1 / CAT2 / FAT), section K.
+  TextColumn get portion => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {assetId};
+}
+
+/// Extra classes an item belongs to (R-I2), e.g. a shared exam timetable.
+class MediaLinks extends Table {
+  TextColumn get assetId =>
+      text().references(MediaItems, #assetId, onDelete: KeyAction.cascade)();
+  TextColumn get classId =>
+      text().references(ClassSections, #classId, onDelete: KeyAction.cascade)();
+
+  @override
+  Set<Column> get primaryKey => {assetId, classId};
+}
+
+/// Learned "this weekday+start is really that class" overrides (R-M3).
+class SlotOverrides extends Table {
+  IntColumn get semesterId =>
+      integer().references(Semesters, #id, onDelete: KeyAction.cascade)();
+  IntColumn get weekday => integer()(); // 1 = Mon .. 7 = Sun
+  IntColumn get startMin => integer()();
+  TextColumn get classId =>
+      text().references(ClassSections, #classId, onDelete: KeyAction.cascade)();
+
+  @override
+  Set<Column> get primaryKey => {semesterId, weekday, startMin};
+}
+
+/// One-off changes to the timetable, e.g. "cancelled today" (R-D2.6).
+class SessionExceptions extends Table {
+  IntColumn get id => integer().autoIncrement()();
+
+  /// The IST calendar day (stored as midnight, date part only).
+  DateTimeColumn get date => dateTime()();
+  TextColumn get classId =>
+      text().references(ClassSections, #classId, onDelete: KeyAction.cascade)();
+  TextColumn get kind => text().withDefault(const Constant('cancelled'))();
 }
 
 class Deadlines extends Table {
@@ -159,4 +233,8 @@ class AssignmentEvents extends Table {
   TextColumn get source => textEnum<AssignSource>()();
   RealColumn get confidence => real().nullable()();
   DateTimeColumn get at => dateTime()();
+
+  /// JSON of the signal vector (R-M1); rows with source=user are the
+  /// corrections dataset. Added in schema v3.
+  TextColumn get signalsJson => text().nullable()();
 }

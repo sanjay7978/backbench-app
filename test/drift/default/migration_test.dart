@@ -1,6 +1,6 @@
 // dart format width=80
 // ignore_for_file: unused_local_variable, unused_import
-import 'package:drift/drift.dart';
+import 'package:drift/drift.dart' hide isNull, isNotNull;
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:backbench/core/db/app_database.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +9,7 @@ import 'generated/schema.dart';
 
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -169,6 +170,82 @@ void main() {
           expectedNewDeadlinesData,
           await newDb.select(newDb.deadlines).get(),
         );
+      },
+    );
+  });
+
+  // M2.5a (schema v3): a v2 database with data upgrades intact, existing
+  // statuses keep working, and the new columns/tables get their defaults.
+  test('migration from v2 to v3 keeps data and fills defaults', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 2,
+      newVersion: 3,
+      createOld: v2.DatabaseAtV2.new,
+      createNew: v3.DatabaseAtV3.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.semesters,
+          const v2.SemestersData(
+            id: 1,
+            name: 'Winter 2026',
+            importedAt: '2026-11-01T10:00:00.000',
+            isActive: 1,
+          ),
+        );
+        batch.insert(
+          oldDb.periods,
+          const v2.PeriodsData(
+            id: 1,
+            semesterId: 1,
+            kind: 'pause',
+            name: 'FAT',
+            startDate: '2026-12-14T00:00:00.000',
+            endDate: '2026-12-20T00:00:00.000',
+          ),
+        );
+        batch.insert(
+          oldDb.mediaItems,
+          const v2.MediaItemsData(
+            assetId: 'a1',
+            takenAt: '2026-11-02T08:20:00.000',
+            source: 'camera',
+            isScreenshot: 0,
+            status: 'inbox',
+            userCorrected: 0,
+          ),
+        );
+        batch.insert(
+          oldDb.assignmentEvents,
+          const v2.AssignmentEventsData(
+            id: 1,
+            assetId: 'a1',
+            source: 'time',
+            at: '2026-11-02T08:21:00.000',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final media = await newDb.select(newDb.mediaItems).getSingle();
+        expect(media.assetId, 'a1');
+        expect(media.status, 'inbox');
+        expect(media.pipelineVersion, 0);
+        expect(media.tags, '[]');
+        expect(media.modifiedAt, isNull);
+        expect(media.duplicateOf, isNull);
+        expect(media.portion, isNull);
+
+        final period = await newDb.select(newDb.periods).getSingle();
+        expect(period.kind, 'pause');
+        expect(period.scope, 'academic');
+
+        final ev = await newDb.select(newDb.assignmentEvents).getSingle();
+        expect(ev.assetId, 'a1');
+        expect(ev.signalsJson, isNull);
+
+        expect(await newDb.select(newDb.mediaLinks).get(), isEmpty);
+        expect(await newDb.select(newDb.slotOverrides).get(), isEmpty);
+        expect(await newDb.select(newDb.sessionExceptions).get(), isEmpty);
       },
     );
   });

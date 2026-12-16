@@ -7,8 +7,7 @@ import 'package:backbench/core/db/enums.dart';
 import 'package:backbench/features/ingestion/gallery/gallery_source.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/model/gallery_asset.dart';
-import 'package:backbench/features/ingestion/quality/image_quality.dart';
-import 'package:backbench/features/ingestion/assign/time_assigner.dart';
+import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/scanner.dart';
 import 'package:image/image.dart' as img;
 import 'package:backbench/features/timetable/data/timetable_repository.dart';
@@ -109,9 +108,9 @@ void main() {
       expect(byId['inside']!.status, MediaStatus.inbox);
       expect(byId['inside']!.classId, isNull);
       expect(byId['inside']!.suggestedClassId, bcse305l);
-      expect(byId['inside']!.assignConfidence, insideConfidence);
+      expect(byId['inside']!.assignConfidence, IngestionConfig.coreScore);
       expect(byId['inside']!.assignSource, AssignSource.time);
-      expect(byId['near']!.assignConfidence, bufferConfidence);
+      expect(byId['near']!.assignConfidence, IngestionConfig.earlyScore);
       expect(byId['near']!.status, MediaStatus.inbox);
       expect(byId['near']!.classId, isNull);
       expect(byId['near']!.suggestedClassId, bcse305l);
@@ -149,7 +148,7 @@ void main() {
         expect(r.blurScore, isNotNull, reason: r.assetId);
         expect(r.phash, hasLength(16));
       }
-      expect(byId['inside']!.blurScore, greaterThan(kBlurryThreshold));
+      expect(byId['inside']!.blurScore, greaterThan(IngestionConfig.blurSoft));
     });
 
     test('is resumable: only rows without a score are processed', () async {
@@ -254,9 +253,24 @@ void main() {
     expect(ev.last.source, AssignSource.time);
   });
 
-  test('kAutoFileByTimeOnly documents the old behaviour switch', () {
-    expect(kAutoFileByTimeOnly, isFalse);
+  test('autoFileByTimeOnly stays off until the R-I4 gate (M3)', () {
+    expect(IngestionConfig.autoFileByTimeOnly, isFalse);
   });
+
+  test(
+    'pipeline version: legacy sorting_rules_version=2 counts as stale',
+    () async {
+      final kv = AppKvStore(db);
+      await kv.setString(kvLegacySortingRulesVersion, '2');
+      expect(await scanner.sortingRulesStale(), isTrue);
+      await scanner.markSortingRulesCurrent();
+      expect(
+        await kv.getString(kvPipelineVersion),
+        '${IngestionConfig.pipelineVersion}',
+      );
+      expect(await scanner.sortingRulesStale(), isFalse);
+    },
+  );
 
   group('sorting rules version bump', () {
     GalleryAsset at(

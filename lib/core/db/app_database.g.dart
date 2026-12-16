@@ -1918,6 +1918,16 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     requiredDuringInsert: true,
   );
   @override
+  late final GeneratedColumnWithTypeConverter<PeriodScope, String> scope =
+      GeneratedColumn<String>(
+        'scope',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: Constant(PeriodScope.academic.name),
+      ).withConverter<PeriodScope>($PeriodsTable.$converterscope);
+  @override
   List<GeneratedColumn> get $columns => [
     id,
     semesterId,
@@ -1925,6 +1935,7 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     name,
     startDate,
     endDate,
+    scope,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2008,6 +2019,12 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
         DriftSqlType.dateTime,
         data['${effectivePrefix}end_date'],
       )!,
+      scope: $PeriodsTable.$converterscope.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}scope'],
+        )!,
+      ),
     );
   }
 
@@ -2018,6 +2035,8 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
 
   static JsonTypeConverter2<PeriodKind, String, String> $converterkind =
       const EnumNameConverter<PeriodKind>(PeriodKind.values);
+  static JsonTypeConverter2<PeriodScope, String, String> $converterscope =
+      const EnumNameConverter<PeriodScope>(PeriodScope.values);
 }
 
 class Period extends DataClass implements Insertable<Period> {
@@ -2027,6 +2046,9 @@ class Period extends DataClass implements Insertable<Period> {
   final String name;
   final DateTime startDate;
   final DateTime endDate;
+
+  /// 'academic' or 'personal' (R-D2.7); added in schema v3.
+  final PeriodScope scope;
   const Period({
     required this.id,
     required this.semesterId,
@@ -2034,6 +2056,7 @@ class Period extends DataClass implements Insertable<Period> {
     required this.name,
     required this.startDate,
     required this.endDate,
+    required this.scope,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2046,6 +2069,11 @@ class Period extends DataClass implements Insertable<Period> {
     map['name'] = Variable<String>(name);
     map['start_date'] = Variable<DateTime>(startDate);
     map['end_date'] = Variable<DateTime>(endDate);
+    {
+      map['scope'] = Variable<String>(
+        $PeriodsTable.$converterscope.toSql(scope),
+      );
+    }
     return map;
   }
 
@@ -2057,6 +2085,7 @@ class Period extends DataClass implements Insertable<Period> {
       name: Value(name),
       startDate: Value(startDate),
       endDate: Value(endDate),
+      scope: Value(scope),
     );
   }
 
@@ -2074,6 +2103,9 @@ class Period extends DataClass implements Insertable<Period> {
       name: serializer.fromJson<String>(json['name']),
       startDate: serializer.fromJson<DateTime>(json['startDate']),
       endDate: serializer.fromJson<DateTime>(json['endDate']),
+      scope: $PeriodsTable.$converterscope.fromJson(
+        serializer.fromJson<String>(json['scope']),
+      ),
     );
   }
   @override
@@ -2088,6 +2120,9 @@ class Period extends DataClass implements Insertable<Period> {
       'name': serializer.toJson<String>(name),
       'startDate': serializer.toJson<DateTime>(startDate),
       'endDate': serializer.toJson<DateTime>(endDate),
+      'scope': serializer.toJson<String>(
+        $PeriodsTable.$converterscope.toJson(scope),
+      ),
     };
   }
 
@@ -2098,6 +2133,7 @@ class Period extends DataClass implements Insertable<Period> {
     String? name,
     DateTime? startDate,
     DateTime? endDate,
+    PeriodScope? scope,
   }) => Period(
     id: id ?? this.id,
     semesterId: semesterId ?? this.semesterId,
@@ -2105,6 +2141,7 @@ class Period extends DataClass implements Insertable<Period> {
     name: name ?? this.name,
     startDate: startDate ?? this.startDate,
     endDate: endDate ?? this.endDate,
+    scope: scope ?? this.scope,
   );
   Period copyWithCompanion(PeriodsCompanion data) {
     return Period(
@@ -2116,6 +2153,7 @@ class Period extends DataClass implements Insertable<Period> {
       name: data.name.present ? data.name.value : this.name,
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
+      scope: data.scope.present ? data.scope.value : this.scope,
     );
   }
 
@@ -2127,14 +2165,15 @@ class Period extends DataClass implements Insertable<Period> {
           ..write('kind: $kind, ')
           ..write('name: $name, ')
           ..write('startDate: $startDate, ')
-          ..write('endDate: $endDate')
+          ..write('endDate: $endDate, ')
+          ..write('scope: $scope')
           ..write(')'))
         .toString();
   }
 
   @override
   int get hashCode =>
-      Object.hash(id, semesterId, kind, name, startDate, endDate);
+      Object.hash(id, semesterId, kind, name, startDate, endDate, scope);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2144,7 +2183,8 @@ class Period extends DataClass implements Insertable<Period> {
           other.kind == this.kind &&
           other.name == this.name &&
           other.startDate == this.startDate &&
-          other.endDate == this.endDate);
+          other.endDate == this.endDate &&
+          other.scope == this.scope);
 }
 
 class PeriodsCompanion extends UpdateCompanion<Period> {
@@ -2154,6 +2194,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
   final Value<String> name;
   final Value<DateTime> startDate;
   final Value<DateTime> endDate;
+  final Value<PeriodScope> scope;
   const PeriodsCompanion({
     this.id = const Value.absent(),
     this.semesterId = const Value.absent(),
@@ -2161,6 +2202,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     this.name = const Value.absent(),
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
+    this.scope = const Value.absent(),
   });
   PeriodsCompanion.insert({
     this.id = const Value.absent(),
@@ -2169,6 +2211,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     required String name,
     required DateTime startDate,
     required DateTime endDate,
+    this.scope = const Value.absent(),
   }) : semesterId = Value(semesterId),
        kind = Value(kind),
        name = Value(name),
@@ -2181,6 +2224,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Expression<String>? name,
     Expression<DateTime>? startDate,
     Expression<DateTime>? endDate,
+    Expression<String>? scope,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2189,6 +2233,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       if (name != null) 'name': name,
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
+      if (scope != null) 'scope': scope,
     });
   }
 
@@ -2199,6 +2244,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Value<String>? name,
     Value<DateTime>? startDate,
     Value<DateTime>? endDate,
+    Value<PeriodScope>? scope,
   }) {
     return PeriodsCompanion(
       id: id ?? this.id,
@@ -2207,6 +2253,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       name: name ?? this.name,
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
+      scope: scope ?? this.scope,
     );
   }
 
@@ -2233,6 +2280,11 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     if (endDate.present) {
       map['end_date'] = Variable<DateTime>(endDate.value);
     }
+    if (scope.present) {
+      map['scope'] = Variable<String>(
+        $PeriodsTable.$converterscope.toSql(scope.value),
+      );
+    }
     return map;
   }
 
@@ -2244,7 +2296,8 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
           ..write('kind: $kind, ')
           ..write('name: $name, ')
           ..write('startDate: $startDate, ')
-          ..write('endDate: $endDate')
+          ..write('endDate: $endDate, ')
+          ..write('scope: $scope')
           ..write(')'))
         .toString();
   }
@@ -2489,6 +2542,122 @@ class $MediaItemsTable extends MediaItems
     type: DriftSqlType.dateTime,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _modifiedAtMeta = const VerificationMeta(
+    'modifiedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> modifiedAt = GeneratedColumn<DateTime>(
+    'modified_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pipelineVersionMeta = const VerificationMeta(
+    'pipelineVersion',
+  );
+  @override
+  late final GeneratedColumn<int> pipelineVersion = GeneratedColumn<int>(
+    'pipeline_version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(0),
+  );
+  static const VerificationMeta _assignDebugMeta = const VerificationMeta(
+    'assignDebug',
+  );
+  @override
+  late final GeneratedColumn<String> assignDebug = GeneratedColumn<String>(
+    'assign_debug',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<List<String>, String> tags =
+      GeneratedColumn<String>(
+        'tags',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultValue: const Constant('[]'),
+      ).withConverter<List<String>>($MediaItemsTable.$convertertags);
+  static const VerificationMeta _visualTypeMeta = const VerificationMeta(
+    'visualType',
+  );
+  @override
+  late final GeneratedColumn<String> visualType = GeneratedColumn<String>(
+    'visual_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _visualConfMeta = const VerificationMeta(
+    'visualConf',
+  );
+  @override
+  late final GeneratedColumn<double> visualConf = GeneratedColumn<double>(
+    'visual_conf',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ocrConfMeta = const VerificationMeta(
+    'ocrConf',
+  );
+  @override
+  late final GeneratedColumn<double> ocrConf = GeneratedColumn<double>(
+    'ocr_conf',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _duplicateOfMeta = const VerificationMeta(
+    'duplicateOf',
+  );
+  @override
+  late final GeneratedColumn<String> duplicateOf = GeneratedColumn<String>(
+    'duplicate_of',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES media_items (asset_id) ON DELETE SET NULL',
+    ),
+  );
+  static const VerificationMeta _secondSuggestedClassIdMeta =
+      const VerificationMeta('secondSuggestedClassId');
+  @override
+  late final GeneratedColumn<String> secondSuggestedClassId =
+      GeneratedColumn<String>(
+        'second_suggested_class_id',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        defaultConstraints: GeneratedColumn.constraintIsAlways(
+          'REFERENCES class_sections (class_id) ON DELETE SET NULL',
+        ),
+      );
+  static const VerificationMeta _portionMeta = const VerificationMeta(
+    'portion',
+  );
+  @override
+  late final GeneratedColumn<String> portion = GeneratedColumn<String>(
+    'portion',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     assetId,
@@ -2512,6 +2681,16 @@ class $MediaItemsTable extends MediaItems
     userCorrected,
     note,
     lastSeenAt,
+    modifiedAt,
+    pipelineVersion,
+    assignDebug,
+    tags,
+    visualType,
+    visualConf,
+    ocrConf,
+    duplicateOf,
+    secondSuggestedClassId,
+    portion,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2650,6 +2829,72 @@ class $MediaItemsTable extends MediaItems
         ),
       );
     }
+    if (data.containsKey('modified_at')) {
+      context.handle(
+        _modifiedAtMeta,
+        modifiedAt.isAcceptableOrUnknown(data['modified_at']!, _modifiedAtMeta),
+      );
+    }
+    if (data.containsKey('pipeline_version')) {
+      context.handle(
+        _pipelineVersionMeta,
+        pipelineVersion.isAcceptableOrUnknown(
+          data['pipeline_version']!,
+          _pipelineVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('assign_debug')) {
+      context.handle(
+        _assignDebugMeta,
+        assignDebug.isAcceptableOrUnknown(
+          data['assign_debug']!,
+          _assignDebugMeta,
+        ),
+      );
+    }
+    if (data.containsKey('visual_type')) {
+      context.handle(
+        _visualTypeMeta,
+        visualType.isAcceptableOrUnknown(data['visual_type']!, _visualTypeMeta),
+      );
+    }
+    if (data.containsKey('visual_conf')) {
+      context.handle(
+        _visualConfMeta,
+        visualConf.isAcceptableOrUnknown(data['visual_conf']!, _visualConfMeta),
+      );
+    }
+    if (data.containsKey('ocr_conf')) {
+      context.handle(
+        _ocrConfMeta,
+        ocrConf.isAcceptableOrUnknown(data['ocr_conf']!, _ocrConfMeta),
+      );
+    }
+    if (data.containsKey('duplicate_of')) {
+      context.handle(
+        _duplicateOfMeta,
+        duplicateOf.isAcceptableOrUnknown(
+          data['duplicate_of']!,
+          _duplicateOfMeta,
+        ),
+      );
+    }
+    if (data.containsKey('second_suggested_class_id')) {
+      context.handle(
+        _secondSuggestedClassIdMeta,
+        secondSuggestedClassId.isAcceptableOrUnknown(
+          data['second_suggested_class_id']!,
+          _secondSuggestedClassIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('portion')) {
+      context.handle(
+        _portionMeta,
+        portion.isAcceptableOrUnknown(data['portion']!, _portionMeta),
+      );
+    }
     return context;
   }
 
@@ -2751,6 +2996,48 @@ class $MediaItemsTable extends MediaItems
         DriftSqlType.dateTime,
         data['${effectivePrefix}last_seen_at'],
       ),
+      modifiedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}modified_at'],
+      ),
+      pipelineVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pipeline_version'],
+      )!,
+      assignDebug: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}assign_debug'],
+      ),
+      tags: $MediaItemsTable.$convertertags.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}tags'],
+        )!,
+      ),
+      visualType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visual_type'],
+      ),
+      visualConf: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}visual_conf'],
+      ),
+      ocrConf: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}ocr_conf'],
+      ),
+      duplicateOf: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}duplicate_of'],
+      ),
+      secondSuggestedClassId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}second_suggested_class_id'],
+      ),
+      portion: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}portion'],
+      ),
     );
   }
 
@@ -2775,6 +3062,8 @@ class $MediaItemsTable extends MediaItems
   );
   static JsonTypeConverter2<MediaStatus, String, String> $converterstatus =
       const EnumNameConverter<MediaStatus>(MediaStatus.values);
+  static TypeConverter<List<String>, String> $convertertags =
+      const StringListConverter();
 }
 
 class MediaItem extends DataClass implements Insertable<MediaItem> {
@@ -2802,6 +3091,28 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
   final bool userCorrected;
   final String? note;
   final DateTime? lastSeenAt;
+
+  /// Gallery modified time (UTC), for R-C7 "skip unchanged".
+  final DateTime? modifiedAt;
+
+  /// Pipeline version that produced this row (section N re-runs).
+  final int pipelineVersion;
+
+  /// JSON of every signal behind the decision (R-Q "Why is this here?").
+  final String? assignDebug;
+
+  /// JSON list of flags: blurry, clock_suspect, exclude reason...
+  final List<String> tags;
+  final String? visualType;
+  final double? visualConf;
+  final double? ocrConf;
+
+  /// The better copy this item duplicates (R-E4/R-E5).
+  final String? duplicateOf;
+  final String? secondSuggestedClassId;
+
+  /// Exam portion tag (CAT1 / CAT2 / FAT), section K.
+  final String? portion;
   const MediaItem({
     required this.assetId,
     this.takenAt,
@@ -2824,6 +3135,16 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     required this.userCorrected,
     this.note,
     this.lastSeenAt,
+    this.modifiedAt,
+    required this.pipelineVersion,
+    this.assignDebug,
+    required this.tags,
+    this.visualType,
+    this.visualConf,
+    this.ocrConf,
+    this.duplicateOf,
+    this.secondSuggestedClassId,
+    this.portion,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2893,6 +3214,38 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     if (!nullToAbsent || lastSeenAt != null) {
       map['last_seen_at'] = Variable<DateTime>(lastSeenAt);
     }
+    if (!nullToAbsent || modifiedAt != null) {
+      map['modified_at'] = Variable<DateTime>(modifiedAt);
+    }
+    map['pipeline_version'] = Variable<int>(pipelineVersion);
+    if (!nullToAbsent || assignDebug != null) {
+      map['assign_debug'] = Variable<String>(assignDebug);
+    }
+    {
+      map['tags'] = Variable<String>(
+        $MediaItemsTable.$convertertags.toSql(tags),
+      );
+    }
+    if (!nullToAbsent || visualType != null) {
+      map['visual_type'] = Variable<String>(visualType);
+    }
+    if (!nullToAbsent || visualConf != null) {
+      map['visual_conf'] = Variable<double>(visualConf);
+    }
+    if (!nullToAbsent || ocrConf != null) {
+      map['ocr_conf'] = Variable<double>(ocrConf);
+    }
+    if (!nullToAbsent || duplicateOf != null) {
+      map['duplicate_of'] = Variable<String>(duplicateOf);
+    }
+    if (!nullToAbsent || secondSuggestedClassId != null) {
+      map['second_suggested_class_id'] = Variable<String>(
+        secondSuggestedClassId,
+      );
+    }
+    if (!nullToAbsent || portion != null) {
+      map['portion'] = Variable<String>(portion);
+    }
     return map;
   }
 
@@ -2949,6 +3302,32 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
       lastSeenAt: lastSeenAt == null && nullToAbsent
           ? const Value.absent()
           : Value(lastSeenAt),
+      modifiedAt: modifiedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(modifiedAt),
+      pipelineVersion: Value(pipelineVersion),
+      assignDebug: assignDebug == null && nullToAbsent
+          ? const Value.absent()
+          : Value(assignDebug),
+      tags: Value(tags),
+      visualType: visualType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(visualType),
+      visualConf: visualConf == null && nullToAbsent
+          ? const Value.absent()
+          : Value(visualConf),
+      ocrConf: ocrConf == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ocrConf),
+      duplicateOf: duplicateOf == null && nullToAbsent
+          ? const Value.absent()
+          : Value(duplicateOf),
+      secondSuggestedClassId: secondSuggestedClassId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(secondSuggestedClassId),
+      portion: portion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(portion),
     );
   }
 
@@ -2987,6 +3366,18 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
       userCorrected: serializer.fromJson<bool>(json['userCorrected']),
       note: serializer.fromJson<String?>(json['note']),
       lastSeenAt: serializer.fromJson<DateTime?>(json['lastSeenAt']),
+      modifiedAt: serializer.fromJson<DateTime?>(json['modifiedAt']),
+      pipelineVersion: serializer.fromJson<int>(json['pipelineVersion']),
+      assignDebug: serializer.fromJson<String?>(json['assignDebug']),
+      tags: serializer.fromJson<List<String>>(json['tags']),
+      visualType: serializer.fromJson<String?>(json['visualType']),
+      visualConf: serializer.fromJson<double?>(json['visualConf']),
+      ocrConf: serializer.fromJson<double?>(json['ocrConf']),
+      duplicateOf: serializer.fromJson<String?>(json['duplicateOf']),
+      secondSuggestedClassId: serializer.fromJson<String?>(
+        json['secondSuggestedClassId'],
+      ),
+      portion: serializer.fromJson<String?>(json['portion']),
     );
   }
   @override
@@ -3022,6 +3413,18 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
       'userCorrected': serializer.toJson<bool>(userCorrected),
       'note': serializer.toJson<String?>(note),
       'lastSeenAt': serializer.toJson<DateTime?>(lastSeenAt),
+      'modifiedAt': serializer.toJson<DateTime?>(modifiedAt),
+      'pipelineVersion': serializer.toJson<int>(pipelineVersion),
+      'assignDebug': serializer.toJson<String?>(assignDebug),
+      'tags': serializer.toJson<List<String>>(tags),
+      'visualType': serializer.toJson<String?>(visualType),
+      'visualConf': serializer.toJson<double?>(visualConf),
+      'ocrConf': serializer.toJson<double?>(ocrConf),
+      'duplicateOf': serializer.toJson<String?>(duplicateOf),
+      'secondSuggestedClassId': serializer.toJson<String?>(
+        secondSuggestedClassId,
+      ),
+      'portion': serializer.toJson<String?>(portion),
     };
   }
 
@@ -3047,6 +3450,16 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     bool? userCorrected,
     Value<String?> note = const Value.absent(),
     Value<DateTime?> lastSeenAt = const Value.absent(),
+    Value<DateTime?> modifiedAt = const Value.absent(),
+    int? pipelineVersion,
+    Value<String?> assignDebug = const Value.absent(),
+    List<String>? tags,
+    Value<String?> visualType = const Value.absent(),
+    Value<double?> visualConf = const Value.absent(),
+    Value<double?> ocrConf = const Value.absent(),
+    Value<String?> duplicateOf = const Value.absent(),
+    Value<String?> secondSuggestedClassId = const Value.absent(),
+    Value<String?> portion = const Value.absent(),
   }) => MediaItem(
     assetId: assetId ?? this.assetId,
     takenAt: takenAt.present ? takenAt.value : this.takenAt,
@@ -3073,6 +3486,18 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     userCorrected: userCorrected ?? this.userCorrected,
     note: note.present ? note.value : this.note,
     lastSeenAt: lastSeenAt.present ? lastSeenAt.value : this.lastSeenAt,
+    modifiedAt: modifiedAt.present ? modifiedAt.value : this.modifiedAt,
+    pipelineVersion: pipelineVersion ?? this.pipelineVersion,
+    assignDebug: assignDebug.present ? assignDebug.value : this.assignDebug,
+    tags: tags ?? this.tags,
+    visualType: visualType.present ? visualType.value : this.visualType,
+    visualConf: visualConf.present ? visualConf.value : this.visualConf,
+    ocrConf: ocrConf.present ? ocrConf.value : this.ocrConf,
+    duplicateOf: duplicateOf.present ? duplicateOf.value : this.duplicateOf,
+    secondSuggestedClassId: secondSuggestedClassId.present
+        ? secondSuggestedClassId.value
+        : this.secondSuggestedClassId,
+    portion: portion.present ? portion.value : this.portion,
   );
   MediaItem copyWithCompanion(MediaItemsCompanion data) {
     return MediaItem(
@@ -3113,6 +3538,30 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
       lastSeenAt: data.lastSeenAt.present
           ? data.lastSeenAt.value
           : this.lastSeenAt,
+      modifiedAt: data.modifiedAt.present
+          ? data.modifiedAt.value
+          : this.modifiedAt,
+      pipelineVersion: data.pipelineVersion.present
+          ? data.pipelineVersion.value
+          : this.pipelineVersion,
+      assignDebug: data.assignDebug.present
+          ? data.assignDebug.value
+          : this.assignDebug,
+      tags: data.tags.present ? data.tags.value : this.tags,
+      visualType: data.visualType.present
+          ? data.visualType.value
+          : this.visualType,
+      visualConf: data.visualConf.present
+          ? data.visualConf.value
+          : this.visualConf,
+      ocrConf: data.ocrConf.present ? data.ocrConf.value : this.ocrConf,
+      duplicateOf: data.duplicateOf.present
+          ? data.duplicateOf.value
+          : this.duplicateOf,
+      secondSuggestedClassId: data.secondSuggestedClassId.present
+          ? data.secondSuggestedClassId.value
+          : this.secondSuggestedClassId,
+      portion: data.portion.present ? data.portion.value : this.portion,
     );
   }
 
@@ -3139,7 +3588,17 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
           ..write('status: $status, ')
           ..write('userCorrected: $userCorrected, ')
           ..write('note: $note, ')
-          ..write('lastSeenAt: $lastSeenAt')
+          ..write('lastSeenAt: $lastSeenAt, ')
+          ..write('modifiedAt: $modifiedAt, ')
+          ..write('pipelineVersion: $pipelineVersion, ')
+          ..write('assignDebug: $assignDebug, ')
+          ..write('tags: $tags, ')
+          ..write('visualType: $visualType, ')
+          ..write('visualConf: $visualConf, ')
+          ..write('ocrConf: $ocrConf, ')
+          ..write('duplicateOf: $duplicateOf, ')
+          ..write('secondSuggestedClassId: $secondSuggestedClassId, ')
+          ..write('portion: $portion')
           ..write(')'))
         .toString();
   }
@@ -3167,6 +3626,16 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     userCorrected,
     note,
     lastSeenAt,
+    modifiedAt,
+    pipelineVersion,
+    assignDebug,
+    tags,
+    visualType,
+    visualConf,
+    ocrConf,
+    duplicateOf,
+    secondSuggestedClassId,
+    portion,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3192,7 +3661,17 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
           other.status == this.status &&
           other.userCorrected == this.userCorrected &&
           other.note == this.note &&
-          other.lastSeenAt == this.lastSeenAt);
+          other.lastSeenAt == this.lastSeenAt &&
+          other.modifiedAt == this.modifiedAt &&
+          other.pipelineVersion == this.pipelineVersion &&
+          other.assignDebug == this.assignDebug &&
+          other.tags == this.tags &&
+          other.visualType == this.visualType &&
+          other.visualConf == this.visualConf &&
+          other.ocrConf == this.ocrConf &&
+          other.duplicateOf == this.duplicateOf &&
+          other.secondSuggestedClassId == this.secondSuggestedClassId &&
+          other.portion == this.portion);
 }
 
 class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
@@ -3217,6 +3696,16 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
   final Value<bool> userCorrected;
   final Value<String?> note;
   final Value<DateTime?> lastSeenAt;
+  final Value<DateTime?> modifiedAt;
+  final Value<int> pipelineVersion;
+  final Value<String?> assignDebug;
+  final Value<List<String>> tags;
+  final Value<String?> visualType;
+  final Value<double?> visualConf;
+  final Value<double?> ocrConf;
+  final Value<String?> duplicateOf;
+  final Value<String?> secondSuggestedClassId;
+  final Value<String?> portion;
   final Value<int> rowid;
   const MediaItemsCompanion({
     this.assetId = const Value.absent(),
@@ -3240,6 +3729,16 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     this.userCorrected = const Value.absent(),
     this.note = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
+    this.modifiedAt = const Value.absent(),
+    this.pipelineVersion = const Value.absent(),
+    this.assignDebug = const Value.absent(),
+    this.tags = const Value.absent(),
+    this.visualType = const Value.absent(),
+    this.visualConf = const Value.absent(),
+    this.ocrConf = const Value.absent(),
+    this.duplicateOf = const Value.absent(),
+    this.secondSuggestedClassId = const Value.absent(),
+    this.portion = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MediaItemsCompanion.insert({
@@ -3264,6 +3763,16 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     this.userCorrected = const Value.absent(),
     this.note = const Value.absent(),
     this.lastSeenAt = const Value.absent(),
+    this.modifiedAt = const Value.absent(),
+    this.pipelineVersion = const Value.absent(),
+    this.assignDebug = const Value.absent(),
+    this.tags = const Value.absent(),
+    this.visualType = const Value.absent(),
+    this.visualConf = const Value.absent(),
+    this.ocrConf = const Value.absent(),
+    this.duplicateOf = const Value.absent(),
+    this.secondSuggestedClassId = const Value.absent(),
+    this.portion = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : assetId = Value(assetId),
        source = Value(source);
@@ -3289,6 +3798,16 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     Expression<bool>? userCorrected,
     Expression<String>? note,
     Expression<DateTime>? lastSeenAt,
+    Expression<DateTime>? modifiedAt,
+    Expression<int>? pipelineVersion,
+    Expression<String>? assignDebug,
+    Expression<String>? tags,
+    Expression<String>? visualType,
+    Expression<double>? visualConf,
+    Expression<double>? ocrConf,
+    Expression<String>? duplicateOf,
+    Expression<String>? secondSuggestedClassId,
+    Expression<String>? portion,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3313,6 +3832,17 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
       if (userCorrected != null) 'user_corrected': userCorrected,
       if (note != null) 'note': note,
       if (lastSeenAt != null) 'last_seen_at': lastSeenAt,
+      if (modifiedAt != null) 'modified_at': modifiedAt,
+      if (pipelineVersion != null) 'pipeline_version': pipelineVersion,
+      if (assignDebug != null) 'assign_debug': assignDebug,
+      if (tags != null) 'tags': tags,
+      if (visualType != null) 'visual_type': visualType,
+      if (visualConf != null) 'visual_conf': visualConf,
+      if (ocrConf != null) 'ocr_conf': ocrConf,
+      if (duplicateOf != null) 'duplicate_of': duplicateOf,
+      if (secondSuggestedClassId != null)
+        'second_suggested_class_id': secondSuggestedClassId,
+      if (portion != null) 'portion': portion,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3339,6 +3869,16 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     Value<bool>? userCorrected,
     Value<String?>? note,
     Value<DateTime?>? lastSeenAt,
+    Value<DateTime?>? modifiedAt,
+    Value<int>? pipelineVersion,
+    Value<String?>? assignDebug,
+    Value<List<String>>? tags,
+    Value<String?>? visualType,
+    Value<double?>? visualConf,
+    Value<double?>? ocrConf,
+    Value<String?>? duplicateOf,
+    Value<String?>? secondSuggestedClassId,
+    Value<String?>? portion,
     Value<int>? rowid,
   }) {
     return MediaItemsCompanion(
@@ -3363,6 +3903,17 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
       userCorrected: userCorrected ?? this.userCorrected,
       note: note ?? this.note,
       lastSeenAt: lastSeenAt ?? this.lastSeenAt,
+      modifiedAt: modifiedAt ?? this.modifiedAt,
+      pipelineVersion: pipelineVersion ?? this.pipelineVersion,
+      assignDebug: assignDebug ?? this.assignDebug,
+      tags: tags ?? this.tags,
+      visualType: visualType ?? this.visualType,
+      visualConf: visualConf ?? this.visualConf,
+      ocrConf: ocrConf ?? this.ocrConf,
+      duplicateOf: duplicateOf ?? this.duplicateOf,
+      secondSuggestedClassId:
+          secondSuggestedClassId ?? this.secondSuggestedClassId,
+      portion: portion ?? this.portion,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3441,6 +3992,40 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     if (lastSeenAt.present) {
       map['last_seen_at'] = Variable<DateTime>(lastSeenAt.value);
     }
+    if (modifiedAt.present) {
+      map['modified_at'] = Variable<DateTime>(modifiedAt.value);
+    }
+    if (pipelineVersion.present) {
+      map['pipeline_version'] = Variable<int>(pipelineVersion.value);
+    }
+    if (assignDebug.present) {
+      map['assign_debug'] = Variable<String>(assignDebug.value);
+    }
+    if (tags.present) {
+      map['tags'] = Variable<String>(
+        $MediaItemsTable.$convertertags.toSql(tags.value),
+      );
+    }
+    if (visualType.present) {
+      map['visual_type'] = Variable<String>(visualType.value);
+    }
+    if (visualConf.present) {
+      map['visual_conf'] = Variable<double>(visualConf.value);
+    }
+    if (ocrConf.present) {
+      map['ocr_conf'] = Variable<double>(ocrConf.value);
+    }
+    if (duplicateOf.present) {
+      map['duplicate_of'] = Variable<String>(duplicateOf.value);
+    }
+    if (secondSuggestedClassId.present) {
+      map['second_suggested_class_id'] = Variable<String>(
+        secondSuggestedClassId.value,
+      );
+    }
+    if (portion.present) {
+      map['portion'] = Variable<String>(portion.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -3471,6 +4056,16 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
           ..write('userCorrected: $userCorrected, ')
           ..write('note: $note, ')
           ..write('lastSeenAt: $lastSeenAt, ')
+          ..write('modifiedAt: $modifiedAt, ')
+          ..write('pipelineVersion: $pipelineVersion, ')
+          ..write('assignDebug: $assignDebug, ')
+          ..write('tags: $tags, ')
+          ..write('visualType: $visualType, ')
+          ..write('visualConf: $visualConf, ')
+          ..write('ocrConf: $ocrConf, ')
+          ..write('duplicateOf: $duplicateOf, ')
+          ..write('secondSuggestedClassId: $secondSuggestedClassId, ')
+          ..write('portion: $portion, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4533,6 +5128,17 @@ class $AssignmentEventsTable extends AssignmentEvents
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _signalsJsonMeta = const VerificationMeta(
+    'signalsJson',
+  );
+  @override
+  late final GeneratedColumn<String> signalsJson = GeneratedColumn<String>(
+    'signals_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4542,6 +5148,7 @@ class $AssignmentEventsTable extends AssignmentEvents
     source,
     confidence,
     at,
+    signalsJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4592,6 +5199,15 @@ class $AssignmentEventsTable extends AssignmentEvents
     } else if (isInserting) {
       context.missing(_atMeta);
     }
+    if (data.containsKey('signals_json')) {
+      context.handle(
+        _signalsJsonMeta,
+        signalsJson.isAcceptableOrUnknown(
+          data['signals_json']!,
+          _signalsJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -4631,6 +5247,10 @@ class $AssignmentEventsTable extends AssignmentEvents
         DriftSqlType.dateTime,
         data['${effectivePrefix}at'],
       )!,
+      signalsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}signals_json'],
+      ),
     );
   }
 
@@ -4651,6 +5271,10 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
   final AssignSource source;
   final double? confidence;
   final DateTime at;
+
+  /// JSON of the signal vector (R-M1); rows with source=user are the
+  /// corrections dataset. Added in schema v3.
+  final String? signalsJson;
   const AssignmentEvent({
     required this.id,
     required this.assetId,
@@ -4659,6 +5283,7 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
     required this.source,
     this.confidence,
     required this.at,
+    this.signalsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4680,6 +5305,9 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
       map['confidence'] = Variable<double>(confidence);
     }
     map['at'] = Variable<DateTime>(at);
+    if (!nullToAbsent || signalsJson != null) {
+      map['signals_json'] = Variable<String>(signalsJson);
+    }
     return map;
   }
 
@@ -4698,6 +5326,9 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
           ? const Value.absent()
           : Value(confidence),
       at: Value(at),
+      signalsJson: signalsJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(signalsJson),
     );
   }
 
@@ -4716,6 +5347,7 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
       ),
       confidence: serializer.fromJson<double?>(json['confidence']),
       at: serializer.fromJson<DateTime>(json['at']),
+      signalsJson: serializer.fromJson<String?>(json['signalsJson']),
     );
   }
   @override
@@ -4731,6 +5363,7 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
       ),
       'confidence': serializer.toJson<double?>(confidence),
       'at': serializer.toJson<DateTime>(at),
+      'signalsJson': serializer.toJson<String?>(signalsJson),
     };
   }
 
@@ -4742,6 +5375,7 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
     AssignSource? source,
     Value<double?> confidence = const Value.absent(),
     DateTime? at,
+    Value<String?> signalsJson = const Value.absent(),
   }) => AssignmentEvent(
     id: id ?? this.id,
     assetId: assetId ?? this.assetId,
@@ -4750,6 +5384,7 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
     source: source ?? this.source,
     confidence: confidence.present ? confidence.value : this.confidence,
     at: at ?? this.at,
+    signalsJson: signalsJson.present ? signalsJson.value : this.signalsJson,
   );
   AssignmentEvent copyWithCompanion(AssignmentEventsCompanion data) {
     return AssignmentEvent(
@@ -4764,6 +5399,9 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
           ? data.confidence.value
           : this.confidence,
       at: data.at.present ? data.at.value : this.at,
+      signalsJson: data.signalsJson.present
+          ? data.signalsJson.value
+          : this.signalsJson,
     );
   }
 
@@ -4776,14 +5414,23 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
           ..write('toClassId: $toClassId, ')
           ..write('source: $source, ')
           ..write('confidence: $confidence, ')
-          ..write('at: $at')
+          ..write('at: $at, ')
+          ..write('signalsJson: $signalsJson')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, assetId, fromClassId, toClassId, source, confidence, at);
+  int get hashCode => Object.hash(
+    id,
+    assetId,
+    fromClassId,
+    toClassId,
+    source,
+    confidence,
+    at,
+    signalsJson,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -4794,7 +5441,8 @@ class AssignmentEvent extends DataClass implements Insertable<AssignmentEvent> {
           other.toClassId == this.toClassId &&
           other.source == this.source &&
           other.confidence == this.confidence &&
-          other.at == this.at);
+          other.at == this.at &&
+          other.signalsJson == this.signalsJson);
 }
 
 class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
@@ -4805,6 +5453,7 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
   final Value<AssignSource> source;
   final Value<double?> confidence;
   final Value<DateTime> at;
+  final Value<String?> signalsJson;
   const AssignmentEventsCompanion({
     this.id = const Value.absent(),
     this.assetId = const Value.absent(),
@@ -4813,6 +5462,7 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
     this.source = const Value.absent(),
     this.confidence = const Value.absent(),
     this.at = const Value.absent(),
+    this.signalsJson = const Value.absent(),
   });
   AssignmentEventsCompanion.insert({
     this.id = const Value.absent(),
@@ -4822,6 +5472,7 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
     required AssignSource source,
     this.confidence = const Value.absent(),
     required DateTime at,
+    this.signalsJson = const Value.absent(),
   }) : assetId = Value(assetId),
        source = Value(source),
        at = Value(at);
@@ -4833,6 +5484,7 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
     Expression<String>? source,
     Expression<double>? confidence,
     Expression<DateTime>? at,
+    Expression<String>? signalsJson,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -4842,6 +5494,7 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
       if (source != null) 'source': source,
       if (confidence != null) 'confidence': confidence,
       if (at != null) 'at': at,
+      if (signalsJson != null) 'signals_json': signalsJson,
     });
   }
 
@@ -4853,6 +5506,7 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
     Value<AssignSource>? source,
     Value<double?>? confidence,
     Value<DateTime>? at,
+    Value<String?>? signalsJson,
   }) {
     return AssignmentEventsCompanion(
       id: id ?? this.id,
@@ -4862,6 +5516,7 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
       source: source ?? this.source,
       confidence: confidence ?? this.confidence,
       at: at ?? this.at,
+      signalsJson: signalsJson ?? this.signalsJson,
     );
   }
 
@@ -4891,6 +5546,9 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
     if (at.present) {
       map['at'] = Variable<DateTime>(at.value);
     }
+    if (signalsJson.present) {
+      map['signals_json'] = Variable<String>(signalsJson.value);
+    }
     return map;
   }
 
@@ -4903,7 +5561,859 @@ class AssignmentEventsCompanion extends UpdateCompanion<AssignmentEvent> {
           ..write('toClassId: $toClassId, ')
           ..write('source: $source, ')
           ..write('confidence: $confidence, ')
-          ..write('at: $at')
+          ..write('at: $at, ')
+          ..write('signalsJson: $signalsJson')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $MediaLinksTable extends MediaLinks
+    with TableInfo<$MediaLinksTable, MediaLink> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $MediaLinksTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES media_items (asset_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _classIdMeta = const VerificationMeta(
+    'classId',
+  );
+  @override
+  late final GeneratedColumn<String> classId = GeneratedColumn<String>(
+    'class_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES class_sections (class_id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [assetId, classId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'media_links';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MediaLink> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('class_id')) {
+      context.handle(
+        _classIdMeta,
+        classId.isAcceptableOrUnknown(data['class_id']!, _classIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_classIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {assetId, classId};
+  @override
+  MediaLink map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MediaLink(
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      classId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}class_id'],
+      )!,
+    );
+  }
+
+  @override
+  $MediaLinksTable createAlias(String alias) {
+    return $MediaLinksTable(attachedDatabase, alias);
+  }
+}
+
+class MediaLink extends DataClass implements Insertable<MediaLink> {
+  final String assetId;
+  final String classId;
+  const MediaLink({required this.assetId, required this.classId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['asset_id'] = Variable<String>(assetId);
+    map['class_id'] = Variable<String>(classId);
+    return map;
+  }
+
+  MediaLinksCompanion toCompanion(bool nullToAbsent) {
+    return MediaLinksCompanion(
+      assetId: Value(assetId),
+      classId: Value(classId),
+    );
+  }
+
+  factory MediaLink.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MediaLink(
+      assetId: serializer.fromJson<String>(json['assetId']),
+      classId: serializer.fromJson<String>(json['classId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'assetId': serializer.toJson<String>(assetId),
+      'classId': serializer.toJson<String>(classId),
+    };
+  }
+
+  MediaLink copyWith({String? assetId, String? classId}) => MediaLink(
+    assetId: assetId ?? this.assetId,
+    classId: classId ?? this.classId,
+  );
+  MediaLink copyWithCompanion(MediaLinksCompanion data) {
+    return MediaLink(
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      classId: data.classId.present ? data.classId.value : this.classId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaLink(')
+          ..write('assetId: $assetId, ')
+          ..write('classId: $classId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(assetId, classId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MediaLink &&
+          other.assetId == this.assetId &&
+          other.classId == this.classId);
+}
+
+class MediaLinksCompanion extends UpdateCompanion<MediaLink> {
+  final Value<String> assetId;
+  final Value<String> classId;
+  final Value<int> rowid;
+  const MediaLinksCompanion({
+    this.assetId = const Value.absent(),
+    this.classId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MediaLinksCompanion.insert({
+    required String assetId,
+    required String classId,
+    this.rowid = const Value.absent(),
+  }) : assetId = Value(assetId),
+       classId = Value(classId);
+  static Insertable<MediaLink> custom({
+    Expression<String>? assetId,
+    Expression<String>? classId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (assetId != null) 'asset_id': assetId,
+      if (classId != null) 'class_id': classId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MediaLinksCompanion copyWith({
+    Value<String>? assetId,
+    Value<String>? classId,
+    Value<int>? rowid,
+  }) {
+    return MediaLinksCompanion(
+      assetId: assetId ?? this.assetId,
+      classId: classId ?? this.classId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (classId.present) {
+      map['class_id'] = Variable<String>(classId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaLinksCompanion(')
+          ..write('assetId: $assetId, ')
+          ..write('classId: $classId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SlotOverridesTable extends SlotOverrides
+    with TableInfo<$SlotOverridesTable, SlotOverride> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SlotOverridesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _semesterIdMeta = const VerificationMeta(
+    'semesterId',
+  );
+  @override
+  late final GeneratedColumn<int> semesterId = GeneratedColumn<int>(
+    'semester_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES semesters (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _weekdayMeta = const VerificationMeta(
+    'weekday',
+  );
+  @override
+  late final GeneratedColumn<int> weekday = GeneratedColumn<int>(
+    'weekday',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startMinMeta = const VerificationMeta(
+    'startMin',
+  );
+  @override
+  late final GeneratedColumn<int> startMin = GeneratedColumn<int>(
+    'start_min',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _classIdMeta = const VerificationMeta(
+    'classId',
+  );
+  @override
+  late final GeneratedColumn<String> classId = GeneratedColumn<String>(
+    'class_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES class_sections (class_id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    semesterId,
+    weekday,
+    startMin,
+    classId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'slot_overrides';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SlotOverride> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('semester_id')) {
+      context.handle(
+        _semesterIdMeta,
+        semesterId.isAcceptableOrUnknown(data['semester_id']!, _semesterIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_semesterIdMeta);
+    }
+    if (data.containsKey('weekday')) {
+      context.handle(
+        _weekdayMeta,
+        weekday.isAcceptableOrUnknown(data['weekday']!, _weekdayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weekdayMeta);
+    }
+    if (data.containsKey('start_min')) {
+      context.handle(
+        _startMinMeta,
+        startMin.isAcceptableOrUnknown(data['start_min']!, _startMinMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startMinMeta);
+    }
+    if (data.containsKey('class_id')) {
+      context.handle(
+        _classIdMeta,
+        classId.isAcceptableOrUnknown(data['class_id']!, _classIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_classIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {semesterId, weekday, startMin};
+  @override
+  SlotOverride map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SlotOverride(
+      semesterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}semester_id'],
+      )!,
+      weekday: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}weekday'],
+      )!,
+      startMin: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}start_min'],
+      )!,
+      classId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}class_id'],
+      )!,
+    );
+  }
+
+  @override
+  $SlotOverridesTable createAlias(String alias) {
+    return $SlotOverridesTable(attachedDatabase, alias);
+  }
+}
+
+class SlotOverride extends DataClass implements Insertable<SlotOverride> {
+  final int semesterId;
+  final int weekday;
+  final int startMin;
+  final String classId;
+  const SlotOverride({
+    required this.semesterId,
+    required this.weekday,
+    required this.startMin,
+    required this.classId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['semester_id'] = Variable<int>(semesterId);
+    map['weekday'] = Variable<int>(weekday);
+    map['start_min'] = Variable<int>(startMin);
+    map['class_id'] = Variable<String>(classId);
+    return map;
+  }
+
+  SlotOverridesCompanion toCompanion(bool nullToAbsent) {
+    return SlotOverridesCompanion(
+      semesterId: Value(semesterId),
+      weekday: Value(weekday),
+      startMin: Value(startMin),
+      classId: Value(classId),
+    );
+  }
+
+  factory SlotOverride.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SlotOverride(
+      semesterId: serializer.fromJson<int>(json['semesterId']),
+      weekday: serializer.fromJson<int>(json['weekday']),
+      startMin: serializer.fromJson<int>(json['startMin']),
+      classId: serializer.fromJson<String>(json['classId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'semesterId': serializer.toJson<int>(semesterId),
+      'weekday': serializer.toJson<int>(weekday),
+      'startMin': serializer.toJson<int>(startMin),
+      'classId': serializer.toJson<String>(classId),
+    };
+  }
+
+  SlotOverride copyWith({
+    int? semesterId,
+    int? weekday,
+    int? startMin,
+    String? classId,
+  }) => SlotOverride(
+    semesterId: semesterId ?? this.semesterId,
+    weekday: weekday ?? this.weekday,
+    startMin: startMin ?? this.startMin,
+    classId: classId ?? this.classId,
+  );
+  SlotOverride copyWithCompanion(SlotOverridesCompanion data) {
+    return SlotOverride(
+      semesterId: data.semesterId.present
+          ? data.semesterId.value
+          : this.semesterId,
+      weekday: data.weekday.present ? data.weekday.value : this.weekday,
+      startMin: data.startMin.present ? data.startMin.value : this.startMin,
+      classId: data.classId.present ? data.classId.value : this.classId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SlotOverride(')
+          ..write('semesterId: $semesterId, ')
+          ..write('weekday: $weekday, ')
+          ..write('startMin: $startMin, ')
+          ..write('classId: $classId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(semesterId, weekday, startMin, classId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SlotOverride &&
+          other.semesterId == this.semesterId &&
+          other.weekday == this.weekday &&
+          other.startMin == this.startMin &&
+          other.classId == this.classId);
+}
+
+class SlotOverridesCompanion extends UpdateCompanion<SlotOverride> {
+  final Value<int> semesterId;
+  final Value<int> weekday;
+  final Value<int> startMin;
+  final Value<String> classId;
+  final Value<int> rowid;
+  const SlotOverridesCompanion({
+    this.semesterId = const Value.absent(),
+    this.weekday = const Value.absent(),
+    this.startMin = const Value.absent(),
+    this.classId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  SlotOverridesCompanion.insert({
+    required int semesterId,
+    required int weekday,
+    required int startMin,
+    required String classId,
+    this.rowid = const Value.absent(),
+  }) : semesterId = Value(semesterId),
+       weekday = Value(weekday),
+       startMin = Value(startMin),
+       classId = Value(classId);
+  static Insertable<SlotOverride> custom({
+    Expression<int>? semesterId,
+    Expression<int>? weekday,
+    Expression<int>? startMin,
+    Expression<String>? classId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (semesterId != null) 'semester_id': semesterId,
+      if (weekday != null) 'weekday': weekday,
+      if (startMin != null) 'start_min': startMin,
+      if (classId != null) 'class_id': classId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  SlotOverridesCompanion copyWith({
+    Value<int>? semesterId,
+    Value<int>? weekday,
+    Value<int>? startMin,
+    Value<String>? classId,
+    Value<int>? rowid,
+  }) {
+    return SlotOverridesCompanion(
+      semesterId: semesterId ?? this.semesterId,
+      weekday: weekday ?? this.weekday,
+      startMin: startMin ?? this.startMin,
+      classId: classId ?? this.classId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (semesterId.present) {
+      map['semester_id'] = Variable<int>(semesterId.value);
+    }
+    if (weekday.present) {
+      map['weekday'] = Variable<int>(weekday.value);
+    }
+    if (startMin.present) {
+      map['start_min'] = Variable<int>(startMin.value);
+    }
+    if (classId.present) {
+      map['class_id'] = Variable<String>(classId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SlotOverridesCompanion(')
+          ..write('semesterId: $semesterId, ')
+          ..write('weekday: $weekday, ')
+          ..write('startMin: $startMin, ')
+          ..write('classId: $classId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $SessionExceptionsTable extends SessionExceptions
+    with TableInfo<$SessionExceptionsTable, SessionException> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $SessionExceptionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _classIdMeta = const VerificationMeta(
+    'classId',
+  );
+  @override
+  late final GeneratedColumn<String> classId = GeneratedColumn<String>(
+    'class_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES class_sections (class_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('cancelled'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [id, date, classId, kind];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'session_exceptions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<SessionException> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('class_id')) {
+      context.handle(
+        _classIdMeta,
+        classId.isAcceptableOrUnknown(data['class_id']!, _classIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_classIdMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  SessionException map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return SessionException(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      classId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}class_id'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+    );
+  }
+
+  @override
+  $SessionExceptionsTable createAlias(String alias) {
+    return $SessionExceptionsTable(attachedDatabase, alias);
+  }
+}
+
+class SessionException extends DataClass
+    implements Insertable<SessionException> {
+  final int id;
+
+  /// The IST calendar day (stored as midnight, date part only).
+  final DateTime date;
+  final String classId;
+  final String kind;
+  const SessionException({
+    required this.id,
+    required this.date,
+    required this.classId,
+    required this.kind,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['date'] = Variable<DateTime>(date);
+    map['class_id'] = Variable<String>(classId);
+    map['kind'] = Variable<String>(kind);
+    return map;
+  }
+
+  SessionExceptionsCompanion toCompanion(bool nullToAbsent) {
+    return SessionExceptionsCompanion(
+      id: Value(id),
+      date: Value(date),
+      classId: Value(classId),
+      kind: Value(kind),
+    );
+  }
+
+  factory SessionException.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return SessionException(
+      id: serializer.fromJson<int>(json['id']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      classId: serializer.fromJson<String>(json['classId']),
+      kind: serializer.fromJson<String>(json['kind']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'date': serializer.toJson<DateTime>(date),
+      'classId': serializer.toJson<String>(classId),
+      'kind': serializer.toJson<String>(kind),
+    };
+  }
+
+  SessionException copyWith({
+    int? id,
+    DateTime? date,
+    String? classId,
+    String? kind,
+  }) => SessionException(
+    id: id ?? this.id,
+    date: date ?? this.date,
+    classId: classId ?? this.classId,
+    kind: kind ?? this.kind,
+  );
+  SessionException copyWithCompanion(SessionExceptionsCompanion data) {
+    return SessionException(
+      id: data.id.present ? data.id.value : this.id,
+      date: data.date.present ? data.date.value : this.date,
+      classId: data.classId.present ? data.classId.value : this.classId,
+      kind: data.kind.present ? data.kind.value : this.kind,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionException(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('classId: $classId, ')
+          ..write('kind: $kind')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, date, classId, kind);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is SessionException &&
+          other.id == this.id &&
+          other.date == this.date &&
+          other.classId == this.classId &&
+          other.kind == this.kind);
+}
+
+class SessionExceptionsCompanion extends UpdateCompanion<SessionException> {
+  final Value<int> id;
+  final Value<DateTime> date;
+  final Value<String> classId;
+  final Value<String> kind;
+  const SessionExceptionsCompanion({
+    this.id = const Value.absent(),
+    this.date = const Value.absent(),
+    this.classId = const Value.absent(),
+    this.kind = const Value.absent(),
+  });
+  SessionExceptionsCompanion.insert({
+    this.id = const Value.absent(),
+    required DateTime date,
+    required String classId,
+    this.kind = const Value.absent(),
+  }) : date = Value(date),
+       classId = Value(classId);
+  static Insertable<SessionException> custom({
+    Expression<int>? id,
+    Expression<DateTime>? date,
+    Expression<String>? classId,
+    Expression<String>? kind,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (date != null) 'date': date,
+      if (classId != null) 'class_id': classId,
+      if (kind != null) 'kind': kind,
+    });
+  }
+
+  SessionExceptionsCompanion copyWith({
+    Value<int>? id,
+    Value<DateTime>? date,
+    Value<String>? classId,
+    Value<String>? kind,
+  }) {
+    return SessionExceptionsCompanion(
+      id: id ?? this.id,
+      date: date ?? this.date,
+      classId: classId ?? this.classId,
+      kind: kind ?? this.kind,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (classId.present) {
+      map['class_id'] = Variable<String>(classId.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('SessionExceptionsCompanion(')
+          ..write('id: $id, ')
+          ..write('date: $date, ')
+          ..write('classId: $classId, ')
+          ..write('kind: $kind')
           ..write(')'))
         .toString();
   }
@@ -4923,6 +6433,10 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $AssignmentEventsTable assignmentEvents = $AssignmentEventsTable(
     this,
   );
+  late final $MediaLinksTable mediaLinks = $MediaLinksTable(this);
+  late final $SlotOverridesTable slotOverrides = $SlotOverridesTable(this);
+  late final $SessionExceptionsTable sessionExceptions =
+      $SessionExceptionsTable(this);
   late final Index mediaItemsStatus = Index(
     'media_items_status',
     'CREATE INDEX media_items_status ON media_items (status)',
@@ -4945,6 +6459,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     deadlines,
     appKv,
     assignmentEvents,
+    mediaLinks,
+    slotOverrides,
+    sessionExceptions,
     mediaItemsStatus,
     mediaItemsClassTaken,
   ];
@@ -5001,6 +6518,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
+        'media_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('media_items', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('media_items', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
         'class_sections',
         limitUpdateKind: UpdateKind.delete,
       ),
@@ -5012,6 +6543,41 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('deadlines', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'media_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('media_links', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('media_links', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'semesters',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('slot_overrides', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('slot_overrides', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('session_exceptions', kind: UpdateKind.delete)],
     ),
   ]);
   @override
@@ -5111,6 +6677,24 @@ final class $$SemestersTableReferences
     ).filter((f) => f.semesterId.id.sqlEquals($_itemColumn<int>('id')!));
 
     final cache = $_typedResult.readTableOrNull(_periodsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SlotOverridesTable, List<SlotOverride>>
+  _slotOverridesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.slotOverrides,
+    aliasName: 'semesters__id__slot_overrides__semester_id',
+  );
+
+  $$SlotOverridesTableProcessedTableManager get slotOverridesRefs {
+    final manager = $$SlotOverridesTableTableManager(
+      $_db,
+      $_db.slotOverrides,
+    ).filter((f) => f.semesterId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_slotOverridesRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -5252,6 +6836,31 @@ class $$SemestersTableFilterComposer
           }) => $$PeriodsTableFilterComposer(
             $db: $db,
             $table: $db.periods,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> slotOverridesRefs(
+    Expression<bool> Function($$SlotOverridesTableFilterComposer f) f,
+  ) {
+    final $$SlotOverridesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.slotOverrides,
+      getReferencedColumn: (t) => t.semesterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SlotOverridesTableFilterComposer(
+            $db: $db,
+            $table: $db.slotOverrides,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -5438,6 +7047,31 @@ class $$SemestersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> slotOverridesRefs<T extends Object>(
+    Expression<T> Function($$SlotOverridesTableAnnotationComposer a) f,
+  ) {
+    final $$SlotOverridesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.slotOverrides,
+      getReferencedColumn: (t) => t.semesterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SlotOverridesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.slotOverrides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SemestersTableTableManager
@@ -5458,6 +7092,7 @@ class $$SemestersTableTableManager
             bool classSectionsRefs,
             bool sessionsRefs,
             bool periodsRefs,
+            bool slotOverridesRefs,
           })
         > {
   $$SemestersTableTableManager(_$AppDatabase db, $SemestersTable table)
@@ -5521,6 +7156,7 @@ class $$SemestersTableTableManager
                 classSectionsRefs = false,
                 sessionsRefs = false,
                 periodsRefs = false,
+                slotOverridesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -5529,6 +7165,7 @@ class $$SemestersTableTableManager
                     if (classSectionsRefs) db.classSections,
                     if (sessionsRefs) db.sessions,
                     if (periodsRefs) db.periods,
+                    if (slotOverridesRefs) db.slotOverrides,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -5613,6 +7250,26 @@ class $$SemestersTableTableManager
                           referencedColumn: 'semester_id',
                           typedResults: items,
                         ),
+                      if (slotOverridesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Semester,
+                          $SemestersTable,
+                          SlotOverride,
+                          $SlotOverridesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SemestersTableReferences
+                              ._slotOverridesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SemestersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).slotOverridesRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'semester_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -5638,6 +7295,7 @@ typedef $$SemestersTableProcessedTableManager =
         bool classSectionsRefs,
         bool sessionsRefs,
         bool periodsRefs,
+        bool slotOverridesRefs,
       })
     >;
 typedef $$CoursesTableCreateCompanionBuilder = CoursesCompanion Function({
@@ -6015,6 +7673,65 @@ final class $$ClassSectionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$MediaLinksTable, List<MediaLink>>
+  _mediaLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.mediaLinks,
+    aliasName: 'class_sections__class_id__media_links__class_id',
+  );
+
+  $$MediaLinksTableProcessedTableManager get mediaLinksRefs {
+    final manager = $$MediaLinksTableTableManager($_db, $_db.mediaLinks).filter(
+      (f) => f.classId.classId.sqlEquals($_itemColumn<String>('class_id')!),
+    );
+
+    final cache = $_typedResult.readTableOrNull(_mediaLinksRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SlotOverridesTable, List<SlotOverride>>
+  _slotOverridesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.slotOverrides,
+    aliasName: 'class_sections__class_id__slot_overrides__class_id',
+  );
+
+  $$SlotOverridesTableProcessedTableManager get slotOverridesRefs {
+    final manager = $$SlotOverridesTableTableManager($_db, $_db.slotOverrides)
+        .filter(
+          (f) => f.classId.classId.sqlEquals($_itemColumn<String>('class_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_slotOverridesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$SessionExceptionsTable, List<SessionException>>
+  _sessionExceptionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.sessionExceptions,
+        aliasName: 'class_sections__class_id__session_exceptions__class_id',
+      );
+
+  $$SessionExceptionsTableProcessedTableManager get sessionExceptionsRefs {
+    final manager =
+        $$SessionExceptionsTableTableManager(
+          $_db,
+          $_db.sessionExceptions,
+        ).filter(
+          (f) => f.classId.classId.sqlEquals($_itemColumn<String>('class_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _sessionExceptionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ClassSectionsTableFilterComposer
@@ -6121,6 +7838,81 @@ class $$ClassSectionsTableFilterComposer
           }) => $$DeadlinesTableFilterComposer(
             $db: $db,
             $table: $db.deadlines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> mediaLinksRefs(
+    Expression<bool> Function($$MediaLinksTableFilterComposer f) f,
+  ) {
+    final $$MediaLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.mediaLinks,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.mediaLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> slotOverridesRefs(
+    Expression<bool> Function($$SlotOverridesTableFilterComposer f) f,
+  ) {
+    final $$SlotOverridesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.slotOverrides,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SlotOverridesTableFilterComposer(
+            $db: $db,
+            $table: $db.slotOverrides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> sessionExceptionsRefs(
+    Expression<bool> Function($$SessionExceptionsTableFilterComposer f) f,
+  ) {
+    final $$SessionExceptionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.sessionExceptions,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SessionExceptionsTableFilterComposer(
+            $db: $db,
+            $table: $db.sessionExceptions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -6295,6 +8087,82 @@ class $$ClassSectionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> mediaLinksRefs<T extends Object>(
+    Expression<T> Function($$MediaLinksTableAnnotationComposer a) f,
+  ) {
+    final $$MediaLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.mediaLinks,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.mediaLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> slotOverridesRefs<T extends Object>(
+    Expression<T> Function($$SlotOverridesTableAnnotationComposer a) f,
+  ) {
+    final $$SlotOverridesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.slotOverrides,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SlotOverridesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.slotOverrides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> sessionExceptionsRefs<T extends Object>(
+    Expression<T> Function($$SessionExceptionsTableAnnotationComposer a) f,
+  ) {
+    final $$SessionExceptionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.classId,
+          referencedTable: $db.sessionExceptions,
+          getReferencedColumn: (t) => t.classId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$SessionExceptionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.sessionExceptions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $$ClassSectionsTableTableManager
@@ -6314,6 +8182,9 @@ class $$ClassSectionsTableTableManager
             bool semesterId,
             bool sessionsRefs,
             bool deadlinesRefs,
+            bool mediaLinksRefs,
+            bool slotOverridesRefs,
+            bool sessionExceptionsRefs,
           })
         > {
   $$ClassSectionsTableTableManager(_$AppDatabase db, $ClassSectionsTable table)
@@ -6380,12 +8251,18 @@ class $$ClassSectionsTableTableManager
                 semesterId = false,
                 sessionsRefs = false,
                 deadlinesRefs = false,
+                mediaLinksRefs = false,
+                slotOverridesRefs = false,
+                sessionExceptionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (sessionsRefs) db.sessions,
                     if (deadlinesRefs) db.deadlines,
+                    if (mediaLinksRefs) db.mediaLinks,
+                    if (slotOverridesRefs) db.slotOverrides,
+                    if (sessionExceptionsRefs) db.sessionExceptions,
                   ],
                   addJoins:
                       <
@@ -6459,6 +8336,66 @@ class $$ClassSectionsTableTableManager
                           referencedColumn: 'class_id',
                           typedResults: items,
                         ),
+                      if (mediaLinksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ClassSection,
+                          $ClassSectionsTable,
+                          MediaLink,
+                          $MediaLinksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClassSectionsTableReferences
+                              ._mediaLinksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClassSectionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).mediaLinksRefs,
+                          currentColumn: 'class_id',
+                          referencedColumn: 'class_id',
+                          typedResults: items,
+                        ),
+                      if (slotOverridesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ClassSection,
+                          $ClassSectionsTable,
+                          SlotOverride,
+                          $SlotOverridesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClassSectionsTableReferences
+                              ._slotOverridesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClassSectionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).slotOverridesRefs,
+                          currentColumn: 'class_id',
+                          referencedColumn: 'class_id',
+                          typedResults: items,
+                        ),
+                      if (sessionExceptionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ClassSection,
+                          $ClassSectionsTable,
+                          SessionException,
+                          $SessionExceptionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClassSectionsTableReferences
+                              ._sessionExceptionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClassSectionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).sessionExceptionsRefs,
+                          currentColumn: 'class_id',
+                          referencedColumn: 'class_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -6483,6 +8420,9 @@ typedef $$ClassSectionsTableProcessedTableManager =
         bool semesterId,
         bool sessionsRefs,
         bool deadlinesRefs,
+        bool mediaLinksRefs,
+        bool slotOverridesRefs,
+        bool sessionExceptionsRefs,
       })
     >;
 typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
@@ -6980,6 +8920,7 @@ typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
   required String name,
   required DateTime startDate,
   required DateTime endDate,
+  Value<PeriodScope> scope,
 });
 typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<int> id,
@@ -6988,6 +8929,7 @@ typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<String> name,
   Value<DateTime> startDate,
   Value<DateTime> endDate,
+  Value<PeriodScope> scope,
 });
 
 final class $$PeriodsTableReferences
@@ -7047,6 +8989,12 @@ class $$PeriodsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnWithTypeConverterFilters<PeriodScope, PeriodScope, String> get scope =>
+      $composableBuilder(
+        column: $table.scope,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
   $$SemestersTableFilterComposer get semesterId {
     final $$SemestersTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -7105,6 +9053,11 @@ class $$PeriodsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get scope => $composableBuilder(
+    column: $table.scope,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SemestersTableOrderingComposer get semesterId {
     final $$SemestersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7152,6 +9105,9 @@ class $$PeriodsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get endDate =>
       $composableBuilder(column: $table.endDate, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<PeriodScope, String> get scope =>
+      $composableBuilder(column: $table.scope, builder: (column) => column);
 
   $$SemestersTableAnnotationComposer get semesterId {
     final $$SemestersTableAnnotationComposer composer = $composerBuilder(
@@ -7211,6 +9167,7 @@ class $$PeriodsTableTableManager
                 Value<String> name = const Value.absent(),
                 Value<DateTime> startDate = const Value.absent(),
                 Value<DateTime> endDate = const Value.absent(),
+                Value<PeriodScope> scope = const Value.absent(),
               }) => PeriodsCompanion(
                 id: id,
                 semesterId: semesterId,
@@ -7218,6 +9175,7 @@ class $$PeriodsTableTableManager
                 name: name,
                 startDate: startDate,
                 endDate: endDate,
+                scope: scope,
               ),
           createCompanionCallback:
               ({
@@ -7227,6 +9185,7 @@ class $$PeriodsTableTableManager
                 required String name,
                 required DateTime startDate,
                 required DateTime endDate,
+                Value<PeriodScope> scope = const Value.absent(),
               }) => PeriodsCompanion.insert(
                 id: id,
                 semesterId: semesterId,
@@ -7234,6 +9193,7 @@ class $$PeriodsTableTableManager
                 name: name,
                 startDate: startDate,
                 endDate: endDate,
+                scope: scope,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -7322,6 +9282,16 @@ typedef $$MediaItemsTableCreateCompanionBuilder = MediaItemsCompanion Function({
   Value<bool> userCorrected,
   Value<String?> note,
   Value<DateTime?> lastSeenAt,
+  Value<DateTime?> modifiedAt,
+  Value<int> pipelineVersion,
+  Value<String?> assignDebug,
+  Value<List<String>> tags,
+  Value<String?> visualType,
+  Value<double?> visualConf,
+  Value<double?> ocrConf,
+  Value<String?> duplicateOf,
+  Value<String?> secondSuggestedClassId,
+  Value<String?> portion,
   Value<int> rowid,
 });
 typedef $$MediaItemsTableUpdateCompanionBuilder = MediaItemsCompanion Function({
@@ -7346,6 +9316,16 @@ typedef $$MediaItemsTableUpdateCompanionBuilder = MediaItemsCompanion Function({
   Value<bool> userCorrected,
   Value<String?> note,
   Value<DateTime?> lastSeenAt,
+  Value<DateTime?> modifiedAt,
+  Value<int> pipelineVersion,
+  Value<String?> assignDebug,
+  Value<List<String>> tags,
+  Value<String?> visualType,
+  Value<double?> visualConf,
+  Value<double?> ocrConf,
+  Value<String?> duplicateOf,
+  Value<String?> secondSuggestedClassId,
+  Value<String?> portion,
   Value<int> rowid,
 });
 
@@ -7388,6 +9368,44 @@ final class $$MediaItemsTableReferences
     );
   }
 
+  static $MediaItemsTable _duplicateOfTable(_$AppDatabase db) => db.mediaItems
+      .createAlias('media_items__duplicate_of__media_items__asset_id');
+
+  $$MediaItemsTableProcessedTableManager? get duplicateOf {
+    final $_column = $_itemColumn<String>('duplicate_of');
+    if ($_column == null) return null;
+    final manager = $$MediaItemsTableTableManager(
+      $_db,
+      $_db.mediaItems,
+    ).filter((f) => f.assetId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_duplicateOfTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ClassSectionsTable _secondSuggestedClassIdTable(_$AppDatabase db) =>
+      db.classSections.createAlias(
+        'media_items__second_suggested_class_id__class_sections__class_id',
+      );
+
+  $$ClassSectionsTableProcessedTableManager? get secondSuggestedClassId {
+    final $_column = $_itemColumn<String>('second_suggested_class_id');
+    if ($_column == null) return null;
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(
+      _secondSuggestedClassIdTable($_db),
+    );
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
   static MultiTypedResultKey<$DeadlinesTable, List<Deadline>>
   _deadlinesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.deadlines,
@@ -7401,6 +9419,23 @@ final class $$MediaItemsTableReferences
     );
 
     final cache = $_typedResult.readTableOrNull(_deadlinesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<$MediaLinksTable, List<MediaLink>>
+  _mediaLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.mediaLinks,
+    aliasName: 'media_items__asset_id__media_links__asset_id',
+  );
+
+  $$MediaLinksTableProcessedTableManager get mediaLinksRefs {
+    final manager = $$MediaLinksTableTableManager($_db, $_db.mediaLinks).filter(
+      (f) => f.assetId.assetId.sqlEquals($_itemColumn<String>('asset_id')!),
+    );
+
+    final cache = $_typedResult.readTableOrNull(_mediaLinksRefsTable($_db));
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
     );
@@ -7515,6 +9550,47 @@ class $$MediaItemsTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pipelineVersion => $composableBuilder(
+    column: $table.pipelineVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get assignDebug => $composableBuilder(
+    column: $table.assignDebug,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<List<String>, List<String>, String> get tags =>
+      $composableBuilder(
+        column: $table.tags,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get visualType => $composableBuilder(
+    column: $table.visualType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get visualConf => $composableBuilder(
+    column: $table.visualConf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get ocrConf => $composableBuilder(
+    column: $table.ocrConf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get portion => $composableBuilder(
+    column: $table.portion,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$ClassSectionsTableFilterComposer get classId {
     final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -7561,6 +9637,52 @@ class $$MediaItemsTableFilterComposer
     return composer;
   }
 
+  $$MediaItemsTableFilterComposer get duplicateOf {
+    final $$MediaItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.duplicateOf,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableFilterComposer get secondSuggestedClassId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.secondSuggestedClassId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   Expression<bool> deadlinesRefs(
     Expression<bool> Function($$DeadlinesTableFilterComposer f) f,
   ) {
@@ -7577,6 +9699,31 @@ class $$MediaItemsTableFilterComposer
           }) => $$DeadlinesTableFilterComposer(
             $db: $db,
             $table: $db.deadlines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> mediaLinksRefs(
+    Expression<bool> Function($$MediaLinksTableFilterComposer f) f,
+  ) {
+    final $$MediaLinksTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaLinks,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaLinksTableFilterComposer(
+            $db: $db,
+            $table: $db.mediaLinks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -7691,6 +9838,46 @@ class $$MediaItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pipelineVersion => $composableBuilder(
+    column: $table.pipelineVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get assignDebug => $composableBuilder(
+    column: $table.assignDebug,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tags => $composableBuilder(
+    column: $table.tags,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visualType => $composableBuilder(
+    column: $table.visualType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get visualConf => $composableBuilder(
+    column: $table.visualConf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get ocrConf => $composableBuilder(
+    column: $table.ocrConf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get portion => $composableBuilder(
+    column: $table.portion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ClassSectionsTableOrderingComposer get classId {
     final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -7718,6 +9905,52 @@ class $$MediaItemsTableOrderingComposer
     final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
       getCurrentColumn: (t) => t.suggestedClassId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$MediaItemsTableOrderingComposer get duplicateOf {
+    final $$MediaItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.duplicateOf,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableOrderingComposer get secondSuggestedClassId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.secondSuggestedClassId,
       referencedTable: $db.classSections,
       getReferencedColumn: (t) => t.classId,
       builder:
@@ -7819,6 +10052,40 @@ class $$MediaItemsTableAnnotationComposer
     builder: (column) => column,
   );
 
+  GeneratedColumn<DateTime> get modifiedAt => $composableBuilder(
+    column: $table.modifiedAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get pipelineVersion => $composableBuilder(
+    column: $table.pipelineVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get assignDebug => $composableBuilder(
+    column: $table.assignDebug,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<List<String>, String> get tags =>
+      $composableBuilder(column: $table.tags, builder: (column) => column);
+
+  GeneratedColumn<String> get visualType => $composableBuilder(
+    column: $table.visualType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get visualConf => $composableBuilder(
+    column: $table.visualConf,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get ocrConf =>
+      $composableBuilder(column: $table.ocrConf, builder: (column) => column);
+
+  GeneratedColumn<String> get portion =>
+      $composableBuilder(column: $table.portion, builder: (column) => column);
+
   $$ClassSectionsTableAnnotationComposer get classId {
     final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -7865,6 +10132,52 @@ class $$MediaItemsTableAnnotationComposer
     return composer;
   }
 
+  $$MediaItemsTableAnnotationComposer get duplicateOf {
+    final $$MediaItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.duplicateOf,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableAnnotationComposer get secondSuggestedClassId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.secondSuggestedClassId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
   Expression<T> deadlinesRefs<T extends Object>(
     Expression<T> Function($$DeadlinesTableAnnotationComposer a) f,
   ) {
@@ -7881,6 +10194,31 @@ class $$MediaItemsTableAnnotationComposer
           }) => $$DeadlinesTableAnnotationComposer(
             $db: $db,
             $table: $db.deadlines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> mediaLinksRefs<T extends Object>(
+    Expression<T> Function($$MediaLinksTableAnnotationComposer a) f,
+  ) {
+    final $$MediaLinksTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaLinks,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaLinksTableAnnotationComposer(
+            $db: $db,
+            $table: $db.mediaLinks,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -7907,7 +10245,10 @@ class $$MediaItemsTableTableManager
           PrefetchHooks Function({
             bool classId,
             bool suggestedClassId,
+            bool duplicateOf,
+            bool secondSuggestedClassId,
             bool deadlinesRefs,
+            bool mediaLinksRefs,
           })
         > {
   $$MediaItemsTableTableManager(_$AppDatabase db, $MediaItemsTable table)
@@ -7944,6 +10285,16 @@ class $$MediaItemsTableTableManager
                 Value<bool> userCorrected = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
+                Value<DateTime?> modifiedAt = const Value.absent(),
+                Value<int> pipelineVersion = const Value.absent(),
+                Value<String?> assignDebug = const Value.absent(),
+                Value<List<String>> tags = const Value.absent(),
+                Value<String?> visualType = const Value.absent(),
+                Value<double?> visualConf = const Value.absent(),
+                Value<double?> ocrConf = const Value.absent(),
+                Value<String?> duplicateOf = const Value.absent(),
+                Value<String?> secondSuggestedClassId = const Value.absent(),
+                Value<String?> portion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MediaItemsCompanion(
                 assetId: assetId,
@@ -7967,6 +10318,16 @@ class $$MediaItemsTableTableManager
                 userCorrected: userCorrected,
                 note: note,
                 lastSeenAt: lastSeenAt,
+                modifiedAt: modifiedAt,
+                pipelineVersion: pipelineVersion,
+                assignDebug: assignDebug,
+                tags: tags,
+                visualType: visualType,
+                visualConf: visualConf,
+                ocrConf: ocrConf,
+                duplicateOf: duplicateOf,
+                secondSuggestedClassId: secondSuggestedClassId,
+                portion: portion,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -7992,6 +10353,16 @@ class $$MediaItemsTableTableManager
                 Value<bool> userCorrected = const Value.absent(),
                 Value<String?> note = const Value.absent(),
                 Value<DateTime?> lastSeenAt = const Value.absent(),
+                Value<DateTime?> modifiedAt = const Value.absent(),
+                Value<int> pipelineVersion = const Value.absent(),
+                Value<String?> assignDebug = const Value.absent(),
+                Value<List<String>> tags = const Value.absent(),
+                Value<String?> visualType = const Value.absent(),
+                Value<double?> visualConf = const Value.absent(),
+                Value<double?> ocrConf = const Value.absent(),
+                Value<String?> duplicateOf = const Value.absent(),
+                Value<String?> secondSuggestedClassId = const Value.absent(),
+                Value<String?> portion = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MediaItemsCompanion.insert(
                 assetId: assetId,
@@ -8015,6 +10386,16 @@ class $$MediaItemsTableTableManager
                 userCorrected: userCorrected,
                 note: note,
                 lastSeenAt: lastSeenAt,
+                modifiedAt: modifiedAt,
+                pipelineVersion: pipelineVersion,
+                assignDebug: assignDebug,
+                tags: tags,
+                visualType: visualType,
+                visualConf: visualConf,
+                ocrConf: ocrConf,
+                duplicateOf: duplicateOf,
+                secondSuggestedClassId: secondSuggestedClassId,
+                portion: portion,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -8029,11 +10410,17 @@ class $$MediaItemsTableTableManager
               ({
                 classId = false,
                 suggestedClassId = false,
+                duplicateOf = false,
+                secondSuggestedClassId = false,
                 deadlinesRefs = false,
+                mediaLinksRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
-                  explicitlyWatchedTables: [if (deadlinesRefs) db.deadlines],
+                  explicitlyWatchedTables: [
+                    if (deadlinesRefs) db.deadlines,
+                    if (mediaLinksRefs) db.mediaLinks,
+                  ],
                   addJoins:
                       <
                         T extends TableManagerState<
@@ -8072,6 +10459,28 @@ class $$MediaItemsTableTableManager
                                 .classId,
                           ) as T;
                         }
+                        if (duplicateOf) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.duplicateOf,
+                            referencedTable: $$MediaItemsTableReferences
+                                ._duplicateOfTable(db),
+                            referencedColumn: $$MediaItemsTableReferences
+                                ._duplicateOfTable(db)
+                                .assetId,
+                          ) as T;
+                        }
+                        if (secondSuggestedClassId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.secondSuggestedClassId,
+                            referencedTable: $$MediaItemsTableReferences
+                                ._secondSuggestedClassIdTable(db),
+                            referencedColumn: $$MediaItemsTableReferences
+                                ._secondSuggestedClassIdTable(db)
+                                .classId,
+                          ) as T;
+                        }
 
                         return state;
                       },
@@ -8097,6 +10506,26 @@ class $$MediaItemsTableTableManager
                           referencedColumn: 'source_media_id',
                           typedResults: items,
                         ),
+                      if (mediaLinksRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MediaItem,
+                          $MediaItemsTable,
+                          MediaLink,
+                          $MediaLinksTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MediaItemsTableReferences
+                              ._mediaLinksRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MediaItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).mediaLinksRefs,
+                          currentColumn: 'asset_id',
+                          referencedColumn: 'asset_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8120,7 +10549,10 @@ typedef $$MediaItemsTableProcessedTableManager =
       PrefetchHooks Function({
         bool classId,
         bool suggestedClassId,
+        bool duplicateOf,
+        bool secondSuggestedClassId,
         bool deadlinesRefs,
+        bool mediaLinksRefs,
       })
     >;
 typedef $$DeadlinesTableCreateCompanionBuilder = DeadlinesCompanion Function({
@@ -8817,6 +11249,7 @@ typedef $$AssignmentEventsTableCreateCompanionBuilder =
       required AssignSource source,
       Value<double?> confidence,
       required DateTime at,
+      Value<String?> signalsJson,
     });
 typedef $$AssignmentEventsTableUpdateCompanionBuilder =
     AssignmentEventsCompanion Function({
@@ -8827,6 +11260,7 @@ typedef $$AssignmentEventsTableUpdateCompanionBuilder =
       Value<AssignSource> source,
       Value<double?> confidence,
       Value<DateTime> at,
+      Value<String?> signalsJson,
     });
 
 class $$AssignmentEventsTableFilterComposer
@@ -8871,6 +11305,11 @@ class $$AssignmentEventsTableFilterComposer
 
   ColumnFilters<DateTime> get at => $composableBuilder(
     column: $table.at,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get signalsJson => $composableBuilder(
+    column: $table.signalsJson,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -8918,6 +11357,11 @@ class $$AssignmentEventsTableOrderingComposer
     column: $table.at,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get signalsJson => $composableBuilder(
+    column: $table.signalsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$AssignmentEventsTableAnnotationComposer
@@ -8953,6 +11397,11 @@ class $$AssignmentEventsTableAnnotationComposer
 
   GeneratedColumn<DateTime> get at =>
       $composableBuilder(column: $table.at, builder: (column) => column);
+
+  GeneratedColumn<String> get signalsJson => $composableBuilder(
+    column: $table.signalsJson,
+    builder: (column) => column,
+  );
 }
 
 class $$AssignmentEventsTableTableManager
@@ -8999,6 +11448,7 @@ class $$AssignmentEventsTableTableManager
                 Value<AssignSource> source = const Value.absent(),
                 Value<double?> confidence = const Value.absent(),
                 Value<DateTime> at = const Value.absent(),
+                Value<String?> signalsJson = const Value.absent(),
               }) => AssignmentEventsCompanion(
                 id: id,
                 assetId: assetId,
@@ -9007,6 +11457,7 @@ class $$AssignmentEventsTableTableManager
                 source: source,
                 confidence: confidence,
                 at: at,
+                signalsJson: signalsJson,
               ),
           createCompanionCallback:
               ({
@@ -9017,6 +11468,7 @@ class $$AssignmentEventsTableTableManager
                 required AssignSource source,
                 Value<double?> confidence = const Value.absent(),
                 required DateTime at,
+                Value<String?> signalsJson = const Value.absent(),
               }) => AssignmentEventsCompanion.insert(
                 id: id,
                 assetId: assetId,
@@ -9025,6 +11477,7 @@ class $$AssignmentEventsTableTableManager
                 source: source,
                 confidence: confidence,
                 at: at,
+                signalsJson: signalsJson,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -9060,6 +11513,1034 @@ typedef $$AssignmentEventsTableProcessedTableManager =
       AssignmentEvent,
       PrefetchHooks Function()
     >;
+typedef $$MediaLinksTableCreateCompanionBuilder = MediaLinksCompanion Function({
+  required String assetId,
+  required String classId,
+  Value<int> rowid,
+});
+typedef $$MediaLinksTableUpdateCompanionBuilder = MediaLinksCompanion Function({
+  Value<String> assetId,
+  Value<String> classId,
+  Value<int> rowid,
+});
+
+final class $$MediaLinksTableReferences
+    extends BaseReferences<_$AppDatabase, $MediaLinksTable, MediaLink> {
+  $$MediaLinksTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $MediaItemsTable _assetIdTable(_$AppDatabase db) =>
+      db.mediaItems.createAlias('media_links__asset_id__media_items__asset_id');
+
+  $$MediaItemsTableProcessedTableManager get assetId {
+    final $_column = $_itemColumn<String>('asset_id')!;
+
+    final manager = $$MediaItemsTableTableManager(
+      $_db,
+      $_db.mediaItems,
+    ).filter((f) => f.assetId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ClassSectionsTable _classIdTable(_$AppDatabase db) => db.classSections
+      .createAlias('media_links__class_id__class_sections__class_id');
+
+  $$ClassSectionsTableProcessedTableManager get classId {
+    final $_column = $_itemColumn<String>('class_id')!;
+
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_classIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$MediaLinksTableFilterComposer
+    extends Composer<_$AppDatabase, $MediaLinksTable> {
+  $$MediaLinksTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$MediaItemsTableFilterComposer get assetId {
+    final $$MediaItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableFilterComposer get classId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MediaLinksTableOrderingComposer
+    extends Composer<_$AppDatabase, $MediaLinksTable> {
+  $$MediaLinksTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$MediaItemsTableOrderingComposer get assetId {
+    final $$MediaItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableOrderingComposer get classId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MediaLinksTableAnnotationComposer
+    extends Composer<_$AppDatabase, $MediaLinksTable> {
+  $$MediaLinksTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$MediaItemsTableAnnotationComposer get assetId {
+    final $$MediaItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableAnnotationComposer get classId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$MediaLinksTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $MediaLinksTable,
+          MediaLink,
+          $$MediaLinksTableFilterComposer,
+          $$MediaLinksTableOrderingComposer,
+          $$MediaLinksTableAnnotationComposer,
+          $$MediaLinksTableCreateCompanionBuilder,
+          $$MediaLinksTableUpdateCompanionBuilder,
+          (MediaLink, $$MediaLinksTableReferences),
+          MediaLink,
+          PrefetchHooks Function({bool assetId, bool classId})
+        > {
+  $$MediaLinksTableTableManager(_$AppDatabase db, $MediaLinksTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$MediaLinksTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$MediaLinksTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$MediaLinksTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> assetId = const Value.absent(),
+                Value<String> classId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MediaLinksCompanion(
+                assetId: assetId,
+                classId: classId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String assetId,
+                required String classId,
+                Value<int> rowid = const Value.absent(),
+              }) => MediaLinksCompanion.insert(
+                assetId: assetId,
+                classId: classId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$MediaLinksTable, MediaLink>(table),
+                  $$MediaLinksTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({assetId = false, classId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (assetId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.assetId,
+                        referencedTable: $$MediaLinksTableReferences
+                            ._assetIdTable(db),
+                        referencedColumn: $$MediaLinksTableReferences
+                            ._assetIdTable(db)
+                            .assetId,
+                      ) as T;
+                    }
+                    if (classId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.classId,
+                        referencedTable: $$MediaLinksTableReferences
+                            ._classIdTable(db),
+                        referencedColumn: $$MediaLinksTableReferences
+                            ._classIdTable(db)
+                            .classId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$MediaLinksTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $MediaLinksTable,
+      MediaLink,
+      $$MediaLinksTableFilterComposer,
+      $$MediaLinksTableOrderingComposer,
+      $$MediaLinksTableAnnotationComposer,
+      $$MediaLinksTableCreateCompanionBuilder,
+      $$MediaLinksTableUpdateCompanionBuilder,
+      (MediaLink, $$MediaLinksTableReferences),
+      MediaLink,
+      PrefetchHooks Function({bool assetId, bool classId})
+    >;
+typedef $$SlotOverridesTableCreateCompanionBuilder =
+    SlotOverridesCompanion Function({
+      required int semesterId,
+      required int weekday,
+      required int startMin,
+      required String classId,
+      Value<int> rowid,
+    });
+typedef $$SlotOverridesTableUpdateCompanionBuilder =
+    SlotOverridesCompanion Function({
+      Value<int> semesterId,
+      Value<int> weekday,
+      Value<int> startMin,
+      Value<String> classId,
+      Value<int> rowid,
+    });
+
+final class $$SlotOverridesTableReferences
+    extends BaseReferences<_$AppDatabase, $SlotOverridesTable, SlotOverride> {
+  $$SlotOverridesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $SemestersTable _semesterIdTable(_$AppDatabase db) =>
+      db.semesters.createAlias('slot_overrides__semester_id__semesters__id');
+
+  $$SemestersTableProcessedTableManager get semesterId {
+    final $_column = $_itemColumn<int>('semester_id')!;
+
+    final manager = $$SemestersTableTableManager(
+      $_db,
+      $_db.semesters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_semesterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $ClassSectionsTable _classIdTable(_$AppDatabase db) => db.classSections
+      .createAlias('slot_overrides__class_id__class_sections__class_id');
+
+  $$ClassSectionsTableProcessedTableManager get classId {
+    final $_column = $_itemColumn<String>('class_id')!;
+
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_classIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SlotOverridesTableFilterComposer
+    extends Composer<_$AppDatabase, $SlotOverridesTable> {
+  $$SlotOverridesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startMin => $composableBuilder(
+    column: $table.startMin,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SemestersTableFilterComposer get semesterId {
+    final $$SemestersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.semesterId,
+      referencedTable: $db.semesters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SemestersTableFilterComposer(
+            $db: $db,
+            $table: $db.semesters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableFilterComposer get classId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SlotOverridesTableOrderingComposer
+    extends Composer<_$AppDatabase, $SlotOverridesTable> {
+  $$SlotOverridesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get weekday => $composableBuilder(
+    column: $table.weekday,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startMin => $composableBuilder(
+    column: $table.startMin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SemestersTableOrderingComposer get semesterId {
+    final $$SemestersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.semesterId,
+      referencedTable: $db.semesters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SemestersTableOrderingComposer(
+            $db: $db,
+            $table: $db.semesters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableOrderingComposer get classId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SlotOverridesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SlotOverridesTable> {
+  $$SlotOverridesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get weekday =>
+      $composableBuilder(column: $table.weekday, builder: (column) => column);
+
+  GeneratedColumn<int> get startMin =>
+      $composableBuilder(column: $table.startMin, builder: (column) => column);
+
+  $$SemestersTableAnnotationComposer get semesterId {
+    final $$SemestersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.semesterId,
+      referencedTable: $db.semesters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SemestersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.semesters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$ClassSectionsTableAnnotationComposer get classId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SlotOverridesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SlotOverridesTable,
+          SlotOverride,
+          $$SlotOverridesTableFilterComposer,
+          $$SlotOverridesTableOrderingComposer,
+          $$SlotOverridesTableAnnotationComposer,
+          $$SlotOverridesTableCreateCompanionBuilder,
+          $$SlotOverridesTableUpdateCompanionBuilder,
+          (SlotOverride, $$SlotOverridesTableReferences),
+          SlotOverride,
+          PrefetchHooks Function({bool semesterId, bool classId})
+        > {
+  $$SlotOverridesTableTableManager(_$AppDatabase db, $SlotOverridesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SlotOverridesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SlotOverridesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SlotOverridesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> semesterId = const Value.absent(),
+                Value<int> weekday = const Value.absent(),
+                Value<int> startMin = const Value.absent(),
+                Value<String> classId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => SlotOverridesCompanion(
+                semesterId: semesterId,
+                weekday: weekday,
+                startMin: startMin,
+                classId: classId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int semesterId,
+                required int weekday,
+                required int startMin,
+                required String classId,
+                Value<int> rowid = const Value.absent(),
+              }) => SlotOverridesCompanion.insert(
+                semesterId: semesterId,
+                weekday: weekday,
+                startMin: startMin,
+                classId: classId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SlotOverridesTable, SlotOverride>(table),
+                  $$SlotOverridesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({semesterId = false, classId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (semesterId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.semesterId,
+                        referencedTable: $$SlotOverridesTableReferences
+                            ._semesterIdTable(db),
+                        referencedColumn: $$SlotOverridesTableReferences
+                            ._semesterIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+                    if (classId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.classId,
+                        referencedTable: $$SlotOverridesTableReferences
+                            ._classIdTable(db),
+                        referencedColumn: $$SlotOverridesTableReferences
+                            ._classIdTable(db)
+                            .classId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SlotOverridesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SlotOverridesTable,
+      SlotOverride,
+      $$SlotOverridesTableFilterComposer,
+      $$SlotOverridesTableOrderingComposer,
+      $$SlotOverridesTableAnnotationComposer,
+      $$SlotOverridesTableCreateCompanionBuilder,
+      $$SlotOverridesTableUpdateCompanionBuilder,
+      (SlotOverride, $$SlotOverridesTableReferences),
+      SlotOverride,
+      PrefetchHooks Function({bool semesterId, bool classId})
+    >;
+typedef $$SessionExceptionsTableCreateCompanionBuilder =
+    SessionExceptionsCompanion Function({
+      Value<int> id,
+      required DateTime date,
+      required String classId,
+      Value<String> kind,
+    });
+typedef $$SessionExceptionsTableUpdateCompanionBuilder =
+    SessionExceptionsCompanion Function({
+      Value<int> id,
+      Value<DateTime> date,
+      Value<String> classId,
+      Value<String> kind,
+    });
+
+final class $$SessionExceptionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $SessionExceptionsTable,
+          SessionException
+        > {
+  $$SessionExceptionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ClassSectionsTable _classIdTable(_$AppDatabase db) => db.classSections
+      .createAlias('session_exceptions__class_id__class_sections__class_id');
+
+  $$ClassSectionsTableProcessedTableManager get classId {
+    final $_column = $_itemColumn<String>('class_id')!;
+
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_classIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$SessionExceptionsTableFilterComposer
+    extends Composer<_$AppDatabase, $SessionExceptionsTable> {
+  $$SessionExceptionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ClassSectionsTableFilterComposer get classId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionExceptionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $SessionExceptionsTable> {
+  $$SessionExceptionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ClassSectionsTableOrderingComposer get classId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionExceptionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $SessionExceptionsTable> {
+  $$SessionExceptionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  $$ClassSectionsTableAnnotationComposer get classId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$SessionExceptionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $SessionExceptionsTable,
+          SessionException,
+          $$SessionExceptionsTableFilterComposer,
+          $$SessionExceptionsTableOrderingComposer,
+          $$SessionExceptionsTableAnnotationComposer,
+          $$SessionExceptionsTableCreateCompanionBuilder,
+          $$SessionExceptionsTableUpdateCompanionBuilder,
+          (SessionException, $$SessionExceptionsTableReferences),
+          SessionException,
+          PrefetchHooks Function({bool classId})
+        > {
+  $$SessionExceptionsTableTableManager(
+    _$AppDatabase db,
+    $SessionExceptionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$SessionExceptionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$SessionExceptionsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$SessionExceptionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<String> classId = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+              }) => SessionExceptionsCompanion(
+                id: id,
+                date: date,
+                classId: classId,
+                kind: kind,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                required DateTime date,
+                required String classId,
+                Value<String> kind = const Value.absent(),
+              }) => SessionExceptionsCompanion.insert(
+                id: id,
+                date: date,
+                classId: classId,
+                kind: kind,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$SessionExceptionsTable, SessionException>(table),
+                  $$SessionExceptionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({classId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (classId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.classId,
+                        referencedTable: $$SessionExceptionsTableReferences
+                            ._classIdTable(db),
+                        referencedColumn: $$SessionExceptionsTableReferences
+                            ._classIdTable(db)
+                            .classId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$SessionExceptionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $SessionExceptionsTable,
+      SessionException,
+      $$SessionExceptionsTableFilterComposer,
+      $$SessionExceptionsTableOrderingComposer,
+      $$SessionExceptionsTableAnnotationComposer,
+      $$SessionExceptionsTableCreateCompanionBuilder,
+      $$SessionExceptionsTableUpdateCompanionBuilder,
+      (SessionException, $$SessionExceptionsTableReferences),
+      SessionException,
+      PrefetchHooks Function({bool classId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -9082,4 +12563,10 @@ class $AppDatabaseManager {
       $$AppKvTableTableManager(_db, _db.appKv);
   $$AssignmentEventsTableTableManager get assignmentEvents =>
       $$AssignmentEventsTableTableManager(_db, _db.assignmentEvents);
+  $$MediaLinksTableTableManager get mediaLinks =>
+      $$MediaLinksTableTableManager(_db, _db.mediaLinks);
+  $$SlotOverridesTableTableManager get slotOverrides =>
+      $$SlotOverridesTableTableManager(_db, _db.slotOverrides);
+  $$SessionExceptionsTableTableManager get sessionExceptions =>
+      $$SessionExceptionsTableTableManager(_db, _db.sessionExceptions);
 }

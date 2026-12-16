@@ -1,20 +1,20 @@
-// Pure Dart (only package:image): blur score and difference hash for a
-// photo thumbnail. Top-level functions so they can run inside Isolate.run.
+// Pure Dart (only package:image): blur score, brightness and difference hash
+// for a photo thumbnail (R-E). Top-level functions so they can run inside Isolate.run.
 
 import 'dart:typed_data';
 
 import 'package:image/image.dart';
 
-/// Blur scores below this count as "very blurry". Photos are only flagged
-/// and sorted last, never hidden. Tunable: re-pick it from the evals
-/// (project brief section 12) once we have labelled blurry/sharp photos.
-const kBlurryThreshold = 60.0;
+import '../ingestion_config.dart';
 
 /// Result of [analyzeBytes].
 class QualityResult {
-  const QualityResult(this.blurScore, this.dhash);
+  const QualityResult(this.blurScore, this.dhash, this.brightness);
   final double blurScore;
   final String dhash;
+
+  /// Mean luminance 0..255 of the analysis image (R-E3).
+  final double brightness;
 }
 
 /// Luminance (0..255) of every pixel, row-major.
@@ -27,23 +27,27 @@ Float64List _luma(Image img) {
   return out;
 }
 
-/// Variance of the 3x3 Laplacian on a grayscale copy whose long side is 256.
-/// Higher = sharper. Resizing first makes scores comparable across photos
-/// of different resolution.
-double blurScore(Image img) {
+/// Scales so the long side is [IngestionConfig.analysisLongSide] (R-E), so
+/// scores are comparable across photos of different resolution.
+Image _analysisImage(Image img) {
+  const side = IngestionConfig.analysisLongSide;
   final long = img.width > img.height ? img.width : img.height;
-  final small = long == 256
-      ? img
-      : (img.width >= img.height
-            ? copyResize(img, width: 256, interpolation: Interpolation.average)
-            : copyResize(
-                img,
-                height: 256,
-                interpolation: Interpolation.average,
-              ));
+  if (long == side) return img;
+  return img.width >= img.height
+      ? copyResize(img, width: side, interpolation: Interpolation.average)
+      : copyResize(img, height: side, interpolation: Interpolation.average);
+}
+
+({double blur, double brightness}) _blurAndBrightness(Image img) {
+  final small = _analysisImage(img);
   final w = small.width, h = small.height;
-  if (w < 3 || h < 3) return 0;
   final g = _luma(small);
+  var total = 0.0;
+  for (final v in g) {
+    total += v;
+  }
+  final brightness = g.isEmpty ? 0.0 : total / g.length;
+  if (w < 3 || h < 3) return (blur: 0, brightness: brightness);
   var sum = 0.0, sumSq = 0.0;
   final n = (w - 2) * (h - 2);
   for (var y = 1; y < h - 1; y++) {
@@ -55,8 +59,15 @@ double blurScore(Image img) {
     }
   }
   final mean = sum / n;
-  return sumSq / n - mean * mean;
+  return (blur: sumSq / n - mean * mean, brightness: brightness);
 }
+
+/// Variance of the 3x3 Laplacian on a grayscale copy whose long side is
+/// 512 px (R-E). Higher = sharper.
+double blurScore(Image img) => _blurAndBrightness(img).blur;
+
+/// Mean luminance 0..255 on the same 512 px analysis image (R-E3).
+double meanBrightness(Image img) => _blurAndBrightness(img).brightness;
 
 /// 64-bit difference hash as 16 hex chars: shrink to 9x8 grayscale, then
 /// each bit says "is this pixel brighter than its right neighbour".
@@ -99,7 +110,8 @@ QualityResult? analyzeBytes(Uint8List bytes) {
   try {
     final img = decodeImage(bytes);
     if (img == null) return null;
-    return QualityResult(blurScore(img), dHash(img));
+    final q = _blurAndBrightness(img);
+    return QualityResult(q.blur, dHash(img), q.brightness);
   } catch (_) {
     return null;
   }

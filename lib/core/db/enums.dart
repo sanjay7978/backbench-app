@@ -1,8 +1,29 @@
 // Stored in SQLite as the enum's name (textEnum), so don't rename values
 // without a migration.
-enum PeriodKind { exam, pause }
+enum PeriodKind {
+  exam,
+  pause,
 
-enum MediaSource { camera, screenshot, whatsapp, shared, inApp }
+  /// Academic-calendar holiday; camera photos inside it are excluded
+  /// (R-D2.3). Added in schema v3 (text enum, no migration needed).
+  holiday,
+}
+
+/// Who a period belongs to: the academic calendar or the user's own leave
+/// (R-D2.7). Stored in `periods.scope`.
+enum PeriodScope { academic, personal }
+
+enum MediaSource {
+  camera,
+  screenshot,
+  whatsapp,
+  shared,
+  inApp,
+  // Added with the R-B rules (text enum, no migration needed).
+  download,
+  otherChat, // Telegram / Signal / Instagram / Snapchat
+  other,
+}
 
 enum DocType {
   board,
@@ -19,7 +40,17 @@ enum DocType {
 enum AssignSource { time, code, text, user }
 
 // pending = screenshot/WhatsApp image waiting for OCR sorting (M3).
-enum MediaStatus { auto, inbox, ignored, pending }
+// user, general, duplicate, excluded: see SORTING_RULES.md section 0 (v3).
+enum MediaStatus {
+  auto,
+  inbox,
+  ignored,
+  pending,
+  user,
+  general,
+  duplicate,
+  excluded,
+}
 
 enum DeadlineKind { quiz, da, presentation, lab, exam, other }
 

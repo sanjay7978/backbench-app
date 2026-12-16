@@ -80,6 +80,7 @@ class PhotoManagerSource implements GallerySource {
     title: e.title,
     mimeType: e.mimeType,
     isVideo: e.type == AssetType.video,
+    modifiedAt: e.modifiedDateTime.toUtc(),
   );
 
   @override
