@@ -7,10 +7,11 @@ abstract final class IngestionConfig {
   /// re-scored on the next scan (section N). v3 = M2.5a rules, v4 = M2.5b
   /// two-phase scanner (excluded/duplicate rows, assign_debug), v5 = M3a
   /// content reading (phase 3: OCR, labels, faces), v6 = M3b decisions
-  /// (phase 4: F, D2, H, I, J). Replaces the old `kSortingRulesVersion`.
+  /// (phase 4: F, D2, H, I, J), v7 = re-read after the release-build ML Kit
+  /// R8 fix (clears read_fail tags). Replaces the old `kSortingRulesVersion`.
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
-  static const pipelineVersion = 6;
+  static const pipelineVersion = 7;
 
   /// With no semester start date a full scan only looks this far back.
   static const fallbackScanDays = 120;
