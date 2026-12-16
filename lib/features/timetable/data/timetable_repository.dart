@@ -1,0 +1,196 @@
+import 'package:drift/drift.dart';
+
+import '../../../core/db/app_database.dart';
+import '../domain/timetable_draft.dart';
+import '../parser/models.dart';
+
+/// Everything about the active semester, in one object for the UI.
+class ActiveTimetable {
+  const ActiveTimetable({
+    required this.semester,
+    required this.courses,
+    required this.classSections,
+    required this.sessions,
+  });
+  final Semester semester;
+  final List<Course> courses;
+  final List<ClassSection> classSections;
+  final List<SessionRow> sessions;
+}
+
+class TimetableRepository {
+  TimetableRepository(this._db, {DateTime Function()? clock})
+    : _now = clock ?? DateTime.now;
+
+  final AppDatabase _db;
+  final DateTime Function() _now;
+
+  /// Saves (replaces) a semester from [draft]. Returns the semester id.
+  Future<int> saveSemester(TimetableDraft draft, {required String rawPaste}) {
+    final name = draft.semesterName ?? 'Current semester';
+    // transaction(): all steps commit together or not at all.
+    return _db.transaction(() async {
+      // 1. Find or create the semester, make it the only active one.
+      await (_db.update(_db.semesters))
+          .write(const SemestersCompanion(isActive: Value(false)));
+      final existing = await (_db.select(
+        _db.semesters,
+      )..where((s) => s.name.equals(name))).getSingleOrNull();
+      final int semesterId;
+      final companion = SemestersCompanion(
+        name: Value(name),
+        importedAt: Value(_now()),
+        isActive: const Value(true),
+        rawPaste: Value(rawPaste),
+      );
+      if (existing == null) {
+        semesterId = await _db.into(_db.semesters).insert(companion);
+      } else {
+        semesterId = existing.id;
+        await (_db.update(
+          _db.semesters,
+        )..where((s) => s.id.equals(semesterId))).write(companion);
+      }
+
+      // Courses without a class id get a stable local one. It includes the
+      // semester id so two semesters can never share (and steal) a class row.
+      // De-duplicate by code (the table's primary key is semester + code).
+      final byCode = <String, _Resolved>{};
+      for (final c in draft.courses) {
+        final id = c.classId ?? 'LOCAL-$semesterId-${c.code}';
+        byCode[c.code] = _Resolved(c, id);
+      }
+      final classIds = {for (final r in byCode.values) r.classId};
+
+      // Sessions go first: the old rows are replaced wholesale.
+      await (_db.delete(
+        _db.sessions,
+      )..where((s) => s.semesterId.equals(semesterId))).go();
+
+      // 3. Drop class sections that are no longer present. Media/deadlines
+      // referencing them fall back to NULL via the schema's FK rules.
+      await (_db.delete(_db.classSections)..where(
+            (c) =>
+                c.semesterId.equals(semesterId) & c.classId.isNotIn(classIds),
+          ))
+          .go();
+
+      // 2. Upsert courses and class sections (class id keeps its identity).
+      for (final r in byCode.values) {
+        await _db
+            .into(_db.courses)
+            .insertOnConflictUpdate(
+              CoursesCompanion.insert(
+                semesterId: semesterId,
+                code: r.course.code,
+                title: r.course.title,
+                type: Value(r.course.type),
+              ),
+            );
+        await _db
+            .into(_db.classSections)
+            .insertOnConflictUpdate(
+              ClassSectionsCompanion.insert(
+                classId: r.classId,
+                semesterId: semesterId,
+                courseCode: r.course.code,
+                slots: r.course.slots,
+                venue: Value(r.course.venue),
+                faculty: Value(r.course.faculty),
+                school: Value(r.course.school),
+              ),
+            );
+      }
+
+      // 5. Courses with no class section left.
+      await (_db.delete(_db.courses)..where(
+            (c) =>
+                c.semesterId.equals(semesterId) & c.code.isNotIn(byCode.keys),
+          ))
+          .go();
+
+      // 4. Insert the new sessions.
+      for (final s in draft.sessions) {
+        await _db
+            .into(_db.sessions)
+            .insert(
+              SessionsCompanion.insert(
+                semesterId: semesterId,
+                classId: Value(s.classId ?? byCode[s.courseCode]?.classId),
+                courseCode: s.courseCode,
+                weekday: s.weekday,
+                startMin: s.startMin,
+                endMin: s.endMin,
+                slot: s.slot,
+                kind: s.kind,
+                venue: Value(s.venue),
+              ),
+            );
+      }
+      return semesterId;
+    });
+  }
+
+  /// Emits the active timetable now and again after any change to the
+  /// semesters, courses, class sections or sessions tables (so later edits
+  /// of a single course or session also refresh the UI).
+  Stream<ActiveTimetable?> watchActiveTimetable() async* {
+    // async* + yield: a generator that produces a stream of values.
+    yield await _loadActive();
+    final changes = _db.tableUpdates(
+      TableUpdateQuery.onAllTables([
+        _db.semesters,
+        _db.courses,
+        _db.classSections,
+        _db.sessions,
+      ]),
+    );
+    await for (final _ in changes) {
+      yield await _loadActive();
+    }
+  }
+
+  Future<ActiveTimetable?> _loadActive() async {
+    final sem = await (_db.select(
+      _db.semesters,
+    )..where((s) => s.isActive.equals(true))).getSingleOrNull();
+    if (sem == null) return null;
+    return ActiveTimetable(
+      semester: sem,
+      courses: await (_db.select(
+        _db.courses,
+      )..where((c) => c.semesterId.equals(sem.id))).get(),
+      classSections: await (_db.select(
+        _db.classSections,
+      )..where((c) => c.semesterId.equals(sem.id))).get(),
+      sessions:
+          await (_db.select(_db.sessions)
+                ..where((s) => s.semesterId.equals(sem.id))
+                ..orderBy([(s) => OrderingTerm.asc(s.startMin)]))
+              .get(),
+    );
+  }
+
+  /// Sessions of the active semester on [weekday] (1 = Mon .. 7 = Sun).
+  Future<List<SessionRow>> sessionsForWeekday(int weekday) {
+    final q =
+        _db.select(_db.sessions).join([
+            innerJoin(
+              _db.semesters,
+              _db.semesters.id.equalsExp(_db.sessions.semesterId),
+            ),
+          ])
+          ..where(
+            _db.semesters.isActive.equals(true) &
+                _db.sessions.weekday.equals(weekday),
+          )
+          ..orderBy([OrderingTerm.asc(_db.sessions.startMin)]);
+    return q.map((row) => row.readTable(_db.sessions)).get();
+  }
+}
+
+class _Resolved {
+  _Resolved(this.course, this.classId);
+  final ParsedCourse course;
+  final String classId;
+}
