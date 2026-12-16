@@ -6,6 +6,7 @@ import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/never_scan.dart';
 import '../../timetable/data/timetable_providers.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
+import '../../deadlines/domain/nl_deadline_parser.dart' show ExamDates;
 import 'schedule_changes_repository.dart';
 
 final scheduleChangesRepositoryProvider = Provider<ScheduleChangesRepository>(
@@ -45,4 +46,36 @@ final neverScanFoldersProvider = FutureProvider<List<String>>(
 /// Folders found in the user's gallery rows, with photo counts.
 final galleryFoldersProvider = FutureProvider<Map<String, int>>(
   (ref) => ref.watch(scheduleChangesRepositoryProvider).galleryFolders(),
+);
+
+/// CAT-1 / CAT-2 / FAT periods of the active semester (live).
+final examPeriodsProvider = StreamProvider<List<Period>>((ref) {
+  final semesterId = ref.watch(
+    activeTimetableProvider.select((t) => t.value?.semester.id),
+  );
+  if (semesterId == null) return Stream.value(const []);
+  return ref
+      .watch(scheduleChangesRepositoryProvider)
+      .watchExamPeriods(semesterId);
+});
+
+/// Maps exam periods to the start dates the NL date parser understands.
+ExamDates examDatesFromPeriods(List<Period> periods) {
+  DateTime? start(String name) {
+    for (final p in periods) {
+      if (p.name == name) return p.startDate;
+    }
+    return null;
+  }
+
+  return ExamDates(
+    cat1Start: start('CAT1'),
+    cat2Start: start('CAT2'),
+    fatStart: start('FAT'),
+  );
+}
+
+final examDatesProvider = Provider<ExamDates>(
+  (ref) =>
+      examDatesFromPeriods(ref.watch(examPeriodsProvider).value ?? const []),
 );

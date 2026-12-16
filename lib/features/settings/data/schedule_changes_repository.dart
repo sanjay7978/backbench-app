@@ -75,6 +75,55 @@ class ScheduleChangesRepository {
         ),
       );
 
+  // --- Exam dates (M4b) ----------------------------------------------------
+  // Stored as periods of kind `exam`. They are NOT part of the scan
+  // fingerprint (no sorting rule uses them), so editing never re-sorts.
+
+  /// The valid exam period names.
+  static const examNames = ['CAT1', 'CAT2', 'FAT'];
+
+  Stream<List<Period>> watchExamPeriods(int semesterId) =>
+      (_db.select(_db.periods)
+            ..where(
+              (p) =>
+                  p.semesterId.equals(semesterId) &
+                  p.kind.equals(PeriodKind.exam.name),
+            )
+            ..orderBy([(p) => OrderingTerm.asc(p.startDate)]))
+          .watch();
+
+  /// Creates or replaces the exam period called [name] (CAT1 / CAT2 / FAT).
+  Future<void> setExamPeriod(
+    int semesterId,
+    String name,
+    DateTime start,
+    DateTime end,
+  ) async {
+    if (!examNames.contains(name)) {
+      throw ArgumentError.value(name, 'name', 'must be one of $examNames');
+    }
+    await _db.transaction(() async {
+      await deleteExamPeriod(semesterId, name);
+      await _addPeriod(
+        semesterId,
+        PeriodKind.exam,
+        PeriodScope.academic,
+        start,
+        end,
+        name,
+      );
+    });
+  }
+
+  Future<void> deleteExamPeriod(int semesterId, String name) =>
+      (_db.delete(_db.periods)..where(
+            (p) =>
+                p.semesterId.equals(semesterId) &
+                p.kind.equals(PeriodKind.exam.name) &
+                p.name.equals(name),
+          ))
+          .go();
+
   Future<void> deletePeriod(int id) =>
       (_db.delete(_db.periods)..where((p) => p.id.equals(id))).go();
 

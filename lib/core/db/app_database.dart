@@ -17,6 +17,8 @@ part 'app_database.g.dart';
     Periods,
     MediaItems,
     Deadlines,
+    DeadlineMedia,
+    DismissedSuggestions,
     AppKv,
     AssignmentEvents,
     MediaLinks,
@@ -31,7 +33,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -79,6 +81,13 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(media, media.textNorm);
         await m.createTable(schema.classKeywords);
         await m.create(schema.mediaFts);
+      },
+      from4To5: (m, schema) async {
+        final d = schema.deadlines;
+        await m.addColumn(d, d.allDay);
+        await m.addColumn(d, d.updatedAt);
+        await m.createTable(schema.deadlineMedia);
+        await m.createTable(schema.dismissedSuggestions);
       },
     ),
     // SQLite ignores foreign keys unless this is switched on per connection.

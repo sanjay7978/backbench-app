@@ -4689,6 +4689,30 @@ class $DeadlinesTable extends Deadlines
     type: DriftSqlType.dateTime,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _allDayMeta = const VerificationMeta('allDay');
+  @override
+  late final GeneratedColumn<bool> allDay = GeneratedColumn<bool>(
+    'all_day',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("all_day" IN (0, 1))',
+    ),
+    defaultValue: const Constant(true),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -4704,6 +4728,8 @@ class $DeadlinesTable extends Deadlines
     notificationIds,
     calendarEventId,
     createdAt,
+    allDay,
+    updatedAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -4780,6 +4806,18 @@ class $DeadlinesTable extends Deadlines
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('all_day')) {
+      context.handle(
+        _allDayMeta,
+        allDay.isAcceptableOrUnknown(data['all_day']!, _allDayMeta),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
     return context;
   }
 
@@ -4849,6 +4887,14 @@ class $DeadlinesTable extends Deadlines
         DriftSqlType.dateTime,
         data['${effectivePrefix}created_at'],
       )!,
+      allDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}all_day'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
     );
   }
 
@@ -4881,6 +4927,13 @@ class Deadline extends DataClass implements Insertable<Deadline> {
   final List<int> notificationIds;
   final String? calendarEventId;
   final DateTime createdAt;
+
+  /// True when only the day matters (a quiz "on 18 Nov"); dueAt is then
+  /// midnight of that day. Added in schema v5.
+  final bool allDay;
+
+  /// Set on every edit; null until then. Added in schema v5.
+  final DateTime? updatedAt;
   const Deadline({
     required this.id,
     this.classId,
@@ -4895,6 +4948,8 @@ class Deadline extends DataClass implements Insertable<Deadline> {
     required this.notificationIds,
     this.calendarEventId,
     required this.createdAt,
+    required this.allDay,
+    this.updatedAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -4936,6 +4991,10 @@ class Deadline extends DataClass implements Insertable<Deadline> {
       map['calendar_event_id'] = Variable<String>(calendarEventId);
     }
     map['created_at'] = Variable<DateTime>(createdAt);
+    map['all_day'] = Variable<bool>(allDay);
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
     return map;
   }
 
@@ -4960,6 +5019,10 @@ class Deadline extends DataClass implements Insertable<Deadline> {
           ? const Value.absent()
           : Value(calendarEventId),
       createdAt: Value(createdAt),
+      allDay: Value(allDay),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
     );
   }
 
@@ -4986,6 +5049,8 @@ class Deadline extends DataClass implements Insertable<Deadline> {
       notificationIds: serializer.fromJson<List<int>>(json['notificationIds']),
       calendarEventId: serializer.fromJson<String?>(json['calendarEventId']),
       createdAt: serializer.fromJson<DateTime>(json['createdAt']),
+      allDay: serializer.fromJson<bool>(json['allDay']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
     );
   }
   @override
@@ -5009,6 +5074,8 @@ class Deadline extends DataClass implements Insertable<Deadline> {
       'notificationIds': serializer.toJson<List<int>>(notificationIds),
       'calendarEventId': serializer.toJson<String?>(calendarEventId),
       'createdAt': serializer.toJson<DateTime>(createdAt),
+      'allDay': serializer.toJson<bool>(allDay),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
     };
   }
 
@@ -5026,6 +5093,8 @@ class Deadline extends DataClass implements Insertable<Deadline> {
     List<int>? notificationIds,
     Value<String?> calendarEventId = const Value.absent(),
     DateTime? createdAt,
+    bool? allDay,
+    Value<DateTime?> updatedAt = const Value.absent(),
   }) => Deadline(
     id: id ?? this.id,
     classId: classId.present ? classId.value : this.classId,
@@ -5044,6 +5113,8 @@ class Deadline extends DataClass implements Insertable<Deadline> {
         ? calendarEventId.value
         : this.calendarEventId,
     createdAt: createdAt ?? this.createdAt,
+    allDay: allDay ?? this.allDay,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
   );
   Deadline copyWithCompanion(DeadlinesCompanion data) {
     return Deadline(
@@ -5066,6 +5137,8 @@ class Deadline extends DataClass implements Insertable<Deadline> {
           ? data.calendarEventId.value
           : this.calendarEventId,
       createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      allDay: data.allDay.present ? data.allDay.value : this.allDay,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
     );
   }
 
@@ -5084,7 +5157,9 @@ class Deadline extends DataClass implements Insertable<Deadline> {
           ..write('reminders: $reminders, ')
           ..write('notificationIds: $notificationIds, ')
           ..write('calendarEventId: $calendarEventId, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('allDay: $allDay, ')
+          ..write('updatedAt: $updatedAt')
           ..write(')'))
         .toString();
   }
@@ -5104,6 +5179,8 @@ class Deadline extends DataClass implements Insertable<Deadline> {
     notificationIds,
     calendarEventId,
     createdAt,
+    allDay,
+    updatedAt,
   );
   @override
   bool operator ==(Object other) =>
@@ -5121,7 +5198,9 @@ class Deadline extends DataClass implements Insertable<Deadline> {
           other.reminders == this.reminders &&
           other.notificationIds == this.notificationIds &&
           other.calendarEventId == this.calendarEventId &&
-          other.createdAt == this.createdAt);
+          other.createdAt == this.createdAt &&
+          other.allDay == this.allDay &&
+          other.updatedAt == this.updatedAt);
 }
 
 class DeadlinesCompanion extends UpdateCompanion<Deadline> {
@@ -5138,6 +5217,8 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
   final Value<List<int>> notificationIds;
   final Value<String?> calendarEventId;
   final Value<DateTime> createdAt;
+  final Value<bool> allDay;
+  final Value<DateTime?> updatedAt;
   const DeadlinesCompanion({
     this.id = const Value.absent(),
     this.classId = const Value.absent(),
@@ -5152,6 +5233,8 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
     this.notificationIds = const Value.absent(),
     this.calendarEventId = const Value.absent(),
     this.createdAt = const Value.absent(),
+    this.allDay = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   });
   DeadlinesCompanion.insert({
     this.id = const Value.absent(),
@@ -5167,6 +5250,8 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
     this.notificationIds = const Value.absent(),
     this.calendarEventId = const Value.absent(),
     required DateTime createdAt,
+    this.allDay = const Value.absent(),
+    this.updatedAt = const Value.absent(),
   }) : kind = Value(kind),
        title = Value(title),
        dueAt = Value(dueAt),
@@ -5186,6 +5271,8 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
     Expression<String>? notificationIds,
     Expression<String>? calendarEventId,
     Expression<DateTime>? createdAt,
+    Expression<bool>? allDay,
+    Expression<DateTime>? updatedAt,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -5201,6 +5288,8 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
       if (notificationIds != null) 'notification_ids': notificationIds,
       if (calendarEventId != null) 'calendar_event_id': calendarEventId,
       if (createdAt != null) 'created_at': createdAt,
+      if (allDay != null) 'all_day': allDay,
+      if (updatedAt != null) 'updated_at': updatedAt,
     });
   }
 
@@ -5218,6 +5307,8 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
     Value<List<int>>? notificationIds,
     Value<String?>? calendarEventId,
     Value<DateTime>? createdAt,
+    Value<bool>? allDay,
+    Value<DateTime?>? updatedAt,
   }) {
     return DeadlinesCompanion(
       id: id ?? this.id,
@@ -5233,6 +5324,8 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
       notificationIds: notificationIds ?? this.notificationIds,
       calendarEventId: calendarEventId ?? this.calendarEventId,
       createdAt: createdAt ?? this.createdAt,
+      allDay: allDay ?? this.allDay,
+      updatedAt: updatedAt ?? this.updatedAt,
     );
   }
 
@@ -5286,6 +5379,12 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
     if (createdAt.present) {
       map['created_at'] = Variable<DateTime>(createdAt.value);
     }
+    if (allDay.present) {
+      map['all_day'] = Variable<bool>(allDay.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
     return map;
   }
 
@@ -5304,7 +5403,507 @@ class DeadlinesCompanion extends UpdateCompanion<Deadline> {
           ..write('reminders: $reminders, ')
           ..write('notificationIds: $notificationIds, ')
           ..write('calendarEventId: $calendarEventId, ')
-          ..write('createdAt: $createdAt')
+          ..write('createdAt: $createdAt, ')
+          ..write('allDay: $allDay, ')
+          ..write('updatedAt: $updatedAt')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DeadlineMediaTable extends DeadlineMedia
+    with TableInfo<$DeadlineMediaTable, DeadlineMediaData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DeadlineMediaTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _deadlineIdMeta = const VerificationMeta(
+    'deadlineId',
+  );
+  @override
+  late final GeneratedColumn<int> deadlineId = GeneratedColumn<int>(
+    'deadline_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES deadlines (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES media_items (asset_id) ON DELETE CASCADE',
+    ),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [deadlineId, assetId];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'deadline_media';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DeadlineMediaData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('deadline_id')) {
+      context.handle(
+        _deadlineIdMeta,
+        deadlineId.isAcceptableOrUnknown(data['deadline_id']!, _deadlineIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_deadlineIdMeta);
+    }
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {deadlineId, assetId};
+  @override
+  DeadlineMediaData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DeadlineMediaData(
+      deadlineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deadline_id'],
+      )!,
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+    );
+  }
+
+  @override
+  $DeadlineMediaTable createAlias(String alias) {
+    return $DeadlineMediaTable(attachedDatabase, alias);
+  }
+}
+
+class DeadlineMediaData extends DataClass
+    implements Insertable<DeadlineMediaData> {
+  final int deadlineId;
+  final String assetId;
+  const DeadlineMediaData({required this.deadlineId, required this.assetId});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['deadline_id'] = Variable<int>(deadlineId);
+    map['asset_id'] = Variable<String>(assetId);
+    return map;
+  }
+
+  DeadlineMediaCompanion toCompanion(bool nullToAbsent) {
+    return DeadlineMediaCompanion(
+      deadlineId: Value(deadlineId),
+      assetId: Value(assetId),
+    );
+  }
+
+  factory DeadlineMediaData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DeadlineMediaData(
+      deadlineId: serializer.fromJson<int>(json['deadlineId']),
+      assetId: serializer.fromJson<String>(json['assetId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'deadlineId': serializer.toJson<int>(deadlineId),
+      'assetId': serializer.toJson<String>(assetId),
+    };
+  }
+
+  DeadlineMediaData copyWith({int? deadlineId, String? assetId}) =>
+      DeadlineMediaData(
+        deadlineId: deadlineId ?? this.deadlineId,
+        assetId: assetId ?? this.assetId,
+      );
+  DeadlineMediaData copyWithCompanion(DeadlineMediaCompanion data) {
+    return DeadlineMediaData(
+      deadlineId: data.deadlineId.present
+          ? data.deadlineId.value
+          : this.deadlineId,
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeadlineMediaData(')
+          ..write('deadlineId: $deadlineId, ')
+          ..write('assetId: $assetId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(deadlineId, assetId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DeadlineMediaData &&
+          other.deadlineId == this.deadlineId &&
+          other.assetId == this.assetId);
+}
+
+class DeadlineMediaCompanion extends UpdateCompanion<DeadlineMediaData> {
+  final Value<int> deadlineId;
+  final Value<String> assetId;
+  final Value<int> rowid;
+  const DeadlineMediaCompanion({
+    this.deadlineId = const Value.absent(),
+    this.assetId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DeadlineMediaCompanion.insert({
+    required int deadlineId,
+    required String assetId,
+    this.rowid = const Value.absent(),
+  }) : deadlineId = Value(deadlineId),
+       assetId = Value(assetId);
+  static Insertable<DeadlineMediaData> custom({
+    Expression<int>? deadlineId,
+    Expression<String>? assetId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (deadlineId != null) 'deadline_id': deadlineId,
+      if (assetId != null) 'asset_id': assetId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DeadlineMediaCompanion copyWith({
+    Value<int>? deadlineId,
+    Value<String>? assetId,
+    Value<int>? rowid,
+  }) {
+    return DeadlineMediaCompanion(
+      deadlineId: deadlineId ?? this.deadlineId,
+      assetId: assetId ?? this.assetId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (deadlineId.present) {
+      map['deadline_id'] = Variable<int>(deadlineId.value);
+    }
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DeadlineMediaCompanion(')
+          ..write('deadlineId: $deadlineId, ')
+          ..write('assetId: $assetId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $DismissedSuggestionsTable extends DismissedSuggestions
+    with TableInfo<$DismissedSuggestionsTable, DismissedSuggestion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $DismissedSuggestionsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES media_items (asset_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<String> date = GeneratedColumn<String>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _kindMeta = const VerificationMeta('kind');
+  @override
+  late final GeneratedColumn<String> kind = GeneratedColumn<String>(
+    'kind',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [assetId, date, kind];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'dismissed_suggestions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<DismissedSuggestion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('kind')) {
+      context.handle(
+        _kindMeta,
+        kind.isAcceptableOrUnknown(data['kind']!, _kindMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {assetId, date, kind};
+  @override
+  DismissedSuggestion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return DismissedSuggestion(
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}date'],
+      )!,
+      kind: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}kind'],
+      )!,
+    );
+  }
+
+  @override
+  $DismissedSuggestionsTable createAlias(String alias) {
+    return $DismissedSuggestionsTable(attachedDatabase, alias);
+  }
+}
+
+class DismissedSuggestion extends DataClass
+    implements Insertable<DismissedSuggestion> {
+  final String assetId;
+
+  /// 'YYYY-MM-DD'
+  final String date;
+
+  /// DeadlineKind name.
+  final String kind;
+  const DismissedSuggestion({
+    required this.assetId,
+    required this.date,
+    required this.kind,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['asset_id'] = Variable<String>(assetId);
+    map['date'] = Variable<String>(date);
+    map['kind'] = Variable<String>(kind);
+    return map;
+  }
+
+  DismissedSuggestionsCompanion toCompanion(bool nullToAbsent) {
+    return DismissedSuggestionsCompanion(
+      assetId: Value(assetId),
+      date: Value(date),
+      kind: Value(kind),
+    );
+  }
+
+  factory DismissedSuggestion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return DismissedSuggestion(
+      assetId: serializer.fromJson<String>(json['assetId']),
+      date: serializer.fromJson<String>(json['date']),
+      kind: serializer.fromJson<String>(json['kind']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'assetId': serializer.toJson<String>(assetId),
+      'date': serializer.toJson<String>(date),
+      'kind': serializer.toJson<String>(kind),
+    };
+  }
+
+  DismissedSuggestion copyWith({String? assetId, String? date, String? kind}) =>
+      DismissedSuggestion(
+        assetId: assetId ?? this.assetId,
+        date: date ?? this.date,
+        kind: kind ?? this.kind,
+      );
+  DismissedSuggestion copyWithCompanion(DismissedSuggestionsCompanion data) {
+    return DismissedSuggestion(
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      date: data.date.present ? data.date.value : this.date,
+      kind: data.kind.present ? data.kind.value : this.kind,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DismissedSuggestion(')
+          ..write('assetId: $assetId, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(assetId, date, kind);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is DismissedSuggestion &&
+          other.assetId == this.assetId &&
+          other.date == this.date &&
+          other.kind == this.kind);
+}
+
+class DismissedSuggestionsCompanion
+    extends UpdateCompanion<DismissedSuggestion> {
+  final Value<String> assetId;
+  final Value<String> date;
+  final Value<String> kind;
+  final Value<int> rowid;
+  const DismissedSuggestionsCompanion({
+    this.assetId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  DismissedSuggestionsCompanion.insert({
+    required String assetId,
+    required String date,
+    required String kind,
+    this.rowid = const Value.absent(),
+  }) : assetId = Value(assetId),
+       date = Value(date),
+       kind = Value(kind);
+  static Insertable<DismissedSuggestion> custom({
+    Expression<String>? assetId,
+    Expression<String>? date,
+    Expression<String>? kind,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (assetId != null) 'asset_id': assetId,
+      if (date != null) 'date': date,
+      if (kind != null) 'kind': kind,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  DismissedSuggestionsCompanion copyWith({
+    Value<String>? assetId,
+    Value<String>? date,
+    Value<String>? kind,
+    Value<int>? rowid,
+  }) {
+    return DismissedSuggestionsCompanion(
+      assetId: assetId ?? this.assetId,
+      date: date ?? this.date,
+      kind: kind ?? this.kind,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<String>(date.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(kind.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('DismissedSuggestionsCompanion(')
+          ..write('assetId: $assetId, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('rowid: $rowid')
           ..write(')'))
         .toString();
   }
@@ -7212,6 +7811,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $PeriodsTable periods = $PeriodsTable(this);
   late final $MediaItemsTable mediaItems = $MediaItemsTable(this);
   late final $DeadlinesTable deadlines = $DeadlinesTable(this);
+  late final $DeadlineMediaTable deadlineMedia = $DeadlineMediaTable(this);
+  late final $DismissedSuggestionsTable dismissedSuggestions =
+      $DismissedSuggestionsTable(this);
   late final $AppKvTable appKv = $AppKvTable(this);
   late final $AssignmentEventsTable assignmentEvents = $AssignmentEventsTable(
     this,
@@ -7242,6 +7844,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     periods,
     mediaItems,
     deadlines,
+    deadlineMedia,
+    dismissedSuggestions,
     appKv,
     assignmentEvents,
     mediaLinks,
@@ -7329,6 +7933,27 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('deadlines', kind: UpdateKind.update)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'deadlines',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('deadline_media', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'media_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('deadline_media', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'media_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('dismissed_suggestions', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -10477,6 +11102,52 @@ final class $$MediaItemsTableReferences
     );
   }
 
+  static MultiTypedResultKey<$DeadlineMediaTable, List<DeadlineMediaData>>
+  _deadlineMediaRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.deadlineMedia,
+    aliasName: 'media_items__asset_id__deadline_media__asset_id',
+  );
+
+  $$DeadlineMediaTableProcessedTableManager get deadlineMediaRefs {
+    final manager = $$DeadlineMediaTableTableManager($_db, $_db.deadlineMedia)
+        .filter(
+          (f) => f.assetId.assetId.sqlEquals($_itemColumn<String>('asset_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_deadlineMediaRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    $DismissedSuggestionsTable,
+    List<DismissedSuggestion>
+  >
+  _dismissedSuggestionsRefsTable(_$AppDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.dismissedSuggestions,
+        aliasName: 'media_items__asset_id__dismissed_suggestions__asset_id',
+      );
+
+  $$DismissedSuggestionsTableProcessedTableManager
+  get dismissedSuggestionsRefs {
+    final manager =
+        $$DismissedSuggestionsTableTableManager(
+          $_db,
+          $_db.dismissedSuggestions,
+        ).filter(
+          (f) => f.assetId.assetId.sqlEquals($_itemColumn<String>('asset_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _dismissedSuggestionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<$MediaLinksTable, List<MediaLink>>
   _mediaLinksRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
     db.mediaLinks,
@@ -10772,6 +11443,56 @@ class $$MediaItemsTableFilterComposer
           }) => $$DeadlinesTableFilterComposer(
             $db: $db,
             $table: $db.deadlines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> deadlineMediaRefs(
+    Expression<bool> Function($$DeadlineMediaTableFilterComposer f) f,
+  ) {
+    final $$DeadlineMediaTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.deadlineMedia,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DeadlineMediaTableFilterComposer(
+            $db: $db,
+            $table: $db.deadlineMedia,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> dismissedSuggestionsRefs(
+    Expression<bool> Function($$DismissedSuggestionsTableFilterComposer f) f,
+  ) {
+    final $$DismissedSuggestionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.dismissedSuggestions,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DismissedSuggestionsTableFilterComposer(
+            $db: $db,
+            $table: $db.dismissedSuggestions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11308,6 +12029,57 @@ class $$MediaItemsTableAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> deadlineMediaRefs<T extends Object>(
+    Expression<T> Function($$DeadlineMediaTableAnnotationComposer a) f,
+  ) {
+    final $$DeadlineMediaTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.deadlineMedia,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DeadlineMediaTableAnnotationComposer(
+            $db: $db,
+            $table: $db.deadlineMedia,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<T> dismissedSuggestionsRefs<T extends Object>(
+    Expression<T> Function($$DismissedSuggestionsTableAnnotationComposer a) f,
+  ) {
+    final $$DismissedSuggestionsTableAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.assetId,
+          referencedTable: $db.dismissedSuggestions,
+          getReferencedColumn: (t) => t.assetId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $$DismissedSuggestionsTableAnnotationComposer(
+                $db: $db,
+                $table: $db.dismissedSuggestions,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
+
   Expression<T> mediaLinksRefs<T extends Object>(
     Expression<T> Function($$MediaLinksTableAnnotationComposer a) f,
   ) {
@@ -11353,6 +12125,8 @@ class $$MediaItemsTableTableManager
             bool duplicateOf,
             bool secondSuggestedClassId,
             bool deadlinesRefs,
+            bool deadlineMediaRefs,
+            bool dismissedSuggestionsRefs,
             bool mediaLinksRefs,
           })
         > {
@@ -11534,12 +12308,16 @@ class $$MediaItemsTableTableManager
                 duplicateOf = false,
                 secondSuggestedClassId = false,
                 deadlinesRefs = false,
+                deadlineMediaRefs = false,
+                dismissedSuggestionsRefs = false,
                 mediaLinksRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (deadlinesRefs) db.deadlines,
+                    if (deadlineMediaRefs) db.deadlineMedia,
+                    if (dismissedSuggestionsRefs) db.dismissedSuggestions,
                     if (mediaLinksRefs) db.mediaLinks,
                   ],
                   addJoins:
@@ -11627,6 +12405,46 @@ class $$MediaItemsTableTableManager
                           referencedColumn: 'source_media_id',
                           typedResults: items,
                         ),
+                      if (deadlineMediaRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MediaItem,
+                          $MediaItemsTable,
+                          DeadlineMediaData,
+                          $DeadlineMediaTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MediaItemsTableReferences
+                              ._deadlineMediaRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MediaItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).deadlineMediaRefs,
+                          currentColumn: 'asset_id',
+                          referencedColumn: 'asset_id',
+                          typedResults: items,
+                        ),
+                      if (dismissedSuggestionsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MediaItem,
+                          $MediaItemsTable,
+                          DismissedSuggestion,
+                          $DismissedSuggestionsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MediaItemsTableReferences
+                              ._dismissedSuggestionsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MediaItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).dismissedSuggestionsRefs,
+                          currentColumn: 'asset_id',
+                          referencedColumn: 'asset_id',
+                          typedResults: items,
+                        ),
                       if (mediaLinksRefs)
                         await $_getPrefetchedDataByColumns<
                           MediaItem,
@@ -11673,6 +12491,8 @@ typedef $$MediaItemsTableProcessedTableManager =
         bool duplicateOf,
         bool secondSuggestedClassId,
         bool deadlinesRefs,
+        bool deadlineMediaRefs,
+        bool dismissedSuggestionsRefs,
         bool mediaLinksRefs,
       })
     >;
@@ -11690,6 +12510,8 @@ typedef $$DeadlinesTableCreateCompanionBuilder = DeadlinesCompanion Function({
   Value<List<int>> notificationIds,
   Value<String?> calendarEventId,
   required DateTime createdAt,
+  Value<bool> allDay,
+  Value<DateTime?> updatedAt,
 });
 typedef $$DeadlinesTableUpdateCompanionBuilder = DeadlinesCompanion Function({
   Value<int> id,
@@ -11705,6 +12527,8 @@ typedef $$DeadlinesTableUpdateCompanionBuilder = DeadlinesCompanion Function({
   Value<List<int>> notificationIds,
   Value<String?> calendarEventId,
   Value<DateTime> createdAt,
+  Value<bool> allDay,
+  Value<DateTime?> updatedAt,
 });
 
 final class $$DeadlinesTableReferences
@@ -11742,6 +12566,24 @@ final class $$DeadlinesTableReferences
     if (item == null) return manager;
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static MultiTypedResultKey<$DeadlineMediaTable, List<DeadlineMediaData>>
+  _deadlineMediaRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.deadlineMedia,
+    aliasName: 'deadlines__id__deadline_media__deadline_id',
+  );
+
+  $$DeadlineMediaTableProcessedTableManager get deadlineMediaRefs {
+    final manager = $$DeadlineMediaTableTableManager(
+      $_db,
+      $_db.deadlineMedia,
+    ).filter((f) => f.deadlineId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_deadlineMediaRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
     );
   }
 }
@@ -11814,6 +12656,16 @@ class $$DeadlinesTableFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
+  ColumnFilters<bool> get allDay => $composableBuilder(
+    column: $table.allDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$ClassSectionsTableFilterComposer get classId {
     final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -11858,6 +12710,31 @@ class $$DeadlinesTableFilterComposer
           ),
     );
     return composer;
+  }
+
+  Expression<bool> deadlineMediaRefs(
+    Expression<bool> Function($$DeadlineMediaTableFilterComposer f) f,
+  ) {
+    final $$DeadlineMediaTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.deadlineMedia,
+      getReferencedColumn: (t) => t.deadlineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DeadlineMediaTableFilterComposer(
+            $db: $db,
+            $table: $db.deadlineMedia,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
   }
 }
 
@@ -11922,6 +12799,16 @@ class $$DeadlinesTableOrderingComposer
 
   ColumnOrderings<DateTime> get createdAt => $composableBuilder(
     column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get allDay => $composableBuilder(
+    column: $table.allDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -12019,6 +12906,12 @@ class $$DeadlinesTableAnnotationComposer
   GeneratedColumn<DateTime> get createdAt =>
       $composableBuilder(column: $table.createdAt, builder: (column) => column);
 
+  GeneratedColumn<bool> get allDay =>
+      $composableBuilder(column: $table.allDay, builder: (column) => column);
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
   $$ClassSectionsTableAnnotationComposer get classId {
     final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
       composer: this,
@@ -12064,6 +12957,31 @@ class $$DeadlinesTableAnnotationComposer
     );
     return composer;
   }
+
+  Expression<T> deadlineMediaRefs<T extends Object>(
+    Expression<T> Function($$DeadlineMediaTableAnnotationComposer a) f,
+  ) {
+    final $$DeadlineMediaTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.deadlineMedia,
+      getReferencedColumn: (t) => t.deadlineId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DeadlineMediaTableAnnotationComposer(
+            $db: $db,
+            $table: $db.deadlineMedia,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$DeadlinesTableTableManager
@@ -12079,7 +12997,11 @@ class $$DeadlinesTableTableManager
           $$DeadlinesTableUpdateCompanionBuilder,
           (Deadline, $$DeadlinesTableReferences),
           Deadline,
-          PrefetchHooks Function({bool classId, bool sourceMediaId})
+          PrefetchHooks Function({
+            bool classId,
+            bool sourceMediaId,
+            bool deadlineMediaRefs,
+          })
         > {
   $$DeadlinesTableTableManager(_$AppDatabase db, $DeadlinesTable table)
     : super(
@@ -12107,6 +13029,8 @@ class $$DeadlinesTableTableManager
                 Value<List<int>> notificationIds = const Value.absent(),
                 Value<String?> calendarEventId = const Value.absent(),
                 Value<DateTime> createdAt = const Value.absent(),
+                Value<bool> allDay = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
               }) => DeadlinesCompanion(
                 id: id,
                 classId: classId,
@@ -12121,6 +13045,8 @@ class $$DeadlinesTableTableManager
                 notificationIds: notificationIds,
                 calendarEventId: calendarEventId,
                 createdAt: createdAt,
+                allDay: allDay,
+                updatedAt: updatedAt,
               ),
           createCompanionCallback:
               ({
@@ -12137,6 +13063,8 @@ class $$DeadlinesTableTableManager
                 Value<List<int>> notificationIds = const Value.absent(),
                 Value<String?> calendarEventId = const Value.absent(),
                 required DateTime createdAt,
+                Value<bool> allDay = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
               }) => DeadlinesCompanion.insert(
                 id: id,
                 classId: classId,
@@ -12151,6 +13079,8 @@ class $$DeadlinesTableTableManager
                 notificationIds: notificationIds,
                 calendarEventId: calendarEventId,
                 createdAt: createdAt,
+                allDay: allDay,
+                updatedAt: updatedAt,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -12160,7 +13090,386 @@ class $$DeadlinesTableTableManager
                 ),
               )
               .toList(),
-          prefetchHooksCallback: ({classId = false, sourceMediaId = false}) {
+          prefetchHooksCallback:
+              ({
+                classId = false,
+                sourceMediaId = false,
+                deadlineMediaRefs = false,
+              }) {
+                return PrefetchHooks(
+                  db: db,
+                  explicitlyWatchedTables: [
+                    if (deadlineMediaRefs) db.deadlineMedia,
+                  ],
+                  addJoins:
+                      <
+                        T extends TableManagerState<
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic,
+                          dynamic
+                        >
+                      >(state) {
+                        if (classId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.classId,
+                            referencedTable: $$DeadlinesTableReferences
+                                ._classIdTable(db),
+                            referencedColumn: $$DeadlinesTableReferences
+                                ._classIdTable(db)
+                                .classId,
+                          ) as T;
+                        }
+                        if (sourceMediaId) {
+                          state = state.withJoin(
+                            currentTable: table,
+                            currentColumn: table.sourceMediaId,
+                            referencedTable: $$DeadlinesTableReferences
+                                ._sourceMediaIdTable(db),
+                            referencedColumn: $$DeadlinesTableReferences
+                                ._sourceMediaIdTable(db)
+                                .assetId,
+                          ) as T;
+                        }
+
+                        return state;
+                      },
+                  getPrefetchedDataCallback: (items) async {
+                    return [
+                      if (deadlineMediaRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Deadline,
+                          $DeadlinesTable,
+                          DeadlineMediaData,
+                          $DeadlineMediaTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$DeadlinesTableReferences
+                              ._deadlineMediaRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$DeadlinesTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).deadlineMediaRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'deadline_id',
+                          typedResults: items,
+                        ),
+                    ];
+                  },
+                );
+              },
+        ),
+      );
+}
+
+typedef $$DeadlinesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DeadlinesTable,
+      Deadline,
+      $$DeadlinesTableFilterComposer,
+      $$DeadlinesTableOrderingComposer,
+      $$DeadlinesTableAnnotationComposer,
+      $$DeadlinesTableCreateCompanionBuilder,
+      $$DeadlinesTableUpdateCompanionBuilder,
+      (Deadline, $$DeadlinesTableReferences),
+      Deadline,
+      PrefetchHooks Function({
+        bool classId,
+        bool sourceMediaId,
+        bool deadlineMediaRefs,
+      })
+    >;
+typedef $$DeadlineMediaTableCreateCompanionBuilder =
+    DeadlineMediaCompanion Function({
+      required int deadlineId,
+      required String assetId,
+      Value<int> rowid,
+    });
+typedef $$DeadlineMediaTableUpdateCompanionBuilder =
+    DeadlineMediaCompanion Function({
+      Value<int> deadlineId,
+      Value<String> assetId,
+      Value<int> rowid,
+    });
+
+final class $$DeadlineMediaTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $DeadlineMediaTable, DeadlineMediaData> {
+  $$DeadlineMediaTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $DeadlinesTable _deadlineIdTable(_$AppDatabase db) =>
+      db.deadlines.createAlias('deadline_media__deadline_id__deadlines__id');
+
+  $$DeadlinesTableProcessedTableManager get deadlineId {
+    final $_column = $_itemColumn<int>('deadline_id')!;
+
+    final manager = $$DeadlinesTableTableManager(
+      $_db,
+      $_db.deadlines,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_deadlineIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+
+  static $MediaItemsTable _assetIdTable(_$AppDatabase db) => db.mediaItems
+      .createAlias('deadline_media__asset_id__media_items__asset_id');
+
+  $$MediaItemsTableProcessedTableManager get assetId {
+    final $_column = $_itemColumn<String>('asset_id')!;
+
+    final manager = $$MediaItemsTableTableManager(
+      $_db,
+      $_db.mediaItems,
+    ).filter((f) => f.assetId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DeadlineMediaTableFilterComposer
+    extends Composer<_$AppDatabase, $DeadlineMediaTable> {
+  $$DeadlineMediaTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$DeadlinesTableFilterComposer get deadlineId {
+    final $$DeadlinesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.deadlineId,
+      referencedTable: $db.deadlines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DeadlinesTableFilterComposer(
+            $db: $db,
+            $table: $db.deadlines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$MediaItemsTableFilterComposer get assetId {
+    final $$MediaItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DeadlineMediaTableOrderingComposer
+    extends Composer<_$AppDatabase, $DeadlineMediaTable> {
+  $$DeadlineMediaTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$DeadlinesTableOrderingComposer get deadlineId {
+    final $$DeadlinesTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.deadlineId,
+      referencedTable: $db.deadlines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DeadlinesTableOrderingComposer(
+            $db: $db,
+            $table: $db.deadlines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$MediaItemsTableOrderingComposer get assetId {
+    final $$MediaItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DeadlineMediaTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DeadlineMediaTable> {
+  $$DeadlineMediaTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  $$DeadlinesTableAnnotationComposer get deadlineId {
+    final $$DeadlinesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.deadlineId,
+      referencedTable: $db.deadlines,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$DeadlinesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.deadlines,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+
+  $$MediaItemsTableAnnotationComposer get assetId {
+    final $$MediaItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DeadlineMediaTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DeadlineMediaTable,
+          DeadlineMediaData,
+          $$DeadlineMediaTableFilterComposer,
+          $$DeadlineMediaTableOrderingComposer,
+          $$DeadlineMediaTableAnnotationComposer,
+          $$DeadlineMediaTableCreateCompanionBuilder,
+          $$DeadlineMediaTableUpdateCompanionBuilder,
+          (DeadlineMediaData, $$DeadlineMediaTableReferences),
+          DeadlineMediaData,
+          PrefetchHooks Function({bool deadlineId, bool assetId})
+        > {
+  $$DeadlineMediaTableTableManager(_$AppDatabase db, $DeadlineMediaTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DeadlineMediaTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DeadlineMediaTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$DeadlineMediaTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> deadlineId = const Value.absent(),
+                Value<String> assetId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DeadlineMediaCompanion(
+                deadlineId: deadlineId,
+                assetId: assetId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int deadlineId,
+                required String assetId,
+                Value<int> rowid = const Value.absent(),
+              }) => DeadlineMediaCompanion.insert(
+                deadlineId: deadlineId,
+                assetId: assetId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DeadlineMediaTable, DeadlineMediaData>(table),
+                  $$DeadlineMediaTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({deadlineId = false, assetId = false}) {
             return PrefetchHooks(
               db: db,
               explicitlyWatchedTables: [],
@@ -12180,25 +13489,25 @@ class $$DeadlinesTableTableManager
                       dynamic
                     >
                   >(state) {
-                    if (classId) {
+                    if (deadlineId) {
                       state = state.withJoin(
                         currentTable: table,
-                        currentColumn: table.classId,
-                        referencedTable: $$DeadlinesTableReferences
-                            ._classIdTable(db),
-                        referencedColumn: $$DeadlinesTableReferences
-                            ._classIdTable(db)
-                            .classId,
+                        currentColumn: table.deadlineId,
+                        referencedTable: $$DeadlineMediaTableReferences
+                            ._deadlineIdTable(db),
+                        referencedColumn: $$DeadlineMediaTableReferences
+                            ._deadlineIdTable(db)
+                            .id,
                       ) as T;
                     }
-                    if (sourceMediaId) {
+                    if (assetId) {
                       state = state.withJoin(
                         currentTable: table,
-                        currentColumn: table.sourceMediaId,
-                        referencedTable: $$DeadlinesTableReferences
-                            ._sourceMediaIdTable(db),
-                        referencedColumn: $$DeadlinesTableReferences
-                            ._sourceMediaIdTable(db)
+                        currentColumn: table.assetId,
+                        referencedTable: $$DeadlineMediaTableReferences
+                            ._assetIdTable(db),
+                        referencedColumn: $$DeadlineMediaTableReferences
+                            ._assetIdTable(db)
                             .assetId,
                       ) as T;
                     }
@@ -12214,19 +13523,315 @@ class $$DeadlinesTableTableManager
       );
 }
 
-typedef $$DeadlinesTableProcessedTableManager =
+typedef $$DeadlineMediaTableProcessedTableManager =
     ProcessedTableManager<
       _$AppDatabase,
-      $DeadlinesTable,
-      Deadline,
-      $$DeadlinesTableFilterComposer,
-      $$DeadlinesTableOrderingComposer,
-      $$DeadlinesTableAnnotationComposer,
-      $$DeadlinesTableCreateCompanionBuilder,
-      $$DeadlinesTableUpdateCompanionBuilder,
-      (Deadline, $$DeadlinesTableReferences),
-      Deadline,
-      PrefetchHooks Function({bool classId, bool sourceMediaId})
+      $DeadlineMediaTable,
+      DeadlineMediaData,
+      $$DeadlineMediaTableFilterComposer,
+      $$DeadlineMediaTableOrderingComposer,
+      $$DeadlineMediaTableAnnotationComposer,
+      $$DeadlineMediaTableCreateCompanionBuilder,
+      $$DeadlineMediaTableUpdateCompanionBuilder,
+      (DeadlineMediaData, $$DeadlineMediaTableReferences),
+      DeadlineMediaData,
+      PrefetchHooks Function({bool deadlineId, bool assetId})
+    >;
+typedef $$DismissedSuggestionsTableCreateCompanionBuilder =
+    DismissedSuggestionsCompanion Function({
+      required String assetId,
+      required String date,
+      required String kind,
+      Value<int> rowid,
+    });
+typedef $$DismissedSuggestionsTableUpdateCompanionBuilder =
+    DismissedSuggestionsCompanion Function({
+      Value<String> assetId,
+      Value<String> date,
+      Value<String> kind,
+      Value<int> rowid,
+    });
+
+final class $$DismissedSuggestionsTableReferences
+    extends
+        BaseReferences<
+          _$AppDatabase,
+          $DismissedSuggestionsTable,
+          DismissedSuggestion
+        > {
+  $$DismissedSuggestionsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $MediaItemsTable _assetIdTable(_$AppDatabase db) => db.mediaItems
+      .createAlias('dismissed_suggestions__asset_id__media_items__asset_id');
+
+  $$MediaItemsTableProcessedTableManager get assetId {
+    final $_column = $_itemColumn<String>('asset_id')!;
+
+    final manager = $$MediaItemsTableTableManager(
+      $_db,
+      $_db.mediaItems,
+    ).filter((f) => f.assetId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$DismissedSuggestionsTableFilterComposer
+    extends Composer<_$AppDatabase, $DismissedSuggestionsTable> {
+  $$DismissedSuggestionsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MediaItemsTableFilterComposer get assetId {
+    final $$MediaItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DismissedSuggestionsTableOrderingComposer
+    extends Composer<_$AppDatabase, $DismissedSuggestionsTable> {
+  $$DismissedSuggestionsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MediaItemsTableOrderingComposer get assetId {
+    final $$MediaItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DismissedSuggestionsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $DismissedSuggestionsTable> {
+  $$DismissedSuggestionsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumn<String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  $$MediaItemsTableAnnotationComposer get assetId {
+    final $$MediaItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$DismissedSuggestionsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $DismissedSuggestionsTable,
+          DismissedSuggestion,
+          $$DismissedSuggestionsTableFilterComposer,
+          $$DismissedSuggestionsTableOrderingComposer,
+          $$DismissedSuggestionsTableAnnotationComposer,
+          $$DismissedSuggestionsTableCreateCompanionBuilder,
+          $$DismissedSuggestionsTableUpdateCompanionBuilder,
+          (DismissedSuggestion, $$DismissedSuggestionsTableReferences),
+          DismissedSuggestion,
+          PrefetchHooks Function({bool assetId})
+        > {
+  $$DismissedSuggestionsTableTableManager(
+    _$AppDatabase db,
+    $DismissedSuggestionsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$DismissedSuggestionsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$DismissedSuggestionsTableOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $$DismissedSuggestionsTableAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> assetId = const Value.absent(),
+                Value<String> date = const Value.absent(),
+                Value<String> kind = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => DismissedSuggestionsCompanion(
+                assetId: assetId,
+                date: date,
+                kind: kind,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String assetId,
+                required String date,
+                required String kind,
+                Value<int> rowid = const Value.absent(),
+              }) => DismissedSuggestionsCompanion.insert(
+                assetId: assetId,
+                date: date,
+                kind: kind,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$DismissedSuggestionsTable, DismissedSuggestion>(
+                    table,
+                  ),
+                  $$DismissedSuggestionsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({assetId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (assetId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.assetId,
+                        referencedTable: $$DismissedSuggestionsTableReferences
+                            ._assetIdTable(db),
+                        referencedColumn: $$DismissedSuggestionsTableReferences
+                            ._assetIdTable(db)
+                            .assetId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$DismissedSuggestionsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $DismissedSuggestionsTable,
+      DismissedSuggestion,
+      $$DismissedSuggestionsTableFilterComposer,
+      $$DismissedSuggestionsTableOrderingComposer,
+      $$DismissedSuggestionsTableAnnotationComposer,
+      $$DismissedSuggestionsTableCreateCompanionBuilder,
+      $$DismissedSuggestionsTableUpdateCompanionBuilder,
+      (DismissedSuggestion, $$DismissedSuggestionsTableReferences),
+      DismissedSuggestion,
+      PrefetchHooks Function({bool assetId})
     >;
 typedef $$AppKvTableCreateCompanionBuilder = AppKvCompanion Function({
   required String key,
@@ -13982,6 +15587,10 @@ class $AppDatabaseManager {
       $$MediaItemsTableTableManager(_db, _db.mediaItems);
   $$DeadlinesTableTableManager get deadlines =>
       $$DeadlinesTableTableManager(_db, _db.deadlines);
+  $$DeadlineMediaTableTableManager get deadlineMedia =>
+      $$DeadlineMediaTableTableManager(_db, _db.deadlineMedia);
+  $$DismissedSuggestionsTableTableManager get dismissedSuggestions =>
+      $$DismissedSuggestionsTableTableManager(_db, _db.dismissedSuggestions);
   $$AppKvTableTableManager get appKv =>
       $$AppKvTableTableManager(_db, _db.appKv);
   $$AssignmentEventsTableTableManager get assignmentEvents =>

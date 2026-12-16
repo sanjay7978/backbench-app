@@ -6,7 +6,9 @@ plugins {
 
 android {
     namespace = "com.sanjay.backbench"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23.x must compile against API 37 (newer than
+    // Flutter's default). This only affects compilation, not targetSdk.
+    compileSdk = 37
     ndkVersion = flutter.ndkVersion
 
     // resValue (used for app_name below) is off by default in recent Android Gradle Plugin versions.
@@ -15,6 +17,8 @@ android {
     }
 
     compileOptions {
+        // flutter_local_notifications needs java.time on old Android (README).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -55,6 +59,10 @@ kotlin {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
     }
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }
 
 flutter {

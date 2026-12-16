@@ -11,6 +11,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -313,4 +314,42 @@ void main() {
       },
     );
   });
+
+  test(
+    'migration from v4 to v5 keeps deadlines (allDay=true, updatedAt null)',
+    () async {
+      await verifier.testWithDataIntegrity(
+        oldVersion: 4,
+        newVersion: 5,
+        createOld: v4.DatabaseAtV4.new,
+        createNew: v5.DatabaseAtV5.new,
+        openTestedDatabase: AppDatabase.new,
+        createItems: (batch, oldDb) {
+          batch.insert(
+            oldDb.deadlines,
+            const v4.DeadlinesData(
+              id: 7,
+              kind: 'quiz',
+              title: 'Quiz 1',
+              dueAt: '2026-11-18T00:00:00.000',
+              isDone: 0,
+              source: 'manual',
+              reminders: '[]',
+              notificationIds: '[]',
+              createdAt: '2026-11-01T10:00:00.000',
+            ),
+          );
+        },
+        validateItems: (newDb) async {
+          final d = await newDb.select(newDb.deadlines).getSingle();
+          expect(d.id, 7);
+          expect(d.title, 'Quiz 1');
+          expect(d.allDay, 1); // raw schema-v5 row: bool is stored as 1
+          expect(d.updatedAt, isNull);
+          expect(await newDb.select(newDb.deadlineMedia).get(), isEmpty);
+          expect(await newDb.select(newDb.dismissedSuggestions).get(), isEmpty);
+        },
+      );
+    },
+  );
 }

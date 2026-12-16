@@ -227,6 +227,41 @@ class Deadlines extends Table {
       text().map(const IntListConverter()).withDefault(const Constant('[]'))();
   TextColumn get calendarEventId => text().nullable()();
   DateTimeColumn get createdAt => dateTime()();
+
+  /// True when only the day matters (a quiz "on 18 Nov"); dueAt is then
+  /// midnight of that day. Added in schema v5.
+  BoolColumn get allDay => boolean().withDefault(const Constant(true))();
+
+  /// Set on every edit; null until then. Added in schema v5.
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+}
+
+/// Extra source images of a deadline (R-L7: a duplicate suggestion links its
+/// photo here instead of creating a second deadline). Added in schema v5.
+class DeadlineMedia extends Table {
+  IntColumn get deadlineId =>
+      integer().references(Deadlines, #id, onDelete: KeyAction.cascade)();
+  TextColumn get assetId =>
+      text().references(MediaItems, #assetId, onDelete: KeyAction.cascade)();
+
+  @override
+  Set<Column> get primaryKey => {deadlineId, assetId};
+}
+
+/// Suggestions the user dismissed (R-L6): same photo + same date + same kind
+/// is never suggested again. Added in schema v5.
+class DismissedSuggestions extends Table {
+  TextColumn get assetId =>
+      text().references(MediaItems, #assetId, onDelete: KeyAction.cascade)();
+
+  /// 'YYYY-MM-DD'
+  TextColumn get date => text()();
+
+  /// DeadlineKind name.
+  TextColumn get kind => text()();
+
+  @override
+  Set<Column> get primaryKey => {assetId, date, kind};
 }
 
 /// Small key/value store for app state (consent version, last scan time...).

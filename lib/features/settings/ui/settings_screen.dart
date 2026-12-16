@@ -65,6 +65,18 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('Days with no classes to sort'),
             onTap: () => context.push('/settings/holidays'),
           ),
+          ListTile(
+            leading: const Icon(Icons.event_note_outlined),
+            title: const Text('Exam dates'),
+            subtitle: const Text('CAT-1, CAT-2 and FAT'),
+            onTap: () => context.push('/settings/exams'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.notifications_outlined),
+            title: const Text('Reminders'),
+            subtitle: const Text('When to be reminded about deadlines'),
+            onTap: () => context.push('/settings/reminders'),
+          ),
         ],
       ),
     );
