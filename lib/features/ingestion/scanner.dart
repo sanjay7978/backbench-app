@@ -822,7 +822,13 @@ class Scanner {
           await repo.updateRow(e.key, base);
           continue;
         }
-        final v = qualityVerdict(q.blurScore, q.brightness);
+        final v = qualityVerdict(
+          q.blurScore,
+          q.brightness,
+          isCamera:
+              row.source == MediaSource.camera ||
+              row.source == MediaSource.inApp,
+        );
         final tags = [
           for (final t in row.tags)
             if (t != 'blurry' && !qualityIgnoreTags.contains(t)) t,

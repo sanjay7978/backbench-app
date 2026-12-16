@@ -28,7 +28,17 @@ class QualityVerdict {
 
 /// [blur] is the Laplacian variance, [brightness] the mean luminance 0..255,
 /// both measured on the 512 px analysis image.
-QualityVerdict qualityVerdict(double blur, double brightness) {
+///
+/// R-E1 and R-E3 apply to camera photos only (amended 2026-12-16 after the
+/// device eval): they target pocket shots and shaky frames. Screenshots and
+/// forwarded images are sharp by nature, and dark-mode chats or white
+/// document pages would otherwise be dropped before their text is read.
+QualityVerdict qualityVerdict(
+  double blur,
+  double brightness, {
+  bool isCamera = true,
+}) {
+  if (!isCamera) return const QualityVerdict(QualityOutcome.ok, null);
   // R-E1: hard blur -> ignored.
   // TODO(M3): keep (tag blurry) when OCR later finds >= 30 chars.
   if (blur < IngestionConfig.blurHard) {

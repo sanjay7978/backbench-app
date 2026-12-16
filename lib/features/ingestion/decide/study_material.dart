@@ -93,7 +93,8 @@ StudyCheck checkStudyMaterial({
   // word, a title phrase, or a doc-type rule R-J1..R-J5.
   final evidence =
       keywords.hasEvidence(text, lenient: camera && inClassWindow) ||
-      const {'R-J1', 'R-J2', 'R-J3', 'R-J4', 'R-J5'}.contains(
+      hasNumberedQuestions(text.withPunct) ||
+      const {'R-J1', 'R-J2', 'R-J3', 'R-J4'}.contains(
         classifyDoc(
           text: text,
           source: source,
@@ -218,4 +219,23 @@ StudyCheck checkStudyMaterial({
     );
   }
   return no(camera ? 'scene' : 'other', 'R-F4');
+}
+
+final _numberedQuestion = RegExp(r'^\s*(?:Q\s?\d+[.):]?|\d{1,2}[.):])\s+\S');
+final _questionCue = RegExp(
+  r'\?|\b(?:EXPLAIN|DEFINE|DERIVE|PROVE|DIFFERENTIATE|DESCRIBE|DISCUSS|WRITE|WHAT IS|LIST|COMPARE|ILLUSTRATE)\b',
+  caseSensitive: false,
+);
+
+/// R-F9 evidence via R-J5 (amended 2026-12-16): only numbered question lines
+/// ("Q1 ...", "2) ...") that also carry a question cue count. Plain lines
+/// ending in "?" are everyday chat and no longer count as exam questions.
+bool hasNumberedQuestions(String textWithPunct) {
+  final lines = textWithPunct.split(RegExp(r'[\r\n]+'));
+  var n = 0;
+  for (final l in lines) {
+    if (_numberedQuestion.hasMatch(l) && _questionCue.hasMatch(l)) n++;
+    if (n >= 2) return true;
+  }
+  return false;
 }

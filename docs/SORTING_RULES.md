@@ -172,6 +172,9 @@ Work on a 512-px-long-side grayscale thumbnail in an isolate.
 
 Thresholds are starting values — tune them on the eval set.
 
+> **Amended 2026-12-16 after device eval (v9):** R-E1 and R-E3 apply to **camera photos only** — screenshots and forwarded images are sharp by nature, and dark-mode chats or white document pages must reach OCR. For R-F9 evidence, R-J5 counts only when ≥ 2 **numbered** question lines (`Q1 …`, `2) …`) also carry a question cue (`?`, explain, define, derive…); plain lines ending in `?` are everyday chat.
+
+
 ---
 
 ## F. Is it study material?
