@@ -274,6 +274,43 @@ class IngestionRepository {
         return UndoSnapshot(snapshot, events);
       });
 
+  /// User action: file each of [ids] (inbox items) under its own
+  /// [MediaItem.suggestedClassId]. Items without a suggestion are skipped.
+  /// One transaction, one snapshot for [undo]. Unlike [assignToClass] it does
+  /// not spread suggestions to neighbours: every suggestion is already set.
+  Future<UndoSnapshot> acceptSuggestions(Iterable<String> ids) =>
+      _db.transaction(() async {
+        final rows = (await mediaByIds(ids)).values
+            .where((r) => r.suggestedClassId != null)
+            .toList();
+        final at = _now().toUtc();
+        final events = <int>[];
+        for (final r in rows) {
+          final to = r.suggestedClassId!;
+          await _updateRow(
+            r.assetId,
+            MediaItemsCompanion(
+              classId: Value(to),
+              suggestedClassId: const Value(null),
+              status: const Value(MediaStatus.auto),
+              userCorrected: const Value(true),
+              assignSource: const Value(AssignSource.user),
+              assignConfidence: const Value(1.0),
+            ),
+          );
+          events.add(
+            await logEvent(
+              assetId: r.assetId,
+              fromClassId: r.classId,
+              toClassId: to,
+              source: AssignSource.user,
+              at: at,
+            ),
+          );
+        }
+        return UndoSnapshot(rows, events);
+      });
+
   /// User action: hide [ids] from the app (the gallery photo is untouched).
   Future<UndoSnapshot> ignore(Iterable<String> ids) =>
       _db.transaction(() async {

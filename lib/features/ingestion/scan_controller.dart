@@ -68,6 +68,7 @@ class ScanController extends Notifier<ScanState> {
   Future<void> startIncremental() => _run(full: false);
 
   Future<void> _run({required bool full}) async {
+    var rulesStale = false;
     if (state.running) {
       // A new timetable arrived mid-scan: redo a full scan afterwards.
       if (full) _rerunFull = true;
@@ -88,11 +89,15 @@ class ScanController extends Notifier<ScanState> {
         clearProgress: true,
       );
       final scanner = ref.read(scannerProvider);
+      // Sorting rules changed since the last run: re-evaluate every row.
+      rulesStale = await scanner.sortingRulesStale();
+      if (rulesStale) full = true;
       await for (final p
           in full ? scanner.fullScan() : scanner.incrementalScan()) {
         if (!ref.mounted) return;
         state = state.copyWith(progress: p);
       }
+      if (rulesStale) await scanner.markSortingRulesCurrent();
       if (!full) await scanner.cleanup();
       if (!ref.mounted) return;
       final lastRun = await ref

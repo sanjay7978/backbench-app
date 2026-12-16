@@ -127,4 +127,34 @@ void main() {
     expect(await repo.watchAutoCountsByClass().first, {'A': 1});
     expect((await repo.watchInbox().first).map((m) => m.assetId), ['p2']);
   });
+
+  test(
+    'acceptSuggestions files each item to its own suggestion; undo restores',
+    () async {
+      await inbox('p1', base, suggested: 'A');
+      await inbox('p2', base.add(const Duration(minutes: 1)), suggested: 'B');
+      await inbox('p3', base.add(const Duration(minutes: 2))); // no suggestion
+      final snap = await repo.acceptSuggestions(['p1', 'p2', 'p3']);
+
+      final p1 = await row('p1'), p2 = await row('p2'), p3 = await row('p3');
+      expect(
+        (p1.classId, p1.status, p1.userCorrected),
+        ('A', MediaStatus.auto, true),
+      );
+      expect((p2.classId, p2.status), ('B', MediaStatus.auto));
+      expect((p3.classId, p3.status), (null, MediaStatus.inbox));
+      final ev = await db.select(db.assignmentEvents).get();
+      expect(ev, hasLength(2));
+      expect(ev.every((e) => e.source == AssignSource.user), isTrue);
+
+      await repo.undo(snap);
+      final u1 = await row('p1'), u2 = await row('p2');
+      expect(
+        (u1.classId, u1.status, u1.suggestedClassId, u1.userCorrected),
+        (null, MediaStatus.inbox, 'A', false),
+      );
+      expect((u2.status, u2.suggestedClassId), (MediaStatus.inbox, 'B'));
+      expect(await db.select(db.assignmentEvents).get(), isEmpty);
+    },
+  );
 }

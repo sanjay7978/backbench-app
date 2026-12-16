@@ -8,6 +8,7 @@ import 'package:backbench/features/ingestion/gallery/gallery_source.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/model/gallery_asset.dart';
 import 'package:backbench/features/ingestion/quality/image_quality.dart';
+import 'package:backbench/features/ingestion/assign/time_assigner.dart';
 import 'package:backbench/features/ingestion/scanner.dart';
 import 'package:image/image.dart' as img;
 import 'package:backbench/features/timetable/data/timetable_repository.dart';
@@ -95,27 +96,34 @@ void main() {
   Future<ScanProgress> run(Stream<ScanProgress> s) => s.last;
   Future<List<MediaItem>> rows() => db.select(db.mediaItems).get();
 
-  test('full scan files, inboxes, parks screenshots, skips old', () async {
-    final done = await run(scanner.fullScan());
-    expect(done.phase, ScanPhase.done);
-    expect((done.autoFiled, done.inbox, done.pending), (1, 1, 1));
+  test(
+    'full scan suggests (never auto-files), parks screenshots, skips old',
+    () async {
+      final done = await run(scanner.fullScan());
+      expect(done.phase, ScanPhase.done);
+      expect((done.autoFiled, done.inbox, done.pending), (0, 2, 1));
 
-    final byId = {for (final r in await rows()) r.assetId: r};
-    expect(byId.keys.toSet(), {'inside', 'near', 'shot'});
-    expect(byId['inside']!.status, MediaStatus.auto);
-    expect(byId['inside']!.classId, bcse305l);
-    expect(byId['inside']!.assignSource, AssignSource.time);
-    expect(byId['near']!.status, MediaStatus.inbox);
-    expect(byId['near']!.classId, isNull);
-    expect(byId['near']!.suggestedClassId, bcse305l);
-    expect(byId['shot']!.status, MediaStatus.pending);
-    expect(byId['shot']!.isScreenshot, isTrue);
+      final byId = {for (final r in await rows()) r.assetId: r};
+      expect(byId.keys.toSet(), {'inside', 'near', 'shot'});
+      // Time alone never files: class-time photos wait in the Inbox.
+      expect(byId['inside']!.status, MediaStatus.inbox);
+      expect(byId['inside']!.classId, isNull);
+      expect(byId['inside']!.suggestedClassId, bcse305l);
+      expect(byId['inside']!.assignConfidence, insideConfidence);
+      expect(byId['inside']!.assignSource, AssignSource.time);
+      expect(byId['near']!.assignConfidence, bufferConfidence);
+      expect(byId['near']!.status, MediaStatus.inbox);
+      expect(byId['near']!.classId, isNull);
+      expect(byId['near']!.suggestedClassId, bcse305l);
+      expect(byId['shot']!.status, MediaStatus.pending);
+      expect(byId['shot']!.isScreenshot, isTrue);
 
-    final events = await db.select(db.assignmentEvents).get();
-    expect(events.map((e) => e.assetId).toSet(), {'inside', 'near'});
-    expect(events.every((e) => e.source == AssignSource.time), isTrue);
-    expect(events.firstWhere((e) => e.assetId == 'inside').toClassId, bcse305l);
-  });
+      final events = await db.select(db.assignmentEvents).get();
+      expect(events.map((e) => e.assetId).toSet(), {'inside', 'near'});
+      expect(events.every((e) => e.source == AssignSource.time), isTrue);
+      expect(events.firstWhere((e) => e.assetId == 'inside').toClassId, isNull);
+    },
+  );
 
   group('quality pass', () {
     Uint8List png(int seed) {
@@ -209,13 +217,13 @@ void main() {
     )..where((m) => m.assetId.equals('inside'))).write(
       MediaItemsCompanion(
         classId: Value(otherClass),
+        status: const Value(MediaStatus.auto),
         userCorrected: const Value(true),
       ),
     );
     await run(scanner.fullScan());
     final r = (await rows()).firstWhere((m) => m.assetId == 'inside');
     expect(r.classId, otherClass);
-    expect(r.status, MediaStatus.auto);
     expect(r.userCorrected, isTrue);
 
     // The repository also protects them directly.
@@ -231,20 +239,116 @@ void main() {
     expect((r2.classId, r2.status), (otherClass, MediaStatus.auto));
   });
 
-  test('timetable change re-assigns auto rows and logs it', () async {
+  test('timetable change re-suggests inbox rows and logs it', () async {
     await run(scanner.fullScan());
-    // Pretend the scan had filed it to the wrong class.
+    // Pretend the scan had suggested the wrong class.
     await (db.update(db.mediaItems)..where((m) => m.assetId.equals('inside')))
-        .write(MediaItemsCompanion(classId: Value(otherClass)));
+        .write(MediaItemsCompanion(suggestedClassId: Value(otherClass)));
     await run(scanner.fullScan());
     final r = (await rows()).firstWhere((m) => m.assetId == 'inside');
-    expect(r.classId, bcse305l);
+    expect(r.suggestedClassId, bcse305l);
     final ev = await (db.select(
       db.assignmentEvents,
     )..where((e) => e.assetId.equals('inside'))).get();
     expect(ev.length, 2);
-    expect(ev.last.fromClassId, otherClass);
-    expect(ev.last.toClassId, bcse305l);
+    expect(ev.last.source, AssignSource.time);
+  });
+
+  test('kAutoFileByTimeOnly documents the old behaviour switch', () {
+    expect(kAutoFileByTimeOnly, isFalse);
+  });
+
+  group('sorting rules version bump', () {
+    GalleryAsset at(
+      String id,
+      String path,
+      DateTime t, {
+      int w = 1080,
+      h = 2400,
+    }) => GalleryAsset(
+      id: id,
+      createdAt: t,
+      width: w,
+      height: h,
+      relativePath: path,
+      title: '$id.jpg',
+    );
+
+    Future<void> seed(
+      String id,
+      MediaSource src,
+      MediaStatus st, {
+      String? classId,
+      String? suggested,
+      bool corrected = false,
+      String? path,
+    }) => db
+        .into(db.mediaItems)
+        .insert(
+          MediaItemsCompanion.insert(
+            assetId: id,
+            source: src,
+            relativePath: Value(path),
+            takenAt: Value(istAt(12, 14, 8, 20)),
+            classId: Value(classId),
+            suggestedClassId: Value(suggested),
+            status: Value(st),
+            userCorrected: Value(corrected),
+          ),
+        );
+
+    test('re-sorts old rows once, then marks the version', () async {
+      final t = istAt(12, 14, 8, 20); // inside class
+      gallery.assets
+        ..clear()
+        ..addAll([
+          at('snap', 'DCIM/Snapchat/', t),
+          at('gpt', 'Pictures/ChatGPT/', t, w: 3000, h: 4000),
+          at('cam', 'DCIM/Camera/', t, w: 3000, h: 4000),
+          at('mine', 'Pictures/ChatGPT/', t, w: 3000, h: 4000),
+        ]);
+      await seed('snap', MediaSource.screenshot, MediaStatus.pending);
+      await seed(
+        'gpt',
+        MediaSource.camera,
+        MediaStatus.auto,
+        classId: bcse305l,
+      );
+      await seed(
+        'cam',
+        MediaSource.camera,
+        MediaStatus.auto,
+        classId: bcse305l,
+      );
+      await seed(
+        'mine',
+        MediaSource.camera,
+        MediaStatus.auto,
+        classId: otherClass,
+        corrected: true,
+      );
+
+      expect(await scanner.sortingRulesStale(), isTrue);
+      await run(scanner.fullScan());
+      await scanner.markSortingRulesCurrent();
+      expect(await scanner.sortingRulesStale(), isFalse);
+
+      final byId = {for (final r in await rows()) r.assetId: r};
+      expect(byId.keys.toSet(), {'cam', 'mine'});
+      expect(byId['cam']!.status, MediaStatus.inbox);
+      expect(byId['cam']!.classId, isNull);
+      expect(byId['cam']!.suggestedClassId, bcse305l);
+      expect(byId['mine']!.classId, otherClass);
+      expect(byId['mine']!.status, MediaStatus.auto);
+
+      final ev = await db.select(db.assignmentEvents).get();
+      final gptEv = ev.where((e) => e.assetId == 'gpt');
+      expect(gptEv, hasLength(1));
+      expect(gptEv.single.fromClassId, bcse305l);
+      expect(gptEv.single.toClassId, isNull);
+      expect(ev.where((e) => e.assetId == 'cam'), hasLength(1));
+      expect(ev.where((e) => e.assetId == 'mine'), isEmpty);
+    });
   });
 
   test('incremental scans only newer photos and advances lastScanAt', () async {

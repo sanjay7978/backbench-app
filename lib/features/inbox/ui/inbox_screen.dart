@@ -8,6 +8,7 @@ import '../../media/ui/asset_thumbnail.dart';
 import '../../media/ui/subject_picker.dart';
 import '../../media/ui/undo_snackbar.dart';
 import '../../subjects/subjects_providers.dart';
+import '../domain/inbox_grouping.dart';
 import 'inbox_controller.dart';
 
 class InboxScreen extends ConsumerWidget {
@@ -45,6 +46,41 @@ class InboxScreen extends ConsumerWidget {
         action: (repo) => repo.ignore(ids),
       );
     }
+
+    Future<void> acceptAll(Set<String> ids) async {
+      final ok = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Accept all suggestions?'),
+          content: Text(
+            'File ${ids.length} photo${ids.length == 1 ? '' : 's'} into '
+            'their suggested subjects?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('File them'),
+            ),
+          ],
+        ),
+      );
+      if (ok != true || !context.mounted) return;
+      await runUndoable(
+        context,
+        ref,
+        message: '${ids.length} photos filed',
+        action: (repo) => repo.acceptSuggestions(ids),
+      );
+    }
+
+    final suggested = {
+      for (final m in list)
+        if (m.suggestedClassId != null) m.assetId,
+    };
 
     // PopScope: the system Back button leaves selection mode first.
     return PopScope(
@@ -93,7 +129,17 @@ class InboxScreen extends ConsumerWidget {
                   ),
                 ],
               )
-            : AppBar(title: const Text('Inbox')),
+            : AppBar(
+                title: const Text('Inbox'),
+                actions: [
+                  if (suggested.isNotEmpty)
+                    TextButton.icon(
+                      onPressed: () => acceptAll(suggested),
+                      icon: const Icon(Icons.done_all),
+                      label: Text('Accept all (${suggested.length})'),
+                    ),
+                ],
+              ),
         body: items.when(
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => const Center(
@@ -112,6 +158,14 @@ class InboxScreen extends ConsumerWidget {
               : _Grid(
                   items: list,
                   selected: selected,
+                  onAcceptGroup: (ids) => runUndoable(
+                    context,
+                    ref,
+                    message: ids.length == 1
+                        ? '1 photo filed'
+                        : '${ids.length} photos filed',
+                    action: (repo) => repo.acceptSuggestions(ids),
+                  ),
                   onAssignOne: (id, classId) => runUndoable(
                     context,
                     ref,
@@ -131,77 +185,131 @@ class _Grid extends ConsumerWidget {
     required this.items,
     required this.selected,
     required this.onAssignOne,
+    required this.onAcceptGroup,
   });
   final List<MediaItem> items;
   final Set<String> selected;
   final void Function(String assetId, String classId) onAssignOne;
+  final void Function(Set<String> assetIds) onAcceptGroup;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final infos = ref.watch(classInfosProvider);
     final selection = ref.read(inboxSelectionProvider.notifier);
     final selecting = selected.isNotEmpty;
-    final order = [for (final m in items) m.assetId];
-    return GridView.builder(
-      padding: const EdgeInsets.all(8),
-      gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-        maxCrossAxisExtent: 130,
-        mainAxisSpacing: 4,
-        crossAxisSpacing: 4,
-      ),
-      itemCount: items.length,
-      itemBuilder: (context, i) {
-        final m = items[i];
-        final isSel = selected.contains(m.assetId);
-        final suggestion = m.suggestedClassId == null
-            ? null
-            : infos[m.suggestedClassId];
-        return GestureDetector(
-          onTap: () => selecting
-              ? selection.toggle(m.assetId)
-              : context.push('/photo/${m.assetId}', extra: order),
-          onLongPress: () => selection.toggle(m.assetId),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              AssetThumbnail(m.assetId),
-              if (isSel)
-                ColoredBox(
-                  color: Theme.of(context).colorScheme.primary.withAlpha(90),
-                ),
-              if (selecting)
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Icon(
-                    isSel ? Icons.check_circle : Icons.circle_outlined,
-                    color: Colors.white,
-                    shadows: const [Shadow(blurRadius: 4)],
-                  ),
-                ),
-              if (suggestion != null && !selecting)
-                Positioned(
-                  left: 2,
-                  right: 2,
-                  bottom: 2,
-                  child: Align(
-                    alignment: Alignment.bottomLeft,
-                    child: FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: ActionChip(
-                        visualDensity: VisualDensity.compact,
-                        label: Text(suggestion.label),
-                        labelStyle: Theme.of(context).textTheme.labelSmall,
-                        onPressed: () =>
-                            onAssignOne(m.assetId, suggestion.classId),
-                      ),
+    final groups = groupInbox(items);
+    final order = [
+      for (final g in groups)
+        for (final m in g.items) m.assetId,
+    ];
+    final text = Theme.of(context).textTheme;
+    return CustomScrollView(
+      slivers: [
+        for (final g in groups) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 8, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      g.isOther
+                          ? 'Other (${g.items.length})'
+                          : '${groupWhenLabel(g)} · '
+                                '${infos[g.classId]?.label ?? 'Subject'}',
+                      style: text.titleSmall,
                     ),
                   ),
-                ),
-            ],
+                  if (!g.isOther && !selecting)
+                    TextButton(
+                      onPressed: () =>
+                          onAcceptGroup({for (final m in g.items) m.assetId}),
+                      child: Text('Accept (${g.items.length})'),
+                    ),
+                ],
+              ),
+            ),
           ),
-        );
-      },
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            sliver: SliverGrid.builder(
+              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                maxCrossAxisExtent: 130,
+                mainAxisSpacing: 4,
+                crossAxisSpacing: 4,
+              ),
+              itemCount: g.items.length,
+              itemBuilder: (context, i) => _tile(
+                context,
+                g.items[i],
+                infos,
+                order,
+                selection,
+                selecting,
+              ),
+            ),
+          ),
+        ],
+        const SliverToBoxAdapter(child: SizedBox(height: 16)),
+      ],
+    );
+  }
+
+  Widget _tile(
+    BuildContext context,
+    MediaItem m,
+    Map<String, ClassInfo> infos,
+    List<String> order,
+    InboxSelection selection,
+    bool selecting,
+  ) {
+    final isSel = selected.contains(m.assetId);
+    final suggestion = m.suggestedClassId == null
+        ? null
+        : infos[m.suggestedClassId];
+    return GestureDetector(
+      onTap: () => selecting
+          ? selection.toggle(m.assetId)
+          : context.push('/photo/${m.assetId}', extra: order),
+      onLongPress: () => selection.toggle(m.assetId),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          AssetThumbnail(m.assetId),
+          if (isSel)
+            ColoredBox(
+              color: Theme.of(context).colorScheme.primary.withAlpha(90),
+            ),
+          if (selecting)
+            Positioned(
+              top: 4,
+              right: 4,
+              child: Icon(
+                isSel ? Icons.check_circle : Icons.circle_outlined,
+                color: Colors.white,
+                shadows: const [Shadow(blurRadius: 4)],
+              ),
+            ),
+          if (suggestion != null && !selecting)
+            Positioned(
+              left: 2,
+              right: 2,
+              bottom: 2,
+              child: Align(
+                alignment: Alignment.bottomLeft,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(suggestion.label),
+                    labelStyle: Theme.of(context).textTheme.labelSmall,
+                    onPressed: () => onAssignOne(m.assetId, suggestion.classId),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

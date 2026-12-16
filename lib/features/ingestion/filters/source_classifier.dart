@@ -54,9 +54,9 @@ const minShortSidePx = 300;
 
 /// Classifies one asset by metadata only. Rules, in order: skip videos,
 /// stickers, tiny images, photos before [semesterStart] and inside [pauses]
-/// (dates compared in IST); then WhatsApp folders, Screenshots folders,
-/// screen-sized images (either orientation, unless in a Camera folder);
-/// everything else is a camera photo.
+/// (dates compared in IST); then WhatsApp folders, Screenshots folders (not
+/// game subfolders), known camera folders; a screen-sized image counts as a
+/// screenshot only when it has no folder at all. Anything else is skipped.
 ///
 /// Needs `tz.initializeTimeZones()` (see lib/core/time/ist.dart).
 SourceClassification classifySource(
@@ -104,38 +104,77 @@ SourceClassification classifySource(
     if (p.contains(t)) return skip('inside pause period');
   }
 
-  // Covers WhatsApp/Media/WhatsApp Images/ (+ Sent/) and
-  // Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/.
-  if (path.contains('whatsapp images')) {
+  // Folder rules use an allow-list: only folders we recognise are sorted,
+  // everything else (Snapchat, ChatGPT, Instagram, Download...) is skipped.
+  final folder = _normalizeFolder(path);
+
+  // Covers WhatsApp/Media/WhatsApp Images/ (+ Sent/),
+  // Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/, and
+  // Pictures/WhatsApp/ (images the user saved from WhatsApp).
+  if (folder.contains('whatsapp images') ||
+      folder.startsWith('pictures/whatsapp/')) {
     return SourceClassification(
       MediaSourceKind.whatsapp,
-      path.contains('/sent') ? 'whatsapp images (sent)' : 'whatsapp images',
+      folder.contains('/sent') ? 'whatsapp images (sent)' : 'whatsapp images',
     );
   }
 
-  if (path.contains('screenshots')) {
+  final segments = folder.split('/').where((s) => s.isNotEmpty).toList();
+  final shotAt = segments.indexOf('screenshots');
+  if (shotAt >= 0) {
+    // Screenshots/Games/ etc. are game captures, not study material.
+    if (segments.skip(shotAt + 1).any((s) => s.contains('game'))) {
+      return skip('game screenshots folder: ${a.relativePath}');
+    }
     return const SourceClassification(
       MediaSourceKind.screenshot,
       'screenshots folder',
     );
   }
 
-  // A Camera-folder photo is never a screenshot, even if its pixel size
-  // happens to equal a screen size (1080x1920 video-ratio photos exist).
-  if (path.contains('dcim/camera')) {
+  if (_isCameraFolder(folder)) {
     return const SourceClassification(MediaSourceKind.camera, 'camera folder');
   }
 
-  final w = a.width, h = a.height;
-  final sizes = {...screenSizes, ?deviceSize};
-  for (final (sw, sh) in sizes) {
-    if ((w == sw && h == sh) || (w == sh && h == sw)) {
-      return SourceClassification(
-        MediaSourceKind.screenshot,
-        'screen-sized image ${w}x$h',
-      );
+  // Only a photo with no folder info at all may still be a screenshot, by
+  // its exact screen size. A known non-screenshot folder never is.
+  if (folder.isEmpty) {
+    final w = a.width, h = a.height;
+    final sizes = {...screenSizes, ?deviceSize};
+    for (final (sw, sh) in sizes) {
+      if ((w == sw && h == sh) || (w == sh && h == sw)) {
+        return SourceClassification(
+          MediaSourceKind.screenshot,
+          'screen-sized image ${w}x$h (no folder)',
+        );
+      }
     }
   }
 
-  return const SourceClassification(MediaSourceKind.camera, 'camera default');
+  return skip('unknown folder: ${a.relativePath ?? '(none)'}');
 }
+
+/// Folders (lower-case, trailing slash) whose photos come from a real camera.
+/// A photo is "camera" only when its folder is one of these or inside one.
+const knownCameraFolders = <String>[
+  'dcim/camera/',
+  'dcim/100andro/',
+  'dcim/100media/',
+  'dcim/opencamera/',
+  'pictures/camera/',
+];
+
+/// Lower-case, forward slashes, no leading slash, one trailing slash ('' when
+/// there is no path).
+String _normalizeFolder(String path) {
+  var p = path.trim();
+  while (p.startsWith('/')) {
+    p = p.substring(1);
+  }
+  if (p.isEmpty) return '';
+  return p.endsWith('/') ? p : '$p/';
+}
+
+bool _isCameraFolder(String folder) =>
+    folder == 'dcim/' || // files directly in the DCIM root
+    knownCameraFolders.any(folder.startsWith);

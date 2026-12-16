@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
 GalleryAsset asset({
-  String? path,
+  String? path = 'DCIM/Camera/',
   String? title,
   int w = 3000,
   int h = 4000,
@@ -58,32 +58,76 @@ void main() {
         expect(kind(asset(path: p)), MediaSourceKind.whatsapp, reason: p);
       }
     });
-    test('unknown or null path defaults to camera', () {
-      expect(kind(asset(path: null)), MediaSourceKind.camera);
-      expect(kind(asset(path: 'Pictures/Instagram/')), MediaSourceKind.camera);
+    test('known camera folders', () {
+      for (final p in [
+        'DCIM/Camera/',
+        'DCIM/100ANDRO/',
+        'DCIM/100MEDIA/',
+        'DCIM/',
+        'Pictures/Camera/',
+        'DCIM/OpenCamera/',
+      ]) {
+        expect(kind(asset(path: p)), MediaSourceKind.camera, reason: p);
+      }
+    });
+    test('Pictures/WhatsApp is whatsapp (saved from WhatsApp)', () {
+      expect(kind(asset(path: 'Pictures/WhatsApp/')), MediaSourceKind.whatsapp);
+    });
+    test('observed non-study folders are skipped', () {
+      for (final p in [
+        'DCIM/Snapchat/',
+        'Pictures/ChatGPT/',
+        'Pictures/Instagram/',
+        'Pictures/Telegram/',
+        'Download/',
+        'Pictures/',
+        'Movies/',
+        'Android/data/com.some.app/files/',
+        'Pictures/Screenshots/Games/',
+        'DCIM/Screenshots/Games/Pubg/',
+      ]) {
+        final c = classifySource(asset(path: p, w: 1080, h: 2400));
+        expect(c.kind, MediaSourceKind.skip, reason: p);
+      }
+      expect(
+        classifySource(asset(path: 'Pictures/ChatGPT/')).reason,
+        'unknown folder: Pictures/ChatGPT/',
+      );
+    });
+    test('Screenshots folder (non-game subfolder) still counts', () {
+      expect(
+        kind(asset(path: 'Pictures/Screenshots/Chats/')),
+        MediaSourceKind.screenshot,
+      );
+    });
+    test('null path without a screen size is skipped', () {
+      expect(kind(asset(path: null)), MediaSourceKind.skip);
     });
   });
 
   group('screen size', () {
-    test('portrait and landscape screen-sized image is a screenshot', () {
-      expect(
-        kind(asset(path: 'Pictures/Other/', w: 1080, h: 2400)),
-        MediaSourceKind.screenshot,
-      );
-      expect(
-        kind(asset(path: 'Pictures/Other/', w: 2400, h: 1080)),
-        MediaSourceKind.screenshot,
-      );
-    });
+    test(
+      'no-folder screen-sized image is a screenshot (both orientations)',
+      () {
+        expect(
+          kind(asset(path: null, w: 1080, h: 2400)),
+          MediaSourceKind.screenshot,
+        );
+        expect(
+          kind(asset(path: null, w: 2400, h: 1080)),
+          MediaSourceKind.screenshot,
+        );
+      },
+    );
     test('device own size is accepted', () {
-      final a = asset(path: 'Pictures/Other/', w: 1000, h: 2222);
-      expect(classifySource(a).kind, MediaSourceKind.camera);
+      final a = asset(path: null, w: 1000, h: 2222);
+      expect(classifySource(a).kind, MediaSourceKind.skip);
       expect(
         classifySource(a, deviceSize: (1000, 2222)).kind,
         MediaSourceKind.screenshot,
       );
     });
-    test('camera folder wins over screen-size match', () {
+    test('screen size never makes a known-folder photo a screenshot', () {
       expect(
         kind(asset(path: 'DCIM/Camera/', w: 1080, h: 1920)),
         MediaSourceKind.camera,

@@ -25,6 +25,15 @@ import 'quality/image_quality.dart';
 const kvConsentVersion = 'consent_version';
 const kvLastScanAt = 'last_scan_at'; // newest photo date seen (data cursor)
 const kvLastScanRunAt = 'last_scan_run_at'; // wall-clock time of the last scan
+const kvSortingRulesVersion = 'sorting_rules_version';
+
+/// Bump when the sorting rules change: the next scan re-evaluates every row.
+const kSortingRulesVersion = 2;
+
+/// When false, a camera photo matching a class time goes to the Inbox with a
+/// suggestion (most class-time photos are not study material). Set true to
+/// restore the old behaviour of filing "inside class" photos automatically.
+const kAutoFileByTimeOnly = false;
 
 /// With no semester start date we only look this far back.
 const fallbackScanDays = 120;
@@ -106,6 +115,13 @@ class Scanner {
     }
     yield* _scan(ctx, last);
   }
+
+  /// True when rows were sorted by older rules and need a full re-evaluation.
+  Future<bool> sortingRulesStale() async =>
+      await _kv.getString(kvSortingRulesVersion) != '$kSortingRulesVersion';
+
+  Future<void> markSortingRulesCurrent() =>
+      _kv.setString(kvSortingRulesVersion, '$kSortingRulesVersion');
 
   /// Removes our rows for photos deleted from the gallery. Returns how many.
   Future<int> cleanup() async {
@@ -294,7 +310,11 @@ class Scanner {
   ) async {
     // Rows the user touched are theirs: scans never re-assign them.
     if (prev != null &&
-        (prev.userCorrected || prev.status == MediaStatus.ignored)) {
+        (prev.userCorrected ||
+            prev.status == MediaStatus.ignored ||
+            // Shared / in-app items are not gallery-scan rows.
+            prev.source == MediaSource.shared ||
+            prev.source == MediaSource.inApp)) {
       return prev.status;
     }
 
@@ -311,17 +331,15 @@ class Scanner {
     }
 
     if (cls.kind != MediaSourceKind.camera) {
-      // Screenshot / WhatsApp: pending until OCR sorting (M3). A row that
-      // already exists may carry OCR results, so leave it alone.
-      if (prev != null) return prev.status;
+      // Screenshot / WhatsApp: pending until OCR sorting (M3).
+      final source = cls.kind == MediaSourceKind.whatsapp
+          ? MediaSource.whatsapp
+          : MediaSource.screenshot;
+      // A row of the same source may carry OCR results, so leave it alone.
+      // A row filed under another source (old rules) is parked again.
+      if (prev != null && prev.source == source) return prev.status;
       await repo.upsertMedia(
-        _companion(
-          a,
-          source: cls.kind == MediaSourceKind.whatsapp
-              ? MediaSource.whatsapp
-              : MediaSource.screenshot,
-          status: MediaStatus.pending,
-        ),
+        _companion(a, source: source, status: MediaStatus.pending),
       );
       return MediaStatus.pending;
     }
@@ -331,13 +349,19 @@ class Scanner {
       await _dropDerived(prev);
       return null;
     }
-    final isAuto = t.status == TimeStatus.auto;
+    // TODO(M3): auto-file when the content check says "study material".
+    // Until then a time match is only a suggestion (see kAutoFileByTimeOnly).
+    final isAuto = t.status == TimeStatus.auto && kAutoFileByTimeOnly;
     final status = isAuto ? MediaStatus.auto : MediaStatus.inbox;
+    final classId = isAuto ? t.classId : null;
+    final suggested = isAuto
+        ? t.suggestedClassId
+        : t.classId ?? t.suggestedClassId;
     final unchanged =
         prev != null &&
         prev.status == status &&
-        prev.classId == t.classId &&
-        prev.suggestedClassId == t.suggestedClassId;
+        prev.classId == classId &&
+        prev.suggestedClassId == suggested;
     if (unchanged) return status;
 
     await repo.upsertMedia(
@@ -345,8 +369,8 @@ class Scanner {
         a,
         source: MediaSource.camera,
         status: status,
-        classId: t.classId,
-        suggestedClassId: t.suggestedClassId,
+        classId: classId,
+        suggestedClassId: suggested,
         confidence: t.confidence,
         assignSource: AssignSource.time,
       ),
@@ -355,7 +379,7 @@ class Scanner {
       assetId: a.id,
       fromClassId: prev?.classId,
       // An inbox item has no class yet; its guess lives on the media row.
-      toClassId: t.classId,
+      toClassId: classId,
       source: AssignSource.time,
       confidence: t.confidence,
       at: _now(),
@@ -368,7 +392,7 @@ class Scanner {
   Future<void> _dropDerived(MediaItem? prev) async {
     if (prev == null) return;
     await repo.deleteByIds([prev.assetId]);
-    if (prev.classId != null) {
+    if (prev.classId != null || prev.suggestedClassId != null) {
       await repo.logEvent(
         assetId: prev.assetId,
         fromClassId: prev.classId,
