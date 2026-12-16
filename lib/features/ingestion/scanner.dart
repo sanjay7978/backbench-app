@@ -1,9 +1,12 @@
 // Walks the gallery (metadata only) and files photos using the timetable.
 // Pure orchestration: all gallery access goes through [GallerySource].
 
+import 'dart:isolate';
+import 'dart:typed_data';
 import 'dart:ui' show Size;
 
 import 'package:drift/drift.dart' show Value;
+import 'package:flutter/foundation.dart' show debugPrint, kDebugMode;
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../core/db/app_database.dart';
@@ -17,6 +20,7 @@ import 'filters/source_classifier.dart';
 import 'gallery/gallery_source.dart';
 import 'ingestion_repository.dart';
 import 'model/gallery_asset.dart';
+import 'quality/image_quality.dart';
 
 const kvConsentVersion = 'consent_version';
 const kvLastScanAt = 'last_scan_at'; // newest photo date seen (data cursor)
@@ -25,7 +29,10 @@ const kvLastScanRunAt = 'last_scan_run_at'; // wall-clock time of the last scan
 /// With no semester start date we only look this far back.
 const fallbackScanDays = 120;
 
-enum ScanPhase { counting, scanning, cleaning, done }
+enum ScanPhase { counting, scanning, cleaning, quality, done }
+
+/// Thumbnails fetched per isolate round trip in the quality pass.
+const qualityBatchSize = 32;
 
 class ScanProgress {
   const ScanProgress({
@@ -157,14 +164,15 @@ class Scanner {
 
     var processed = 0, auto = 0, inbox = 0, pending = 0;
     DateTime? newest;
-    ScanProgress progress() => ScanProgress(
-      phase: ScanPhase.scanning,
-      processed: processed,
-      total: total,
-      autoFiled: auto,
-      inbox: inbox,
-      pending: pending,
-    );
+    ScanProgress progress([ScanPhase phase = ScanPhase.scanning]) =>
+        ScanProgress(
+          phase: phase,
+          processed: processed,
+          total: total,
+          autoFiled: auto,
+          inbox: inbox,
+          pending: pending,
+        );
     yield progress();
 
     for (var page = 0; ; page++) {
@@ -212,6 +220,19 @@ class Scanner {
       );
     }
     await _kv.setDateTime(kvLastScanRunAt, _now());
+
+    // Quality pass last: it is slow and resumable, so an interrupted app
+    // simply continues from the rows still lacking a score next time.
+    await for (final q in _qualityPass()) {
+      yield ScanProgress(
+        phase: ScanPhase.quality,
+        processed: q.$1,
+        total: q.$2,
+        autoFiled: auto,
+        inbox: inbox,
+        pending: pending,
+      );
+    }
     yield ScanProgress(
       phase: ScanPhase.done,
       processed: processed,
@@ -220,6 +241,48 @@ class Scanner {
       inbox: inbox,
       pending: pending,
     );
+  }
+
+  /// Computes blur score + dHash for stored rows that lack them. Yields
+  /// (done, total) after each batch; cancelling the stream stops between
+  /// batches and loses nothing (each batch is saved before the next).
+  Stream<(int, int)> _qualityPass() async* {
+    final ids = await repo.assetIdsNeedingQuality();
+    if (ids.isEmpty) return;
+    final sw = Stopwatch()..start();
+    var done = 0;
+    yield (0, ids.length);
+    for (var i = 0; i < ids.length; i += qualityBatchSize) {
+      final batch = ids.skip(i).take(qualityBatchSize).toList();
+      // Thumbnails come from the platform plugin, so fetch on this isolate.
+      final thumbs = <String, Uint8List>{};
+      for (final id in batch) {
+        final t = await gallery.thumbnail(id, size: 256);
+        if (t != null) thumbs[id] = t;
+      }
+      // ONE isolate per batch (spawning one per image would cost more than
+      // the work). Only plain bytes cross the boundary.
+      final keys = thumbs.keys.toList();
+      final blobs = [for (final k in keys) thumbs[k]!];
+      final res = await Isolate.run(
+        () => [for (final b in blobs) analyzeBytes(b)],
+      );
+      final out = <String, QualityResult>{};
+      for (var j = 0; j < keys.length; j++) {
+        final r = res[j];
+        if (r != null) out[keys[j]] = r;
+      }
+      await repo.saveQuality(out);
+      done += batch.length;
+      yield (done, ids.length);
+    }
+    if (kDebugMode) {
+      final per100 = sw.elapsedMilliseconds * 100 / ids.length;
+      debugPrint(
+        'Quality pass: ${ids.length} photos in ${sw.elapsedMilliseconds} ms '
+        '(${per100.toStringAsFixed(0)} ms per 100)',
+      );
+    }
   }
 
   /// Handles one asset; returns the status it ends up with (null if not stored).

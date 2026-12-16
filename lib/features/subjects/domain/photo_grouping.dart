@@ -5,6 +5,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../core/db/app_database.dart';
 import '../../../core/time/ist.dart';
 import '../../ingestion/assign/time_assigner.dart';
+import '../../ingestion/quality/image_quality.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/domain/schedule.dart';
 
@@ -30,7 +31,76 @@ class SessionGroup {
   /// "08:00 Theory", or "Other" when no class block matches the photo time.
   final String label;
   final int startMin;
+
+  /// Every photo of the session in display order (cluster by cluster), so
+  /// the viewer can swipe through all of them.
   final List<MediaItem> items = [];
+
+  /// Near-duplicate clusters, sharp ones first. Filled by [groupPhotos].
+  final List<PhotoCluster> clusters = [];
+}
+
+/// Near-duplicate photos: [best] (the sharpest) is shown, [others] are
+/// collapsed behind a "+N" badge.
+class PhotoCluster {
+  PhotoCluster(this.best, this.others);
+  final MediaItem best;
+  final List<MediaItem> others;
+  List<MediaItem> get all => [best, ...others];
+}
+
+/// Photos at most this far apart in time can be near-duplicates.
+const dupMaxGap = Duration(minutes: 10);
+
+/// dHash hamming distance (of 64 bits) at or below which photos are alike.
+const dupMaxDistance = 10;
+
+bool isBlurry(MediaItem m) =>
+    m.blurScore != null && m.blurScore! < kBlurryThreshold;
+
+/// Single-link clustering: A~B and B~C put all three together even if A and
+/// C differ more. Photos without a hash (or date) stay alone.
+List<PhotoCluster> clusterDuplicates(List<MediaItem> items) {
+  final parent = List<int>.generate(items.length, (i) => i);
+  int find(int i) {
+    while (parent[i] != i) {
+      parent[i] = parent[parent[i]];
+      i = parent[i];
+    }
+    return i;
+  }
+
+  bool alike(MediaItem a, MediaItem b) {
+    final ha = a.phash, hb = b.phash;
+    if (ha == null || hb == null || a.takenAt == null || b.takenAt == null) {
+      return false;
+    }
+    return a.takenAt!.difference(b.takenAt!).abs() <= dupMaxGap &&
+        hamming(ha, hb) <= dupMaxDistance;
+  }
+
+  for (var i = 0; i < items.length; i++) {
+    for (var j = i + 1; j < items.length; j++) {
+      if (alike(items[i], items[j])) parent[find(j)] = find(i);
+    }
+  }
+  final byRoot = <int, List<MediaItem>>{};
+  for (var i = 0; i < items.length; i++) {
+    byRoot.putIfAbsent(find(i), () => []).add(items[i]);
+  }
+  final out = <PhotoCluster>[];
+  for (final members in byRoot.values) {
+    // Sharpest first; unknown score counts as sharp. Stable for ties
+    // (keeps the newest-first input order).
+    final sorted = [...members]
+      ..sort(
+        (a, b) => (b.blurScore ?? double.infinity).compareTo(
+          a.blurScore ?? double.infinity,
+        ),
+      );
+    out.add(PhotoCluster(sorted.first, sorted.sublist(1)));
+  }
+  return out;
 }
 
 class DayGroup {
@@ -75,6 +145,21 @@ List<DayGroup> groupPhotos(List<MediaItem> items, List<ClassSlot> slots) {
       }
     }
     session.items.add(item);
+  }
+  for (final d in days.values) {
+    for (final s in d.sessions) {
+      // Position of each cluster's best photo in the newest-first input.
+      final pos = {for (var i = 0; i < s.items.length; i++) s.items[i]: i};
+      final clusters = clusterDuplicates(s.items)
+        ..sort((a, b) => pos[a.best]!.compareTo(pos[b.best]!));
+      // Blurry clusters go after sharp ones (stable partition).
+      s.clusters
+        ..addAll(clusters.where((c) => !isBlurry(c.best)))
+        ..addAll(clusters.where((c) => isBlurry(c.best)));
+      s.items
+        ..clear()
+        ..addAll([for (final c in s.clusters) ...c.all]);
+    }
   }
   final out = days.values.toList()
     ..sort((a, b) => b.sortKey.compareTo(a.sortKey));

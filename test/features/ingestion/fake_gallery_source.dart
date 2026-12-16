@@ -88,6 +88,9 @@ class FakeGallerySource implements GallerySource {
   GalleryPermission perm;
   int requestCalls = 0;
 
+  /// Per-asset thumbnail bytes; assets not listed get [tinyPng].
+  final Map<String, Uint8List> thumbs = {};
+
   /// Ids returned by [page] since the last [resetSeen] (what a scan touched).
   final List<String> seen = [];
   void resetSeen() => seen.clear();
@@ -136,7 +139,7 @@ class FakeGallerySource implements GallerySource {
 
   @override
   Future<Uint8List?> thumbnail(String id, {int size = 256}) async =>
-      assets.any((a) => a.id == id) ? tinyPng : null;
+      assets.any((a) => a.id == id) ? (thumbs[id] ?? tinyPng) : null;
 
   @override
   Future<Uint8List?> fullImage(String id) => thumbnail(id);

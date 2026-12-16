@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/core/db/app_kv.dart';
@@ -6,7 +7,9 @@ import 'package:backbench/core/db/enums.dart';
 import 'package:backbench/features/ingestion/gallery/gallery_source.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/model/gallery_asset.dart';
+import 'package:backbench/features/ingestion/quality/image_quality.dart';
 import 'package:backbench/features/ingestion/scanner.dart';
+import 'package:image/image.dart' as img;
 import 'package:backbench/features/timetable/data/timetable_repository.dart';
 import 'package:backbench/features/timetable/domain/timetable_draft.dart';
 import 'package:backbench/features/timetable/parser/vtop_parser.dart';
@@ -112,6 +115,67 @@ void main() {
     expect(events.map((e) => e.assetId).toSet(), {'inside', 'near'});
     expect(events.every((e) => e.source == AssignSource.time), isTrue);
     expect(events.firstWhere((e) => e.assetId == 'inside').toClassId, bcse305l);
+  });
+
+  group('quality pass', () {
+    Uint8List png(int seed) {
+      final im = img.Image(width: 64, height: 64);
+      for (final p in im) {
+        final c = ((p.x ~/ 4 + p.y ~/ 4 + seed) % 2 == 0) ? 10 : 240;
+        p.setRgb(c, c, c);
+      }
+      return Uint8List.fromList(img.encodePng(im));
+    }
+
+    test('fills score + hash for auto, inbox and pending rows', () async {
+      gallery.thumbs
+        ..['inside'] = png(0)
+        ..['near'] = png(1)
+        ..['shot'] = png(0);
+      final all = await scanner.fullScan().toList();
+      expect(all.map((p) => p.phase), contains(ScanPhase.quality));
+      expect(all.last.phase, ScanPhase.done);
+      expect(all.last.total, 3); // scan counts, not quality counts
+      final byId = {for (final r in await rows()) r.assetId: r};
+      for (final r in byId.values) {
+        expect(r.blurScore, isNotNull, reason: r.assetId);
+        expect(r.phash, hasLength(16));
+      }
+      expect(byId['inside']!.blurScore, greaterThan(kBlurryThreshold));
+    });
+
+    test('is resumable: only rows without a score are processed', () async {
+      gallery.thumbs['inside'] = png(0);
+      await run(scanner.fullScan());
+      // Pretend an interrupted pass left one row unscored.
+      await (db.update(db.mediaItems)..where((m) => m.assetId.equals('near')))
+          .write(const MediaItemsCompanion(blurScore: Value(null)));
+      await (db.update(db.mediaItems)..where((m) => m.assetId.equals('inside')))
+          .write(const MediaItemsCompanion(blurScore: Value(-1)));
+      expect(await repo.assetIdsNeedingQuality(), ['near']);
+      await run(scanner.fullScan());
+      final byId = {for (final r in await rows()) r.assetId: r};
+      expect(byId['near']!.blurScore, isNotNull);
+      expect(byId['inside']!.blurScore, -1); // untouched
+    });
+
+    test('cancelling mid-pass keeps finished batches', () async {
+      // 70 photos in class time -> 3 batches of 32.
+      for (var i = 0; i < 70; i++) {
+        gallery.assets.add(
+          camera('x$i', istAt(12, 14, 8, 10).add(Duration(seconds: i))),
+        );
+      }
+      var quality = 0;
+      await for (final p in scanner.fullScan()) {
+        if (p.phase == ScanPhase.quality && ++quality == 3) break; // cancel
+      }
+      final left = await repo.assetIdsNeedingQuality();
+      expect(left, isNotEmpty);
+      expect(left.length, lessThan(70));
+      await run(scanner.fullScan());
+      expect(await repo.assetIdsNeedingQuality(), isEmpty);
+    });
   });
 
   test('progress is reported per page', () async {

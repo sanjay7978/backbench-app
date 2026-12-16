@@ -2,6 +2,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/db/enums.dart';
+import 'quality/image_quality.dart';
 
 /// Database access for scanned media and the assignment log.
 class IngestionRepository {
@@ -87,6 +88,41 @@ class IngestionRepository {
       )..where((m) => m.assetId.isIn(chunk))).go();
     }
   }
+
+  /// Asset ids (auto, inbox, pending) that have no blur score yet, oldest
+  /// first. This is what makes the quality pass resumable.
+  Future<List<String>> assetIdsNeedingQuality() async {
+    final m = _db.mediaItems;
+    final rows =
+        await (_db.selectOnly(m)
+              ..addColumns([m.assetId])
+              ..where(
+                m.blurScore.isNull() &
+                    m.status.isIn([
+                      MediaStatus.auto.name,
+                      MediaStatus.inbox.name,
+                      MediaStatus.pending.name,
+                    ]),
+              )
+              ..orderBy([OrderingTerm.asc(m.takenAt)]))
+            .get();
+    return [for (final r in rows) r.read(m.assetId)!];
+  }
+
+  /// Stores blur score + dHash for several photos in one transaction.
+  Future<void> saveQuality(Map<String, QualityResult> results) =>
+      _db.transaction(() async {
+        for (final e in results.entries) {
+          await (_db.update(
+            _db.mediaItems,
+          )..where((m) => m.assetId.equals(e.key))).write(
+            MediaItemsCompanion(
+              blurScore: Value(e.value.blurScore),
+              phash: Value(e.value.dhash),
+            ),
+          );
+        }
+      });
 
   Future<List<String>> allAssetIds() async {
     final rows = await (_db.selectOnly(

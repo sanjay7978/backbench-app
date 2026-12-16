@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../core/db/app_database.dart';
 import '../../media/ui/asset_thumbnail.dart';
 import '../domain/photo_grouping.dart';
 import '../subjects_providers.dart';
@@ -57,12 +58,38 @@ class _Placeholder extends StatelessWidget {
   );
 }
 
-class _ClassPhotos extends ConsumerWidget {
+class _ClassPhotos extends ConsumerStatefulWidget {
   const _ClassPhotos({required this.courseKey});
   final String courseKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_ClassPhotos> createState() => _ClassPhotosState();
+}
+
+class _ClassPhotosState extends ConsumerState<_ClassPhotos> {
+  /// Asset ids of cluster representatives whose "+N" group is expanded.
+  final _expanded = <String>{};
+
+  void _toggle(String id) => setState(() {
+    if (!_expanded.remove(id)) _expanded.add(id);
+  });
+
+  List<_Tile> _tiles(SessionGroup s) => [
+    for (final c in s.clusters) ...[
+      _Tile(
+        c.best,
+        c.best.assetId,
+        hidden: _expanded.contains(c.best.assetId) ? 0 : c.others.length,
+        expandedRep: _expanded.contains(c.best.assetId) && c.others.isNotEmpty,
+      ),
+      if (_expanded.contains(c.best.assetId))
+        for (final o in c.others) _Tile(o, c.best.assetId),
+    ],
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final courseKey = widget.courseKey;
     final photos = ref.watch(subjectPhotosProvider(courseKey));
     final slots = ref.watch(classSlotsProvider);
     return photos.when(
@@ -82,6 +109,12 @@ class _ClassPhotos extends ConsumerWidget {
             for (final s in d.sessions)
               for (final m in s.items) m.assetId,
         ];
+        // What each session's grid shows: one tile per cluster, plus the
+        // hidden members of expanded clusters right after their tile.
+        final tilesOf = {
+          for (final d in days)
+            for (final s in d.sessions) s: _tiles(s),
+        };
         final theme = Theme.of(context);
         return CustomScrollView(
           slivers: [
@@ -113,12 +146,39 @@ class _ClassPhotos extends ConsumerWidget {
                           mainAxisSpacing: 4,
                           crossAxisSpacing: 4,
                         ),
-                    itemCount: s.items.length,
+                    itemCount: tilesOf[s]!.length,
                     itemBuilder: (context, i) {
-                      final id = s.items[i].assetId;
+                      final t = tilesOf[s]![i];
+                      final id = t.item.assetId;
                       return GestureDetector(
                         onTap: () => context.push('/photo/$id', extra: order),
-                        child: AssetThumbnail(id),
+                        // Long-press is the second way to fold/unfold a cluster.
+                        onLongPress: t.hidden > 0 || t.expandedRep
+                            ? () => _toggle(t.repId)
+                            : null,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            AssetThumbnail(id),
+                            if (isBlurry(t.item))
+                              const Positioned(
+                                left: 4,
+                                bottom: 4,
+                                child: _Badge('blurry'),
+                              ),
+                            if (t.hidden > 0 || t.expandedRep)
+                              Positioned(
+                                right: 4,
+                                top: 4,
+                                child: GestureDetector(
+                                  onTap: () => _toggle(t.repId),
+                                  child: _Badge(
+                                    t.expandedRep ? 'hide' : '+${t.hidden}',
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       );
                     },
                   ),
@@ -131,4 +191,34 @@ class _ClassPhotos extends ConsumerWidget {
       },
     );
   }
+}
+
+class _Tile {
+  _Tile(this.item, this.repId, {this.hidden = 0, this.expandedRep = false});
+  final MediaItem item;
+
+  /// Asset id of the cluster's representative (key for expand/collapse).
+  final String repId;
+
+  /// Number of collapsed duplicates behind this tile.
+  final int hidden;
+  final bool expandedRep;
+}
+
+class _Badge extends StatelessWidget {
+  const _Badge(this.text);
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+    decoration: BoxDecoration(
+      color: Colors.black54,
+      borderRadius: BorderRadius.circular(10),
+    ),
+    child: Text(
+      text,
+      style: const TextStyle(color: Colors.white, fontSize: 11),
+    ),
+  );
 }

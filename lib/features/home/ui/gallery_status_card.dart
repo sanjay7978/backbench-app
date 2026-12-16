@@ -125,7 +125,9 @@ class _ProgressCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              known
+              known && p.phase == ScanPhase.quality
+                  ? 'Checking photo quality: ${_n(p.processed)} / ${_n(p.total)}'
+                  : known
                   ? 'Checked ${_n(p.processed)} / ${_n(p.total)} photos · '
                         '${_n(p.autoFiled)} filed · ${_n(p.inbox)} in Inbox'
                   : 'Checking your photos…',
