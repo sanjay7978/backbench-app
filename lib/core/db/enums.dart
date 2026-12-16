@@ -64,6 +64,7 @@ enum MediaStatus {
   excluded,
 }
 
-enum DeadlineKind { quiz, da, presentation, lab, exam, other }
+// review added in M4 (text enum, no migration needed).
+enum DeadlineKind { quiz, da, presentation, lab, exam, other, review }
 
 enum DeadlineSource { manual, screenshot, classSpace }
