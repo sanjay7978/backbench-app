@@ -1,0 +1,188 @@
+// Section F: is this image study material? (v1 heuristics, after OCR.)
+// Pure Dart. Rule ids are recorded in [StudyCheck.reasonRuleIds].
+
+import '../content/text_normalizer.dart';
+import '../content/visual_hint.dart';
+import '../ingestion_config.dart';
+import '../rules/source_rules.dart';
+import 'academic_keywords.dart';
+
+class StudyCheck {
+  const StudyCheck({
+    required this.isStudy,
+    required this.visualType,
+    required this.reasonRuleIds,
+    this.isChat = false,
+    this.hasKeyword = false,
+  });
+
+  final bool isStudy;
+
+  /// board, slide, paper_notes, document, screenshot_text, chat_screenshot,
+  /// person, meme, scene, other.
+  final String visualType;
+  final List<String> reasonRuleIds;
+
+  /// R-F6 chat screenshot (R-J6 announcement needs it).
+  final bool isChat;
+  final bool hasKeyword;
+
+  Map<String, Object?> toJson() => {
+    'isStudy': isStudy,
+    'visualType': visualType,
+    'rules': reasonRuleIds,
+  };
+}
+
+/// Presence-type hint (board, slide, paper_notes, document) with enough
+/// confidence, else null (R-D2.1 / R-D3 v1.5).
+String? presenceVisualType(VisualHint hint) =>
+    hint.visualType != null &&
+        IngestionConfig.presenceVisualTypes.contains(hint.visualType) &&
+        hint.conf >= IngestionConfig.visualMinConf
+    ? hint.visualType
+    : null;
+
+bool _hasCue(String upper, List<String> cues) => [
+  for (final c in cues)
+    if (RegExp('(?<![A-Z0-9])${RegExp.escape(c)}').hasMatch(upper)) c,
+].isNotEmpty;
+
+int _cueCount(String upper, List<String> cues) => [
+  for (final c in cues)
+    if (RegExp('(?<![A-Z0-9])${RegExp.escape(c)}').hasMatch(upper)) c,
+].length;
+
+final _amPm = RegExp(r'\b\d{1,2}:\d{2}\s?(?:AM|PM)\b');
+
+bool _isChat(String upper) {
+  if (_hasCue(upper, IngestionConfig.chatStrongCues)) return true;
+  if (_cueCount(upper, IngestionConfig.chatWeakCues) >= 2) return true;
+  return _amPm.allMatches(upper).length >= IngestionConfig.chatTimestampMin;
+}
+
+/// Runs R-F1..R-F8 in this order: F1, F7, F6, F8, F5, F2, F3/F4.
+///
+/// [inClassWindow]: camera photo inside a live time window (R-F3).
+/// [tallestBlockRatio]: tallest OCR block / image height (R-F7 "very large
+/// font"), null when unknown.
+StudyCheck checkStudyMaterial({
+  required NormalizedText text,
+  required IngestSource source,
+  required double faceRatio,
+  required bool inClassWindow,
+  required AcademicKeywords keywords,
+  VisualHint hint = const VisualHint(),
+  double? tallestBlockRatio,
+}) {
+  final chars = text.upper.length;
+  final lines = text.withPunct.isEmpty ? 0 : text.withPunct.split('\n').length;
+  final words = text.wordsNoPunct.length;
+  final kw = keywords.hasAny(text.upper);
+  final hasCode = text.courseCodes.isNotEmpty || text.classIds.isNotEmpty;
+  final camera = timeTrustOf(source) == TimeTrust.strong;
+  final screenshot = source == IngestSource.screenshot;
+  final visual = presenceVisualType(hint);
+
+  StudyCheck no(String type, String rule) => StudyCheck(
+    isStudy: false,
+    visualType: type,
+    reasonRuleIds: [rule],
+    hasKeyword: kw,
+  );
+
+  // R-F1
+  if (faceRatio > IngestionConfig.faceMaxRatio &&
+      chars < IngestionConfig.faceKeepMinChars) {
+    return no('person', 'R-F1');
+  }
+
+  if (!camera) {
+    // R-F7 meme cues (text cues only in short texts).
+    if (words <= IngestionConfig.memeCueMaxWords &&
+        _hasCue(text.upper, IngestionConfig.memeCues)) {
+      return no('meme', 'R-F7');
+    }
+    if (tallestBlockRatio != null &&
+        tallestBlockRatio >= IngestionConfig.memeLargeFontRatio &&
+        words < IngestionConfig.memeMaxWords &&
+        !kw &&
+        !hasCode) {
+      return no('meme', 'R-F7');
+    }
+    // R-F6 chat screenshot: keep only with an academic keyword or a code.
+    if (_isChat(text.upper)) {
+      return kw || hasCode
+          ? StudyCheck(
+              isStudy: true,
+              visualType: 'chat_screenshot',
+              reasonRuleIds: const ['R-F6'],
+              isChat: true,
+              hasKeyword: kw,
+            )
+          : const StudyCheck(
+              isStudy: false,
+              visualType: 'chat_screenshot',
+              reasonRuleIds: ['R-F6'],
+              isChat: true,
+            );
+    }
+    // R-F8 social app
+    if (!kw && _hasCue(text.upper, IngestionConfig.socialCues)) {
+      return no('other', 'R-F8');
+    }
+    // R-F5
+    if (screenshot && chars < IngestionConfig.screenshotMinChars) {
+      return no('other', 'R-F5');
+    }
+  }
+
+  // R-F2
+  if (chars >= IngestionConfig.studyMinChars ||
+      lines >= IngestionConfig.studyMinLines) {
+    return StudyCheck(
+      isStudy: true,
+      visualType:
+          visual ??
+          (screenshot
+              ? 'screenshot_text'
+              : camera
+              ? (inClassWindow ? 'board' : 'document')
+              : 'document'),
+      reasonRuleIds: const ['R-F2'],
+      hasKeyword: kw,
+    );
+  }
+
+  // R-F3: a camera photo in a class window stays a board candidate.
+  if (camera && inClassWindow) {
+    return StudyCheck(
+      isStudy: true,
+      visualType: visual ?? 'board',
+      reasonRuleIds: const ['R-F3'],
+      hasKeyword: kw,
+    );
+  }
+
+  // A board/slide/paper label (R-D2.1) keeps a text-poor photo.
+  if (visual != null && !screenshot) {
+    return StudyCheck(
+      isStudy: true,
+      visualType: visual,
+      reasonRuleIds: const ['R-D2.1'],
+      hasKeyword: kw,
+    );
+  }
+
+  // R-F4 (camera outside windows) and its counterpart for short
+  // screenshots / chat images: a keyword or course code keeps them.
+  if (kw || hasCode) {
+    return StudyCheck(
+      isStudy: true,
+      visualType: screenshot ? 'screenshot_text' : 'document',
+      reasonRuleIds: const ['R-F4'],
+      hasKeyword: kw,
+    );
+  }
+  return no(camera ? 'scene' : 'other', 'R-F4');
+}

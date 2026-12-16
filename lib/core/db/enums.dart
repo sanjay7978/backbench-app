@@ -35,6 +35,9 @@ enum DocType {
   notes,
   announcement,
   other,
+  // Added with the R-J rules (text enum, no migration needed).
+  question,
+  document,
 }
 
 enum AssignSource {

@@ -1,0 +1,341 @@
+// Section H: score every class of the user. Pure Dart.
+
+import '../content/text_normalizer.dart';
+import '../ingestion_config.dart';
+import '../rules/source_rules.dart';
+import '../rules/time_rules.dart';
+import 'academic_keywords.dart';
+
+/// One class of the active semester (what scoring needs to know).
+class ClassInfo {
+  const ClassInfo({
+    required this.classId,
+    required this.courseCode,
+    required this.title,
+    this.faculty,
+    this.slots = const [],
+  });
+
+  final String classId;
+  final String courseCode;
+  final String title;
+  final String? faculty;
+  final List<String> slots;
+
+  /// `BCSE301` of `BCSE301L`: theory and lab share it (R-H9).
+  String get baseCode => courseCode.length > 1
+      ? courseCode.substring(0, courseCode.length - 1)
+      : courseCode;
+
+  bool get isLab => courseCode.endsWith('P');
+}
+
+/// Another item taken near this one that is already filed (R-H8, R-H10).
+class NeighborRef {
+  const NeighborRef({
+    required this.id,
+    required this.classId,
+    required this.takenAt,
+    required this.source,
+    this.byUser = false,
+  });
+
+  final String id;
+  final String classId;
+  final DateTime takenAt;
+  final IngestSource source;
+
+  /// The user filed it (status `user`): R-H10.
+  final bool byUser;
+}
+
+/// Signal names, in the order of the R-H11 formula.
+const signalNames = [
+  's_classid',
+  's_code',
+  's_slot',
+  's_faculty',
+  's_title',
+  's_time',
+  's_kw',
+  's_neighbor',
+  's_recent_user',
+];
+
+const _weights = {
+  's_classid': IngestionConfig.wClassId,
+  's_code': IngestionConfig.wCode,
+  's_slot': IngestionConfig.wSlot,
+  's_faculty': IngestionConfig.wFaculty,
+  's_title': IngestionConfig.wTitle,
+  's_time': IngestionConfig.wTime,
+  's_kw': IngestionConfig.wKw,
+  's_neighbor': IngestionConfig.wNeighbor,
+  's_recent_user': IngestionConfig.wRecentUser,
+};
+
+class ClassScore {
+  ClassScore(this.cls, this.signals) {
+    _recompute();
+  }
+
+  final ClassInfo cls;
+
+  /// Signal values in [0, 1].
+  final Map<String, double> signals;
+  late double total;
+
+  /// R-H9 resolved against a sibling: this class lost the shared text signals.
+  bool lostToSibling = false;
+
+  String get classId => cls.classId;
+
+  double signal(String name) => signals[name] ?? 0;
+
+  /// Weighted contribution of one signal (R-H11).
+  double part(String name) => signal(name) * _weights[name]!;
+
+  /// Weighted score from signals that read the image content (not time,
+  /// neighbours or the user's previous move).
+  double get contentPart =>
+      total - part('s_time') - part('s_neighbor') - part('s_recent_user');
+
+  /// The strongest weighted signal.
+  String get strongest {
+    var best = 's_time';
+    var bestV = -1.0;
+    for (final n in signalNames) {
+      if (part(n) > bestV) {
+        bestV = part(n);
+        best = n;
+      }
+    }
+    return best;
+  }
+
+  void _recompute() {
+    total = signalNames.fold(0.0, (a, n) => a + part(n));
+  }
+
+  void zeroTextSignals() {
+    for (final n in const ['s_code', 's_title', 's_faculty', 's_kw']) {
+      signals[n] = 0;
+    }
+    lostToSibling = true;
+    _recompute();
+  }
+
+  Map<String, Object?> toJson() => {
+    'classId': classId,
+    'course': cls.courseCode,
+    'total': double.parse(total.toStringAsFixed(3)),
+    'signals': {
+      for (final e in signals.entries)
+        if (e.value != 0) e.key: double.parse(e.value.toStringAsFixed(3)),
+    },
+    if (lostToSibling) 'h9': 'lost',
+  };
+}
+
+/// Levenshtein distance, giving up (returning max + 1) beyond [max].
+int levenshtein(String a, String b, {int max = 1}) {
+  if ((a.length - b.length).abs() > max) return max + 1;
+  var prev = List<int>.generate(b.length + 1, (i) => i);
+  for (var i = 1; i <= a.length; i++) {
+    final cur = List<int>.filled(b.length + 1, 0);
+    cur[0] = i;
+    var rowMin = cur[0];
+    for (var j = 1; j <= b.length; j++) {
+      final c = a[i - 1] == b[j - 1] ? 0 : 1;
+      cur[j] = [
+        prev[j] + 1,
+        cur[j - 1] + 1,
+        prev[j - 1] + c,
+      ].reduce((x, y) => x < y ? x : y);
+      if (cur[j] < rowMin) rowMin = cur[j];
+    }
+    if (rowMin > max) return max + 1;
+    prev = cur;
+  }
+  return prev[b.length];
+}
+
+/// R-H4 faculty tokens: letters only, > 2 chars, no titles (dr, prof...).
+List<String> facultyTokens(String? faculty) => [
+  for (final t in (faculty ?? '').toUpperCase().split(RegExp('[^A-Z]+')))
+    if (t.length > 2 && !IngestionConfig.facultyTitles.contains(t)) t,
+];
+
+final _baseCodeOnly = RegExp(r'(?<![A-Z0-9])([A-Z]{4}\d{3})(?![A-Z0-9])');
+
+const _labWords = [
+  'LAB',
+  'EXPERIMENT',
+  'EXERCISE',
+  'RECORD',
+  'OBSERVATION',
+  'VIVA',
+  'PROGRAM OUTPUT',
+  'AIM:',
+  'PROCEDURE',
+];
+const _theoryWords = ['CAT', 'MODULE', 'UNIT', 'SYLLABUS'];
+
+bool _hasWord(String upper, String w) =>
+    RegExp('(?<![A-Z0-9])${RegExp.escape(w)}(?![A-Z0-9])').hasMatch(upper) ||
+    (w.endsWith(':') && upper.contains(w));
+
+/// R-H1..R-H11 for every class. [time] are the item's time candidates
+/// (R-H6; already reduced for screenshots, empty for untrusted sources).
+/// Returns the scores sorted best first. [ambiguousLp] is set when R-H9
+/// step 4 guessed between L and P siblings (UI shows both anyway).
+class ScoreResult {
+  ScoreResult(this.scores, this.ambiguousBases);
+  final List<ClassScore> scores;
+
+  /// Base codes (BCSE301) whose L/P choice was R-H9 step 4 (a guess).
+  final Set<String> ambiguousBases;
+}
+
+ScoreResult scoreClasses({
+  required List<ClassInfo> classes,
+  required NormalizedText text,
+  required IngestSource source,
+  required DateTime? takenAt,
+  required List<TimeCandidate> time,
+  required List<NeighborRef> neighbors,
+  required Map<String, double> keywordScores,
+}) {
+  final words = text.wordsNoPunct.toSet();
+  final joined = text.joinedWords;
+  final baseOnly = {
+    for (final m in _baseCodeOnly.allMatches(text.upper)) m.group(1)!,
+  };
+  // Base codes seen with a wrong/missing suffix (BCSE301 vs BCSE301P).
+  final seenBases = {
+    for (final c in text.courseCodes) c.substring(0, c.length - 1),
+    ...baseOnly,
+  };
+  final timeById = {
+    for (final c in time)
+      if (!c.clockSuspect) c.classId: c.score,
+  };
+  final strongTrust = timeTrustOf(source) == TimeTrust.strong;
+
+  double neighborScore(String classId, {required bool userOnly}) {
+    var best = 0.0;
+    if (takenAt == null) return 0;
+    for (final n in neighbors) {
+      if (n.classId != classId) continue;
+      if ((timeTrustOf(n.source) == TimeTrust.strong) != strongTrust) continue;
+      if (userOnly && !n.byUser) continue;
+      final mins = n.takenAt.difference(takenAt).inSeconds.abs() / 60.0;
+      final v = userOnly
+          ? (mins <= IngestionConfig.neighborFarMin ? 1.0 : 0.0)
+          : mins <= IngestionConfig.neighborNearMin
+          ? 1.0
+          : mins <= IngestionConfig.neighborFarMin
+          ? IngestionConfig.neighborFarScore
+          : 0.0;
+      if (v > best) best = v;
+    }
+    return best;
+  }
+
+  final scores = <ClassScore>[];
+  for (final c in classes) {
+    final s = <String, double>{};
+    // R-H1
+    s['s_classid'] = text.classIds.contains(c.classId) ? 1 : 0;
+    // R-H2
+    if (text.courseCodes.contains(c.courseCode)) {
+      s['s_code'] = 1;
+    } else if (seenBases.contains(c.baseCode)) {
+      s['s_code'] = IngestionConfig.baseCodeScore;
+    }
+    // R-H3
+    if (c.slots.any(text.slots.contains)) {
+      s['s_slot'] = IngestionConfig.slotScore;
+    }
+    // R-H4
+    final fTokens = facultyTokens(c.faculty)
+        .where((t) => t.length >= IngestionConfig.facultyMinTokenLen);
+    if (fTokens.any(
+      (t) => words.any(
+        (w) =>
+            w.length >= IngestionConfig.facultyMinTokenLen &&
+            levenshtein(t, w, max: IngestionConfig.facultyMaxEdits) <=
+                IngestionConfig.facultyMaxEdits,
+      ),
+    )) {
+      s['s_faculty'] = 1;
+    }
+    // R-H5
+    final tt = titleTokens(c.title);
+    final phrase = c.title
+        .toUpperCase()
+        .replaceAll(RegExp('[^A-Z0-9]+'), ' ')
+        .trim();
+    if (phrase.isNotEmpty && ' $joined '.contains(' $phrase ')) {
+      s['s_title'] = 1;
+    } else if (tt.isNotEmpty) {
+      s['s_title'] = tt.where(words.contains).length / tt.length;
+    }
+    // R-H6
+    s['s_time'] = timeById[c.classId] ?? 0;
+    // R-H7
+    s['s_kw'] = (keywordScores[c.classId] ?? 0).clamp(0.0, 1.0);
+    // R-H8, R-H10
+    s['s_neighbor'] = neighborScore(c.classId, userOnly: false);
+    s['s_recent_user'] = neighborScore(c.classId, userOnly: true);
+    scores.add(ClassScore(c, s));
+  }
+
+  // R-H9: theory vs lab of the same base code.
+  final ambiguous = <String>{};
+  final byBase = <String, List<ClassScore>>{};
+  for (final s in scores) {
+    byBase.putIfAbsent(s.cls.baseCode, () => []).add(s);
+  }
+  for (final group in byBase.values) {
+    if (group.length < 2) continue;
+    // Only when the text evidence cannot tell them apart (an exact course
+    // code of one of them already did).
+    if (group.any((g) => g.signal('s_code') == 1)) continue;
+    final evidence = group.any(
+      (g) =>
+          g.signal('s_code') > 0 ||
+          g.signal('s_title') > 0 ||
+          g.signal('s_faculty') > 0 ||
+          g.signal('s_kw') > 0,
+    );
+    if (!evidence) continue;
+    ClassScore? winner;
+    // 1. time matches exactly one of them
+    final timed = group.where((g) => g.signal('s_time') > 0).toList();
+    if (timed.length == 1) {
+      winner = timed.single;
+    } else {
+      // 2./3. words
+      final upper = text.upper;
+      final lab = _labWords.any((w) => _hasWord(upper, w));
+      final theory = _theoryWords.any((w) => _hasWord(upper, w));
+      if (lab) {
+        winner = group.where((g) => g.cls.isLab).firstOrNull;
+      } else if (theory) {
+        winner = group.where((g) => !g.cls.isLab).firstOrNull;
+      }
+      if (winner == null) {
+        // 4. else theory, flagged ambiguous
+        winner = group.where((g) => !g.cls.isLab).firstOrNull ?? group.first;
+        ambiguous.add(group.first.cls.baseCode);
+      }
+    }
+    for (final g in group) {
+      if (!identical(g, winner)) g.zeroTextSignals();
+    }
+  }
+
+  scores.sort((a, b) => b.total.compareTo(a.total));
+  return ScoreResult(scores, ambiguous);
+}

@@ -2,7 +2,6 @@
 // timetable (Winter 2026-27). Content-based cases arrive with M3.
 
 import 'package:backbench/core/db/enums.dart';
-import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/rules/duplicate_rules.dart';
 import 'package:backbench/features/ingestion/rules/exclude_rules.dart';
 import 'package:backbench/features/ingestion/rules/source_rules.dart';
@@ -32,15 +31,14 @@ void main() {
   );
 
   test(
-    'P1 camera Mon 08:20 -> time candidate BCSE305L core 1.0 (R-I4 pending)',
+    'P1 camera Mon 08:20 -> time candidate BCSE305L core 1.0 (R-I4 in decide/)',
     () {
       final c = cands(istTime(14, 8, 20));
       expect(c.single.classId, f.id('BCSE305L'));
       expect(c.single.score, 1.0);
       expect(c.single.overlap, isFalse);
-      // The full spec result is `auto`, but time-only auto-filing needs the
-      // R-I4 presence gate (OCR + labels, M3), so the decision stays inbox.
-      expect(IngestionConfig.autoFileByTimeOnly, isFalse);
+      // The decision (auto via the R-I4 presence gate) is tested in
+      // test/features/ingestion/decide/p_cases_decide_test.dart.
     },
   );
 

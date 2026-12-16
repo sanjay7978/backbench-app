@@ -26,6 +26,9 @@ import '../timetable/domain/schedule.dart';
 import 'content/content_analyzer.dart';
 import 'content/text_normalizer.dart';
 import 'content/visual_hint.dart';
+import 'decide/class_scoring.dart';
+import 'decide/doc_type.dart';
+import 'decide/sorting_pipeline.dart';
 import 'gallery/gallery_source.dart';
 import 'ingestion_config.dart';
 import 'ingestion_repository.dart';
@@ -58,14 +61,11 @@ const kvLegacySortingRulesVersion = 'sorting_rules_version';
 
 /// `scanning` = phase 1 (metadata), `quality` = phase 2 (pixels).
 /// `reading` = phase 3 (OCR, labels, faces; R-O2).
-enum ScanPhase { counting, scanning, cleaning, quality, reading, done }
+/// `sorting` = phase 4 (M3b: F, D2, H, I, J decisions).
+enum ScanPhase { counting, scanning, cleaning, quality, reading, sorting, done }
 
 /// Thumbnails fetched and analysed per isolate round trip (R-O1: 25).
 const qualityBatchSize = 25;
-
-/// Tags the quality pass puts on a row; phase 1 never carries them over
-/// except `blurry` (the others come with a status that is kept as is).
-const _qualityIgnoreTags = {'R-E1', 'R-E3'};
 
 class ScanProgress {
   const ScanProgress({
@@ -208,6 +208,17 @@ class Scanner {
     )..where((o) => o.semesterId.equals(t.semester.id))).get();
     final exceptions = await db.select(db.sessionExceptions).get();
     final slots = t.classSlots();
+    final titleByCode = {for (final c in t.courses) c.code: c.title};
+    final classes = [
+      for (final c in t.classSections)
+        ClassInfo(
+          classId: c.classId,
+          courseCode: c.courseCode,
+          title: titleByCode[c.courseCode] ?? c.courseCode,
+          faculty: c.faculty,
+          slots: c.slots,
+        ),
+    ];
     final periodSpans = [
       for (final p in periods)
         PeriodSpan(
@@ -229,6 +240,9 @@ class Scanner {
     final parts = <String>[
       'sem=${t.semester.id}|${start?.toIso8601String()}|'
           '${t.semester.endDate?.toIso8601String()}',
+      for (final c in classes)
+        'class=${c.classId}|${c.courseCode}|${c.title}|${c.faculty}|'
+            '${c.slots.join('+')}',
       for (final s in slots)
         'slot=${s.classId}|${s.weekday}|${s.startMin}|${s.endMin}|${s.kind}',
       for (final p in periodSpans)
@@ -242,6 +256,7 @@ class Scanner {
     ]..sort();
     return _Context(
       slots: slots,
+      classes: classes,
       semesterStart: start,
       semesterEnd: t.semester.endDate,
       periods: periodSpans,
@@ -367,7 +382,228 @@ class Scanner {
         pending: pending,
       );
     }
+    // ---- Phase 4: sorting (F, D2, H, I, J) ----
+    var sortedAny = false;
+    await for (final r in _sortingPass(ctx)) {
+      sortedAny = true;
+      yield ScanProgress(
+        phase: ScanPhase.sorting,
+        processed: r.$1,
+        total: r.$2,
+        autoFiled: auto,
+        inbox: inbox,
+        pending: pending,
+      );
+    }
+    if (sortedAny) {
+      // The decisions changed the numbers phase 1 reported.
+      final c = await repo.countsByStatus();
+      auto = c[MediaStatus.auto] ?? 0;
+      inbox = c[MediaStatus.inbox] ?? 0;
+      pending = c[MediaStatus.pending] ?? 0;
+    }
     yield progress(ScanPhase.done);
+  }
+
+  /// Phase 4 (M3b): decides rows without a current decision, one IST day at
+  /// a time (the day-level presence rules and the neighbour signals need the
+  /// whole day). Yields (days done, days total). Rows the user owns (R-00)
+  /// are only read as context. Unread photos are waited for when an analyser
+  /// exists (phase 3 has just run); camera photos in a class window are still
+  /// decidable without content (R-F3, R-I4).
+  Stream<(int, int)> _sortingPass(_Context ctx) async* {
+    const version = IngestionConfig.pipelineVersion;
+    final stale = <String, MediaItem>{};
+    for (final r in await repo.rowsNeedingSorting(version)) {
+      final neverTried =
+          analyzer != null && r.ocrText == null && r.tags.isEmpty;
+      if (neverTried) continue; // phase 3 has not read it yet
+      stale[r.assetId] = r;
+    }
+    if (stale.isEmpty) return;
+
+    // IST day -> rows. A photo without a taken time is its own day.
+    String dayKey(DateTime? t) {
+      if (t == null) return 'none';
+      final d = tz.TZDateTime.from(t.toUtc(), ist);
+      return '${d.year}-${d.month}-${d.day}';
+    }
+
+    final days = <String, List<MediaItem>>{};
+    for (final r in stale.values) {
+      days.putIfAbsent(dayKey(r.takenAt), () => []).add(r);
+    }
+    final sw = Stopwatch()..start();
+    final sctx = SortContext(
+      classes: ctx.classes,
+      slots: ctx.slots,
+      cancelled: ctx.exceptions,
+      overrides: ctx.overrides,
+      profiles: await repo.loadKeywordProfiles(),
+      now: _now(),
+    );
+    var done = 0;
+    yield (0, days.length);
+    for (final e in days.entries) {
+      final first = e.value.first;
+      List<MediaItem> rows;
+      if (first.takenAt == null) {
+        rows = e.value;
+      } else {
+        final d = tz.TZDateTime.from(first.takenAt!.toUtc(), ist);
+        final from = tz.TZDateTime(ist, d.year, d.month, d.day).toUtc();
+        final to = tz.TZDateTime(ist, d.year, d.month, d.day + 1).toUtc();
+        rows = await repo.rowsInRange(from, to);
+        // Rows that are stale but not in range (never): keep them anyway.
+        final have = {for (final r in rows) r.assetId};
+        rows = [
+          ...rows,
+          for (final r in e.value)
+            if (!have.contains(r.assetId)) r,
+        ];
+      }
+      final outcomes = sortDay([for (final r in rows) _sortItem(r)], sctx);
+      await repo.inTransaction(() async {
+        for (final r in rows) {
+          final o = outcomes[r.assetId];
+          if (o == null) continue;
+          final isStale = stale.containsKey(r.assetId);
+          await _saveOutcome(r, o, force: isStale);
+        }
+      });
+      done++;
+      yield (done, days.length);
+      await Future<void>.delayed(Duration.zero);
+    }
+    await repo.refreshKeywordProfiles([for (final c in ctx.classes) c.classId]);
+    if (kDebugMode) {
+      debugPrint(
+        'Scan phase 4 (sorting): ${stale.length} photos / ${days.length} '
+        'days in ${sw.elapsedMilliseconds} ms',
+      );
+    }
+  }
+
+  SortItem _sortItem(MediaItem r) {
+    final locked =
+        r.userCorrected ||
+        r.status == MediaStatus.user ||
+        r.source == MediaSource.shared ||
+        r.source == MediaSource.inApp;
+    var labels = <ImageLabelResult>[];
+    if (r.labels != null) {
+      try {
+        labels = [
+          for (final l in jsonDecode(r.labels!) as List)
+            ImageLabelResult(
+              (l as Map)['label'] as String,
+              (l['conf'] as num).toDouble(),
+            ),
+        ];
+      } catch (_) {}
+    }
+    double? tallest;
+    if (r.ocrBlocks != null && (r.height ?? 0) > 0) {
+      try {
+        for (final b in jsonDecode(r.ocrBlocks!) as List) {
+          final h = ((b as Map)['b'] as num) - (b['tp'] as num);
+          final ratio = h.abs() / r.height!;
+          if (tallest == null || ratio > tallest) tallest = ratio;
+        }
+      } catch (_) {}
+    }
+    final rules = _decodeMap(r.assignDebug)['rules'];
+    return SortItem(
+      id: r.assetId,
+      takenAt: r.takenAt,
+      source: IngestSource.fromMediaSource(r.source),
+      ocrText: r.ocrText,
+      ocrConf: r.ocrConf,
+      faceRatio: r.faceRatio ?? 0,
+      labels: labels,
+      width: r.width,
+      height: r.height,
+      tallestBlockRatio: tallest,
+      tags: r.tags,
+      keepInInbox: rules is List && rules.contains('N-reimport'),
+      locked: locked,
+      lockedClassId: locked ? r.classId : null,
+      lockedByUser: r.userCorrected || r.status == MediaStatus.user,
+    );
+  }
+
+  /// Writes one outcome. Unless [force] (the row had no current decision),
+  /// an unchanged decision is not rewritten, so a day re-sort stays quiet.
+  Future<void> _saveOutcome(
+    MediaItem r,
+    SortOutcome o, {
+    required bool force,
+  }) async {
+    final d = o.decision;
+    final prevDbg = _decodeMap(r.assignDebug);
+    final tags = [
+      for (final t in r.tags)
+        if (!docTags.contains(t)) t,
+      ...o.tags,
+    ];
+    final suggested = d.status == MediaStatus.inbox ? d.suggested : null;
+    final second = d.status == MediaStatus.inbox ? d.second : null;
+    final classId = d.status == MediaStatus.auto ? d.classId : null;
+    final changed =
+        r.status != d.status ||
+        r.classId != classId ||
+        r.suggestedClassId != suggested ||
+        r.secondSuggestedClassId != second ||
+        r.docType != o.docType ||
+        !_sameTags(r.tags, tags);
+    if (!force && !changed) return;
+
+    final prevRules = prevDbg['rules'];
+    final rules = <String>{
+      if (prevRules is List) ...prevRules.whereType<String>(),
+      ...(o.debug['study'] as Map)['rules'] as List<String>,
+      d.rule,
+    }.toList();
+    final debug = {...prevDbg, ...o.debug, 'rules': rules};
+    final json = jsonEncode(debug);
+    final saved = await repo.saveSorting(
+      r.assetId,
+      status: d.status,
+      classId: classId,
+      suggestedClassId: suggested,
+      secondSuggestedClassId: second,
+      confidence: d.confidence,
+      assignSource: d.source,
+      docType: o.docType,
+      visualType: o.visualType,
+      tags: tags,
+      assignDebugJson: json,
+      links: d.links,
+    );
+    // Section Q: log every change of class, status or suggestions (never
+    // user rows). The signals of an unchanged decision are in assign_debug.
+    final moved =
+        r.status != d.status ||
+        r.classId != classId ||
+        r.suggestedClassId != suggested ||
+        r.secondSuggestedClassId != second;
+    if (saved && moved) {
+      await repo.logEvent(
+        assetId: r.assetId,
+        fromClassId: r.classId,
+        toClassId: classId,
+        source: d.source,
+        confidence: d.confidence,
+        at: _now(),
+        signalsJson: jsonEncode({
+          'stage': 'content',
+          'previousStatus': r.status.name,
+          'status': d.status.name,
+          'tags': tags,
+          ...debug,
+        }),
+      );
+    }
   }
 
   /// Phase 3: OCR + labels + faces for rows that survived C and E, newest
@@ -538,7 +774,7 @@ class Scanner {
         final v = qualityVerdict(q.blurScore, q.brightness);
         final tags = [
           for (final t in row.tags)
-            if (t != 'blurry' && !_qualityIgnoreTags.contains(t)) t,
+            if (t != 'blurry' && !qualityIgnoreTags.contains(t)) t,
           if (v.isBlurry) 'blurry',
           if (v.isIgnored) v.rule!,
         ];
@@ -742,7 +978,7 @@ class Scanner {
       // Quality verdicts of an unchanged image stand (R-E).
       if (prev.status == MediaStatus.duplicate ||
           (prev.status == MediaStatus.ignored &&
-              prev.tags.any(_qualityIgnoreTags.contains))) {
+              prev.tags.any(qualityIgnoreTags.contains))) {
         touched.add(a.id);
         return prev.status;
       }
@@ -758,7 +994,7 @@ class Scanner {
         isScreenshot: Value(d.source == IngestSource.screenshot),
         width: Value(a.width),
         height: Value(a.height),
-        classId: Value(d.classId),
+        classId: const Value(null),
         suggestedClassId: Value(d.suggested),
         secondSuggestedClassId: Value(d.second),
         assignConfidence: Value(d.confidence),
@@ -785,7 +1021,7 @@ class Scanner {
     final changed =
         prev == null ||
         prev.status != d.status ||
-        prev.classId != d.classId ||
+        prev.classId != null ||
         prev.suggestedClassId != d.suggested ||
         prev.secondSuggestedClassId != d.second ||
         prev.source != d.source.toMediaSource() ||
@@ -795,7 +1031,7 @@ class Scanner {
         assetId: a.id,
         fromClassId: prev?.classId,
         // An inbox item has no class yet; its guess is in signals_json.
-        toClassId: d.classId,
+        toClassId: null,
         source: d.assignSource ?? AssignSource.rule,
         confidence: d.confidence,
         at: _now(),
@@ -889,19 +1125,15 @@ class Scanner {
       if (live.length > 1) rules.add('R-D3');
       final best = live.first;
       final second = live.length > 1 ? live[1] : null;
-      // R-I4: time alone may file only after the presence gate (M3).
-      final isAuto =
-          IngestionConfig.autoFileByTimeOnly &&
-          live.length == 1 &&
-          best.zone == TimeZoneKind.core;
-      if (isAuto) rules.add('R-I4');
+      // R-I4: time alone files only after the presence gate (D2), which
+      // needs the photo's content: phase 4 decides. Until then it waits in
+      // the Inbox with the time suggestion.
       debug['rules'] = rules;
       return _Decision(
-        status: isAuto ? MediaStatus.auto : MediaStatus.inbox,
+        status: MediaStatus.inbox,
         source: det.source,
-        classId: isAuto ? best.classId : null,
-        suggested: isAuto ? null : best.classId,
-        second: isAuto ? null : second?.classId,
+        suggested: best.classId,
+        second: second?.classId,
         confidence: best.score,
         assignSource: AssignSource.time,
         tags: tags,
@@ -947,7 +1179,6 @@ class _Decision {
   _Decision({
     required this.status,
     required this.source,
-    this.classId,
     this.suggested,
     this.second,
     this.confidence,
@@ -957,7 +1188,6 @@ class _Decision {
   });
   final MediaStatus status;
   final IngestSource source;
-  final String? classId;
   final String? suggested;
   final String? second;
   final double? confidence;
@@ -1006,6 +1236,7 @@ List<QualityResult?> _analyseAll(List<Uint8List> blobs) => [
 class _Context {
   _Context({
     required this.slots,
+    required this.classes,
     required this.semesterStart,
     required this.semesterEnd,
     required this.periods,
@@ -1016,6 +1247,7 @@ class _Context {
     required this.hash,
   });
   final List<ClassSlot> slots;
+  final List<ClassInfo> classes;
   final DateTime? semesterStart;
   final DateTime? semesterEnd;
   final List<PeriodSpan> periods;

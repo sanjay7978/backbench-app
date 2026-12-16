@@ -4,6 +4,8 @@ import 'package:drift/drift.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/db/enums.dart';
+import 'decide/keyword_profile.dart';
+import 'ingestion_config.dart';
 import 'rules/learning_rules.dart';
 import 'rules/time_rules.dart' show SlotOverrideSpec;
 
@@ -332,6 +334,7 @@ class IngestionRepository {
             );
           }
         }
+        await _afterUserMove(rows, toClassId: classId);
         return UndoSnapshot(snapshot, events);
       });
 
@@ -375,6 +378,7 @@ class IngestionRepository {
             ),
           );
         }
+        await _afterUserMove(rows);
         return UndoSnapshot(rows, events);
       });
 
@@ -404,11 +408,13 @@ class IngestionRepository {
             ),
           );
         }
+        await _afterUserMove(rows);
         return UndoSnapshot(rows, events);
       });
 
   /// Reverts a user action: restores the rows and drops its log events.
   Future<void> undo(UndoSnapshot s) => _db.transaction(() async {
+    final before = await mediaByIds(s.rows.map((r) => r.assetId));
     for (final r in s.rows) {
       await _updateRow(
         r.assetId,
@@ -426,6 +432,11 @@ class IngestionRepository {
     await (_db.delete(
       _db.assignmentEvents,
     )..where((e) => e.id.isIn(s.eventIds))).go();
+    await refreshKeywordProfiles(
+      {
+        for (final r in s.rows) ...[r.classId, before[r.assetId]?.classId],
+      }.whereType<String>(),
+    );
   });
 
   /// R-I7: the user rescues ignored/duplicate rows into the Inbox. Marked
@@ -455,6 +466,7 @@ class IngestionRepository {
             ),
           );
         }
+        await _afterUserMove(rows);
         return UndoSnapshot(rows, events);
       });
 
@@ -604,6 +616,225 @@ class IngestionRepository {
     }
   });
 
+  // ---- M3b: sorting decisions (F, D2, H, I, J), keyword profiles ----------
+
+  /// Section N after a user correction: the photos taken within
+  /// [IngestionConfig.neighborFarMin] of [moved] that are still `auto` or
+  /// `inbox` are marked as needing a new decision (the user's move is a
+  /// signal for them, R-H8/R-H10), and R-M2 keeps the keyword profiles of
+  /// the source and target classes current.
+  Future<void> _afterUserMove(
+    Iterable<MediaItem> moved, {
+    String? toClassId,
+  }) async {
+    await refreshKeywordProfiles(
+      {
+        toClassId,
+        for (final r in moved) ...[r.classId, r.suggestedClassId],
+      }.whereType<String>(),
+    );
+    await invalidateSortingAround([for (final r in moved) ?r.takenAt]);
+  }
+
+  /// Marks `auto`/`inbox` rows near [times] as unsorted (phase 4 redoes them).
+  Future<void> invalidateSortingAround(Iterable<DateTime> times) async {
+    final win = Duration(minutes: IngestionConfig.neighborFarMin);
+    for (final t in times) {
+      final rows =
+          await (_db.select(_db.mediaItems)..where(
+                (m) =>
+                    m.userCorrected.equals(false) &
+                    m.status.isIn([
+                      MediaStatus.auto.name,
+                      MediaStatus.inbox.name,
+                    ]) &
+                    m.takenAt.isBetweenValues(t.subtract(win), t.add(win)),
+              ))
+              .get();
+      for (final r in rows) {
+        final dbg = r.assignDebug;
+        if (dbg == null || !dbg.contains('"sorted"')) continue;
+        try {
+          final m = (jsonDecode(dbg) as Map).cast<String, Object?>()
+            ..remove('sorted');
+          await _updateRow(
+            r.assetId,
+            MediaItemsCompanion(assignDebug: Value(jsonEncode(m))),
+          );
+        } catch (_) {}
+      }
+    }
+  }
+
+  /// Rows phase 4 has to decide: not user-owned, not excluded/duplicate, not
+  /// ignored by the quality pass, without a `sorted` marker of the current
+  /// pipeline version in `assign_debug`.
+  Future<List<MediaItem>> rowsNeedingSorting(int pipelineVersion) async {
+    final m = _db.mediaItems;
+    final rows =
+        await (_db.select(m)..where(
+              (r) =>
+                  r.userCorrected.equals(false) &
+                  r.source.isNotIn([
+                    MediaSource.shared.name,
+                    MediaSource.inApp.name,
+                  ]) &
+                  r.status.isIn([
+                    MediaStatus.pending.name,
+                    MediaStatus.inbox.name,
+                    MediaStatus.auto.name,
+                    MediaStatus.general.name,
+                    MediaStatus.ignored.name,
+                  ]) &
+                  (r.assignDebug.isNull() |
+                      (r.assignDebug.like('%"sorted":$pipelineVersion,%') |
+                              r.assignDebug.like(
+                                '%"sorted":$pipelineVersion}%',
+                              ))
+                          .not()),
+            ))
+            .get();
+    return [
+      for (final r in rows)
+        if (!r.tags.any(qualityIgnoreTags.contains)) r,
+    ];
+  }
+
+  /// All sortable rows taken in [fromUtc, toUtc): the day's context for
+  /// phase 4 (user rows included, they are neighbours and day statistics).
+  Future<List<MediaItem>> rowsInRange(DateTime fromUtc, DateTime toUtc) async {
+    final rows =
+        await (_db.select(_db.mediaItems)..where(
+              (m) =>
+                  m.takenAt.isBiggerOrEqualValue(fromUtc) &
+                  m.takenAt.isSmallerThanValue(toUtc) &
+                  m.status.isIn([
+                    MediaStatus.pending.name,
+                    MediaStatus.inbox.name,
+                    MediaStatus.auto.name,
+                    MediaStatus.general.name,
+                    MediaStatus.ignored.name,
+                    MediaStatus.user.name,
+                  ]),
+            ))
+            .get();
+    return [
+      for (final r in rows)
+        if (!r.tags.any(qualityIgnoreTags.contains)) r,
+    ];
+  }
+
+  /// Stores one phase 4 decision (and its R-I2 links). R-00: a row the user
+  /// has touched meanwhile is left alone. Returns false then.
+  Future<bool> saveSorting(
+    String assetId, {
+    required MediaStatus status,
+    required String? classId,
+    required String? suggestedClassId,
+    required String? secondSuggestedClassId,
+    required double? confidence,
+    required AssignSource assignSource,
+    required DocType? docType,
+    required String? visualType,
+    required List<String> tags,
+    required String assignDebugJson,
+    required List<String> links,
+  }) => _db.transaction(() async {
+    final row = await (_db.select(
+      _db.mediaItems,
+    )..where((m) => m.assetId.equals(assetId))).getSingleOrNull();
+    if (row == null || row.userCorrected || row.status == MediaStatus.user) {
+      return false;
+    }
+    await _updateRow(
+      assetId,
+      MediaItemsCompanion(
+        status: Value(status),
+        classId: Value(classId),
+        suggestedClassId: Value(suggestedClassId),
+        secondSuggestedClassId: Value(secondSuggestedClassId),
+        assignConfidence: Value(confidence),
+        assignSource: Value(assignSource),
+        docType: Value(docType),
+        visualType: Value(visualType),
+        tags: Value(tags),
+        assignDebug: Value(assignDebugJson),
+      ),
+    );
+    await (_db.delete(
+      _db.mediaLinks,
+    )..where((l) => l.assetId.equals(assetId))).go();
+    for (final c in links) {
+      await _db
+          .into(_db.mediaLinks)
+          .insert(
+            MediaLinksCompanion.insert(assetId: assetId, classId: c),
+            mode: InsertMode.insertOrIgnore,
+          );
+    }
+    return true;
+  });
+
+  /// R-I2: the classes a General item is linked to.
+  Future<List<String>> linksOf(String assetId) async => [
+    for (final l in await (_db.select(
+      _db.mediaLinks,
+    )..where((l) => l.assetId.equals(assetId))).get())
+      l.classId,
+  ];
+
+  /// R-H7: the stored keyword profiles of every class.
+  Future<Map<String, KeywordProfile>> loadKeywordProfiles() async {
+    final terms = <String, Map<String, double>>{};
+    final counts = <String, int>{};
+    for (final k in await _db.select(_db.classKeywords).get()) {
+      (terms[k.classId] ??= {})[k.term] = k.weight;
+      counts[k.classId] = k.nItems;
+    }
+    return {
+      for (final e in terms.entries)
+        e.key: KeywordProfile(e.value, counts[e.key] ?? 0),
+    };
+  }
+
+  /// R-M2 / R-H7: rebuilds the keyword profile of each class from the OCR
+  /// text of its user-filed items and its confident (>= 0.8) auto items.
+  /// Called after a user move (the item is added to the target and dropped
+  /// from the source) and after sorting.
+  Future<void> refreshKeywordProfiles(Iterable<String> classIds) async {
+    for (final id in classIds.toSet()) {
+      final rows =
+          await (_db.select(_db.mediaItems)..where(
+                (m) =>
+                    m.classId.equals(id) &
+                    m.textNorm.isNotNull() &
+                    (m.status.equals(MediaStatus.user.name) |
+                        (m.status.equals(MediaStatus.auto.name) &
+                            m.assignConfidence.isBiggerOrEqualValue(
+                              IngestionConfig.profileMinConfidence,
+                            ))),
+              ))
+              .get();
+      final p = buildProfile([for (final r in rows) r.textNorm!]);
+      await (_db.delete(
+        _db.classKeywords,
+      )..where((k) => k.classId.equals(id))).go();
+      for (final e in p.terms.entries) {
+        await _db
+            .into(_db.classKeywords)
+            .insert(
+              ClassKeywordsCompanion.insert(
+                classId: id,
+                term: e.key,
+                weight: e.value,
+                nItems: p.n,
+              ),
+              mode: InsertMode.insertOrReplace,
+            );
+      }
+    }
+  }
+
   // ---- M3a: content reading (R-G, R-D3) and full-text search (R-G3) -------
 
   /// Asset ids phase 3 still has to read, newest first (R-O2): rows the scan
@@ -672,6 +903,8 @@ class IngestionRepository {
         height: height != null && row.height == null
             ? Value(height)
             : const Value.absent(),
+        // New content: the decision (phase 4) must be taken again.
+        assignDebug: Value(_withoutSortedMarker(row.assignDebug)),
         // A success clears earlier failure counts.
         tags: Value([
           for (final t in row.tags)
@@ -715,6 +948,17 @@ class IngestionRepository {
       if (row != null) await _ftsReplace(assetId, row.ocrText, clean);
     },
   );
+
+  static String? _withoutSortedMarker(String? json) {
+    if (json == null || !json.contains('"sorted"')) return json;
+    try {
+      final m = (jsonDecode(json) as Map).cast<String, Object?>()
+        ..remove('sorted');
+      return jsonEncode(m);
+    } catch (_) {
+      return json;
+    }
+  }
 
   Future<void> _ftsReplace(String assetId, String? ocr, String? note) async {
     await (_db.delete(
@@ -795,6 +1039,9 @@ LIMIT ?
     _db.mediaItems,
   )..where((m) => m.assetId.equals(assetId))).write(c);
 }
+
+/// Tags the quality pass puts on a row it ignored (see the scanner).
+const qualityIgnoreTags = {'R-E1', 'R-E3'};
 
 /// Tags phase 3 puts on a photo it could not read.
 const readFailTagPrefix = 'read_fail_';

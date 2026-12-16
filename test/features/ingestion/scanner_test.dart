@@ -134,11 +134,15 @@ void main() {
         expect(m['inside']!.classId, isNull);
         expect(m['inside']!.suggestedClassId, bcse305l);
         expect(m['inside']!.secondSuggestedClassId, isNull);
-        expect(m['inside']!.assignConfidence, IngestionConfig.coreScore);
+        // R-I: assign_confidence = sigmoid(best - 3), best = 2.5 * 1.0 (time).
+        expect(m['inside']!.assignConfidence, closeTo(0.3775, 0.001));
         expect(m['inside']!.assignSource, AssignSource.time);
         expect(m['inside']!.pipelineVersion, IngestionConfig.pipelineVersion);
         expect(m['inside']!.modifiedAt, edited);
-        expect(m['near']!.assignConfidence, IngestionConfig.earlyScore);
+        expect(
+          m['near']!.assignConfidence,
+          closeTo(0.1824, 0.001),
+        ); // sigmoid(1.5 - 3)
         expect(m['near']!.suggestedClassId, bcse305l);
         expect(m['shot']!.status, MediaStatus.pending);
         expect(m['shot']!.isScreenshot, isTrue);
@@ -237,10 +241,6 @@ void main() {
       expect(m['inside']!.status, MediaStatus.excluded);
       expect(m['inside']!.tags, ['R-C5']);
       expect(m['shot']!.status, MediaStatus.pending);
-    });
-
-    test('autoFileByTimeOnly stays off until the R-I4 gate (M3)', () {
-      expect(IngestionConfig.autoFileByTimeOnly, isFalse);
     });
 
     test('Found N is known before phase 2 starts', () async {

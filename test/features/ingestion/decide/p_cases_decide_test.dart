@@ -1,0 +1,415 @@
+// Section P cases, end to end through F -> D2 -> H -> I -> J (sortDay), with
+// fake metadata, fake OCR text and fake labels on the fixture timetable.
+// Where the spec result needs more than the rules give, the test says so.
+
+import 'package:backbench/core/db/enums.dart';
+import 'package:backbench/features/ingestion/decide/keyword_profile.dart';
+import 'package:backbench/features/ingestion/decide/sorting_pipeline.dart';
+import 'package:backbench/features/ingestion/rules/source_rules.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+
+import '../rules/rule_fixtures.dart';
+import 'decide_fixtures.dart';
+
+void main() {
+  late DecideFix f;
+  late SortContext ctx;
+  setUpAll(() {
+    tzdata.initializeTimeZones();
+    f = DecideFix.load();
+    ctx = f.ctx();
+  });
+
+  // 2026-12-14 is a Monday: 14 Mon, 15 Tue, 16 Wed, 17 Thu, 18 Fri, 19 Sat,
+  // 20 Sun.
+  SortOutcome one(
+    SortItem it, {
+    SortContext? c,
+    List<SortItem> more = const [],
+  }) => sortDay([it, ...more], c ?? ctx)[it.id]!;
+
+  List<String> topClasses(SortOutcome o) => [
+    for (final s in (o.debug['scores'] as List))
+      (s as Map)['classId'] as String,
+  ];
+
+  group('P1 / R-I4', () {
+    test('camera Mon 08:20, board label: auto BCSE305L, doc board, R-I4', () {
+      final o = one(
+        cam('a', istTime(14, 8, 20), labels: [lbl('Whiteboard', 0.9)]),
+      );
+      expect(o.status, MediaStatus.auto);
+      expect(o.decision.classId, f.id('BCSE305L'));
+      expect(o.decision.rule, 'R-I4');
+      expect(o.decision.source, AssignSource.time);
+      expect(o.docType, DocType.board);
+    });
+
+    test('same photo with 40+ chars of text passes R-D2.1 by text', () {
+      final o = one(cam('a', istTime(14, 8, 20), text: 'x' * 45));
+      expect(o.decision.rule, 'R-I4');
+    });
+
+    test('no study signal at all (no text, no label): Inbox with the time suggestion', () {
+      final o = one(cam('a', istTime(14, 8, 20)));
+      expect(o.status, MediaStatus.inbox);
+      expect(o.decision.suggested, f.id('BCSE305L'));
+      expect((o.debug['gate'] as Map)['allowed'], isFalse);
+    });
+
+    test(
+      'R-I4 needs the core window: early grace + board label stays Inbox',
+      () {
+        final o = one(
+          cam('a', istTime(14, 7, 55), labels: [lbl('Whiteboard', 0.9)]),
+        );
+        expect(o.status, MediaStatus.inbox);
+        expect(o.decision.suggested, f.id('BCSE305L'));
+      },
+    );
+  });
+
+  test(
+    'P2 camera Mon 08:55 no text: overlap -> Inbox [BCSE305L, BCSE301L]',
+    () {
+      final o = one(
+        cam('a', istTime(14, 8, 55), labels: [lbl('Whiteboard', 0.9)]),
+      );
+      expect(o.status, MediaStatus.inbox);
+      expect(o.decision.suggested, f.id('BCSE305L'));
+      expect(o.decision.second, f.id('BCSE301L'));
+    },
+  );
+
+  group('P3 camera Tue 14:30 in the merged L37+L38 block', () {
+    test('lab text + board label -> auto BCSE309P', () {
+      final o = one(
+        cam(
+          'a',
+          istTime(15, 14, 30),
+          text: 'Experiment 4 AES key expansion',
+          labels: [lbl('Whiteboard', 0.8)],
+          conf: 0.5,
+        ),
+      );
+      expect(o.status, MediaStatus.auto);
+      expect(o.decision.classId, f.id('BCSE309P'));
+    });
+
+    test('the spec text alone is only 30 chars: gate fails -> Inbox suggests BCSE309P', () {
+      final o = one(
+        cam('a', istTime(15, 14, 30), text: 'Experiment 4 AES key expansion'),
+      );
+      expect(o.status, MediaStatus.inbox);
+      expect(o.decision.suggested, f.id('BCSE309P'));
+    });
+  });
+
+  test(
+    'P4 screenshot Sun 22:10 BCSE318L quiz: auto, doc schedule, tag has_date',
+    () {
+      final o = one(
+        shot(
+          'a',
+          istTime(20, 22, 10),
+          'BCSE318L Data Privacy – Quiz 2 on 18 Nov, Module 3–4',
+        ),
+      );
+      expect(o.status, MediaStatus.auto);
+      expect(o.decision.classId, f.id('BCSE318L'));
+      expect(o.decision.rule, 'R-I3');
+      expect(o.docType, DocType.schedule);
+      expect(o.tags, contains('has_date'));
+      // the deadline suggestion (Quiz . 18 Nov) is M4
+    },
+  );
+
+  test('P5 WhatsApp Wed 23:00 penetration testing: content only, theory by default', () {
+    final o = one(
+      shot(
+        'a',
+        istTime(16, 23, 0),
+        'Penetration testing phases – reconnaissance, scanning',
+        source: IngestSource.whatsapp,
+        conf: 0.4,
+      ),
+    );
+    // s_title only (2 of 3 words * 1.2 = 0.8 < 1.5): R-I6 Inbox, no suggestion.
+    expect(o.status, MediaStatus.inbox);
+    expect(o.decision.rule, 'R-I6');
+    expect(topClasses(o).first, f.id('BCSE319L')); // not the lab (R-H9 step 4)
+    expect(o.tags, contains('ambiguous_lp'));
+    expect(
+      ((o.debug['scores'] as List).first as Map)['signals'],
+      contains('s_title'),
+    );
+  });
+
+  test('P6 CAT-1 timetable screenshot: general, doc schedule, 4 links', () {
+    final o = one(
+      shot(
+        'a',
+        istTime(17, 20, 0),
+        'CAT-1 exam timetable 14 Dec BCSE301L 15 Dec BCSE305L 16 Dec BCSE309L 17 Dec BCSE317L',
+      ),
+    );
+    expect(o.status, MediaStatus.general);
+    expect(o.decision.rule, 'R-I2');
+    expect(o.docType, DocType.schedule);
+    expect(o.decision.links.toSet(), {
+      f.id('BCSE301L'),
+      f.id('BCSE305L'),
+      f.id('BCSE309L'),
+      f.id('BCSE317L'),
+    });
+    expect(o.decision.classId, isNull);
+  });
+
+  test('P7 selfie Thu 10:05, face 30%, no text: ignored (R-F1)', () {
+    final o = one(cam('a', istTime(17, 10, 5), face: 0.3));
+    expect(o.status, MediaStatus.ignored);
+    expect((o.debug['study'] as Map)['rules'], ['R-F1']);
+  });
+
+  test('P8 meme "POV: CAT tomorrow": ignored (R-F7) despite CAT', () {
+    final o = one(shot('a', istTime(20, 21, 0), 'POV: CAT tomorrow'));
+    expect(o.status, MediaStatus.ignored);
+    expect((o.debug['study'] as Map)['rules'], ['R-F7']);
+  });
+
+  test('P9 "BCSE 3O1L ... rubric: DA 10 marks, Quiz 10 marks": repaired code, auto, rubric', () {
+    final o = one(
+      shot(
+        'a',
+        istTime(20, 21, 0),
+        'BCSE 3O1L Software Engineering rubric: DA 10 marks, Quiz 10 marks',
+      ),
+    );
+    expect(o.status, MediaStatus.auto);
+    expect(o.decision.classId, f.id('BCSE301L'));
+    expect(o.docType, DocType.rubric);
+    expect(o.tags, contains('has_marks'));
+  });
+
+  group('P10 camera Sat 10:00 (no class), embedded timers', () {
+    const text = 'Fourier transform of a signal, embedded timers and counters';
+    test('profile < 5 items: Inbox (title word only)', () {
+      final o = one(cam('a', istTime(19, 10, 0), text: text));
+      expect(o.status, MediaStatus.inbox);
+      expect(o.decision.rule, 'R-I6');
+    });
+
+    test('a 5-item BCSE305L profile makes keywords decide', () {
+      final profile = buildProfile([
+        for (var i = 0; i < 5; i++) 'FOURIER TRANSFORM SIGNAL EMBEDDED TIMERS COUNTERS INTERRUPT PERIPHERAL',
+      ]);
+      final c = f.ctx(profiles: {f.id('BCSE305L'): profile});
+      final o = one(cam('a', istTime(19, 10, 0), text: text), c: c);
+      expect(o.decision.classId ?? o.decision.suggested, f.id('BCSE305L'));
+      expect(
+        ((o.debug['scores'] as List).first as Map)['signals'],
+        contains('s_kw'),
+      );
+    });
+  });
+
+  test('P12 camera Fri 10:10 (BCSE305L) with text BCSE320L: R-I8 Inbox [305L, 320L]', () {
+    final o = one(
+      cam(
+        'a',
+        istTime(18, 10, 10),
+        text: 'BCSE320L web application security notes',
+        conf: 0.5,
+      ),
+    );
+    expect(o.status, MediaStatus.inbox);
+    expect(o.decision.rule, 'R-I8');
+    expect(o.decision.suggested, f.id('BCSE305L'));
+    expect(o.decision.second, f.id('BCSE320L'));
+  });
+
+  test('P12b the same conflict on a screenshot: the code wins', () {
+    final o = one(
+      shot('a', istTime(18, 10, 10), 'BCSE320L web application security notes'),
+    );
+    expect(o.decision.classId, f.id('BCSE320L'));
+  });
+
+  test('P13 "Software Engineering lab record submission next class": the lab (R-H9)', () {
+    final o = one(
+      shot(
+        'a',
+        istTime(20, 21, 0),
+        'Software Engineering lab record submission next class',
+      ),
+    );
+    expect(topClasses(o).first, f.id('BCSE301P'));
+    expect(o.tags, isNot(contains('ambiguous_lp')));
+    // s_title alone is 1.2 (< 1.5), so the Inbox shows no suggestion; the
+    // spec's "auto" would need a code or class id. "next class" deadline = M4.
+    expect(o.status, MediaStatus.inbox);
+    expect(o.docType, isNot(DocType.schedule));
+  });
+
+  group('P14 user move, then rescan', () {
+    test(
+      'a locked (user) photo gets no outcome and is context for the rest',
+      () {
+        final t = istTime(17, 21, 0);
+        final locked = cam(
+          'five',
+          t,
+          text: 'x' * 50,
+          locked: true,
+          lockedClassId: f.id('BCSE320L'),
+          byUser: true,
+        );
+        final neighbour = cam(
+          'n',
+          t.add(const Duration(minutes: 10)),
+          text: 'some words on the topic',
+        );
+        final out = sortDay([locked, neighbour], ctx);
+        expect(out.containsKey('five'), isFalse); // R-00
+        // R-H8 + R-H10: the neighbour now points at BCSE320L
+        final top = (out['n']!.debug['scores'] as List).first as Map;
+        expect(top['classId'], f.id('BCSE320L'));
+        expect(
+          (top['signals'] as Map).keys,
+          containsAll(['s_neighbor', 's_recent_user']),
+        );
+      },
+    );
+  });
+
+  test('P16 unknown course code BCSE302L only: ignored (R-I9)', () {
+    final o = one(
+      shot(
+        'a',
+        istTime(20, 21, 0),
+        'BCSE302L Compiler Design CAT-1 syllabus module 1',
+      ),
+    );
+    expect(o.status, MediaStatus.ignored);
+    expect(o.decision.rule, 'R-I9');
+  });
+
+  test(
+    'P16b an unknown code on a camera photo in a window stays in the Inbox',
+    () {
+      final o = one(
+        cam('a', istTime(14, 8, 20), text: 'BCSE302L compiler design'),
+      );
+      expect(o.status, MediaStatus.inbox);
+    },
+  );
+
+  test('P18 camera Mon 08:20, food label, no text: ignored (R-D2.2)', () {
+    final o = one(
+      cam(
+        'a',
+        istTime(14, 8, 20),
+        labels: [lbl('Food', 0.9), lbl('Dish', 0.8)],
+      ),
+    );
+    expect(o.status, MediaStatus.ignored);
+    expect(o.decision.rule, 'R-D2.2');
+  });
+
+  test('P20 Wed: 4 camera photos in class windows, all person/scenery: absent day, none filed', () {
+    final labels = [lbl('Person', 0.95), lbl('Selfie', 0.9)];
+    final items = [
+      cam('w1', istTime(16, 8, 10), labels: labels),
+      cam(
+        'w2',
+        istTime(16, 9, 10),
+        labels: [lbl('Sky', 0.95), lbl('Beach', 0.9)],
+      ),
+      cam('w3', istTime(16, 10, 10), labels: labels),
+      cam('w4', istTime(16, 16, 10), labels: [lbl('Sunset', 0.95)]),
+    ];
+    final out = sortDay(items, ctx);
+    for (final id in ['w1', 'w2', 'w3', 'w4']) {
+      expect(out[id]!.status, MediaStatus.ignored, reason: id);
+    }
+    expect((out['w1']!.debug['day'] as Map)['likelyAbsent'], isTrue);
+  });
+
+  test(
+    'P20b on an absent day a neutral photo is not time-filed either (R-D2.5)',
+    () {
+      final items = [
+        cam(
+          'w1',
+          istTime(16, 8, 10),
+          labels: [lbl('Person', 0.95), lbl('Selfie', 0.9)],
+        ),
+        cam('w2', istTime(16, 9, 10), labels: [lbl('Sky', 0.95)]),
+        cam('w3', istTime(16, 10, 10), labels: [lbl('Food', 0.95)]),
+        cam('w4', istTime(16, 10, 20), labels: [lbl('Whiteboard', 0.4)]),
+      ];
+      final o = sortDay(items, ctx)['w4']!;
+      expect(o.status, MediaStatus.inbox);
+      expect((o.debug['gate'] as Map)['rule'], 'R-D2.5');
+    },
+  );
+
+  test('P22 Fri C1 window: text slides confirm the lecture, a diagram-only photo is time-filed (R-D2.8)', () {
+    // The spec lists two photos; R-D2.8 needs 2 that pass R-D2.1, so the
+    // test has two slides + the diagram.
+    final slide =
+        'Information security: confidentiality, integrity and availability';
+    final items = [
+      cam(
+        's1',
+        istTime(18, 9, 5),
+        text: slide,
+        conf: 0.9,
+        labels: [lbl('Presentation', 0.8)],
+      ),
+      cam(
+        's2',
+        istTime(18, 9, 20),
+        text: '$slide goals',
+        conf: 0.9,
+        labels: [lbl('Presentation', 0.8)],
+      ),
+      cam('diagram', istTime(18, 9, 30), labels: [lbl('Whiteboard', 0.3)]),
+    ];
+    final out = sortDay(items, ctx);
+    for (final id in ['s1', 's2', 'diagram']) {
+      expect(out[id]!.status, MediaStatus.auto, reason: id);
+      expect(out[id]!.decision.classId, f.id('BCSE317L'), reason: id);
+    }
+    expect(out['diagram']!.decision.rule, 'R-I4');
+    expect((out['diagram']!.debug['gate'] as Map)['rule'], 'R-D2.8');
+  });
+
+  test('section N: a re-imported photo that would be ignored goes to the Inbox instead', () {
+    final it = SortItem(
+      id: 'a',
+      takenAt: istTime(19, 10, 0),
+      source: IngestSource.screenshot,
+      ocrText: '',
+      keepInInbox: true,
+    );
+    expect(one(it).status, MediaStatus.inbox);
+  });
+
+  test('photos never read and outside a class window are skipped (nothing to decide)', () {
+    final it = SortItem(
+      id: 'a',
+      takenAt: istTime(19, 10, 0),
+      source: IngestSource.screenshot,
+    );
+    expect(sortDay([it], ctx), isEmpty);
+    // ... but a camera photo in a window is decidable without OCR (R-F3).
+    final c = SortItem(
+      id: 'b',
+      takenAt: istTime(14, 8, 20),
+      source: IngestSource.camera,
+    );
+    expect(sortDay([c], ctx)['b']!.status, MediaStatus.inbox);
+  });
+}
