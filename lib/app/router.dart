@@ -11,6 +11,8 @@ import '../features/subjects/ui/subject_screen.dart';
 import '../features/subjects/ui/subjects_screen.dart';
 import '../features/onboarding/ui/consent_screen.dart';
 import '../features/settings/ui/folders_screen.dart';
+import '../features/deadlines/ui/deadline_detail_screen.dart';
+import '../features/deadlines/ui/deadlines_screen.dart';
 import '../features/deadlines/ui/reminders_screen.dart';
 import '../features/settings/ui/exam_dates_screen.dart';
 import '../features/settings/ui/holidays_screen.dart';
@@ -84,6 +86,17 @@ final routerProvider = Provider<GoRouter>((ref) {
               ? state.extra! as List<String>
               : null,
         ),
+      ),
+      GoRoute(
+        path: '/deadlines',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const DeadlinesScreen(),
+      ),
+      GoRoute(
+        path: '/deadline/:id',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) =>
+            DeadlineDetailScreen(id: int.parse(state.pathParameters['id']!)),
       ),
       GoRoute(
         path: '/search',

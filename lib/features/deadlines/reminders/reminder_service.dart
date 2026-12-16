@@ -23,6 +23,17 @@ Future<ReminderSettings> loadReminderSettings(AppKvStore kv) async {
   );
 }
 
+/// Reminder offsets a new deadline gets by default: the two standard ones
+/// when reminders are enabled in Settings, else none.
+Future<List<int>> defaultRemindersFor(
+  AppKvStore kv,
+  DateTime dueAt,
+  bool allDay,
+) async {
+  final s = await loadReminderSettings(kv);
+  return s.enabled ? defaultReminderOffsets(dueAt, allDay, s) : const [];
+}
+
 Future<void> saveReminderSettings(AppKvStore kv, ReminderSettings s) async {
   await kv.setString(kRemindersEnabledKey, s.enabled.toString());
   await kv.setString(kReminderEveningKey, s.eveningMin.toString());

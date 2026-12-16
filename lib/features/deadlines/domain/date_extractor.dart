@@ -132,7 +132,9 @@ List<DeadlineSuggestion> extractDeadlines(
           minutes: minutes,
           title: title,
           courseCode: code,
-          classId: ctx,
+          // A course code above wins; else the subject the line names
+          // ("Data privacy quiz 1 on 23rd dec" -> Data Privacy).
+          classId: ctx ?? sc.inferredClassId,
           lineIndex: i,
         ),
       );

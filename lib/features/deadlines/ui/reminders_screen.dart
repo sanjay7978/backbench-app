@@ -137,16 +137,9 @@ class _BackgroundHintCard extends ConsumerWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Your phone may block reminders',
-              style: theme.textTheme.titleMedium,
-            ),
+            Text(kBackgroundHintTitle, style: theme.textTheme.titleMedium),
             const SizedBox(height: 8),
-            Text(
-              'To save battery, your phone can stop Backbench in the '
-              'background and drop its reminders. Allow it to run in the '
-              'background:',
-            ),
+            const Text(kBackgroundHintBody),
             const SizedBox(height: 8),
             Text(backgroundSettingSteps(brand)),
             Row(

@@ -16,6 +16,12 @@ const _strictBrands = {
 bool brandBlocksReminders(String manufacturer) =>
     _strictBrands.contains(manufacturer.trim().toLowerCase());
 
+/// Shared by the Reminders card and the first-reminder dialog.
+const kBackgroundHintTitle = 'Your phone may block reminders';
+const kBackgroundHintBody =
+    'To save battery, your phone can stop Backbench in the background and '
+    'drop its reminders. Allow it to run in the background:';
+
 /// Where to find the setting, in the phone's own words where we know them.
 String backgroundSettingSteps(String manufacturer) {
   final b = manufacturer.trim().toLowerCase();
@@ -55,7 +61,6 @@ const kBackgroundHintDoneKey = 'background_hint_done';
 
 /// The phone's brand if the "allow background activity" hint should be
 /// shown (strict brand and not yet confirmed by the user), else null.
-/// M4c: also show it once when the first reminder is set.
 final backgroundHintProvider = FutureProvider<String?>((ref) async {
   try {
     final brand = await ref.watch(deviceInfoProvider).manufacturer();

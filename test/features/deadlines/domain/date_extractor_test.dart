@@ -142,4 +142,19 @@ Lab exam: 20-03-2027
     expect(r.single.date, d(2027, 2, 9));
     expect(r.single.kind, DeadlineKind.lab);
   });
+
+  test('subject named by title only (seen on device)', () {
+    final r = ex('Data privacy quiz 1 on 23rd dec');
+    expect(r, hasLength(1));
+    expect(r.single.kind, DeadlineKind.quiz);
+    expect(r.single.date, d(2026, 12, 23));
+    expect(r.single.courseCode, isNull);
+    expect(r.single.classId, 'VL2026270501749');
+  });
+
+  test('no subject in the text gives no class', () {
+    final r = ex('Quiz 1 on 23rd dec');
+    expect(r, hasLength(1));
+    expect(r.single.classId, isNull);
+  });
 }

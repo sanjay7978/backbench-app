@@ -31,6 +31,19 @@ class DeadlineDraft {
 
   /// Minutes before [dueAt] at which to remind (may be negative).
   final List<int> reminders;
+
+  /// Prefill for editing an existing deadline.
+  factory DeadlineDraft.fromRow(Deadline d) => DeadlineDraft(
+    classId: d.classId,
+    kind: d.kind,
+    title: d.title,
+    note: d.note,
+    dueAt: d.dueAt,
+    allDay: d.allDay,
+    source: d.source,
+    sourceMediaId: d.sourceMediaId,
+    reminders: d.reminders,
+  );
 }
 
 /// A deleted deadline, kept so the UI can offer Undo.
@@ -99,6 +112,10 @@ class DeadlinesRepository {
     _db.deadlines,
   )..where((t) => t.id.equals(id))).getSingleOrNull();
 
+  Stream<Deadline?> watchById(int id) => (_db.select(
+    _db.deadlines,
+  )..where((t) => t.id.equals(id))).watchSingleOrNull();
+
   /// Stores the notification ids we scheduled (used by the reminder service).
   Future<void> setNotificationIds(int id, List<int> ids) =>
       (_db.update(_db.deadlines)..where((t) => t.id.equals(id))).write(
@@ -165,6 +182,14 @@ class DeadlinesRepository {
     if (limit != null) q.limit(limit);
     return q.watch();
   }
+
+  /// Every deadline (done and past too), soonest first.
+  Stream<List<Deadline>> watchAll() =>
+      (_db.select(_db.deadlines)..orderBy([
+            (t) => OrderingTerm.asc(t.dueAt),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
+          .watch();
 
   /// Everything of these classes, including done and past ones.
   Stream<List<Deadline>> watchForClasses(Set<String> classIds) =>
