@@ -16,6 +16,9 @@ import 'content_analyzer.dart';
 
 class MlKitContentAnalyzer implements ContentAnalyzer {
   // Created once; each holds a native object, so we close them in dispose().
+  // The ML Kit clients are thread-safe and the plugin queues each
+  // processImage call on its own task, so the scanner's 3 parallel workers
+  // share this one instance.
   final _text = TextRecognizer(script: TextRecognitionScript.latin);
   final _labeler = ImageLabeler(
     options: ImageLabelerOptions(
@@ -28,6 +31,7 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
 
   @override
   Future<ContentResult> analyze(String filePath) async {
+    final sw = Stopwatch()..start();
     final input = InputImage.fromFilePath(filePath);
     // Cheap: reads only the header, no pixel decode. (EXIF rotation is not
     // applied, but the face ratio below is a ratio of areas so it is safe.)
@@ -38,9 +42,19 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
     final w = desc.width, h = desc.height;
     desc.dispose();
 
-    final text = await _text.processImage(input);
+    final tDecode = sw.elapsedMilliseconds;
+
+    // Order: labeling (cheap) -> OCR -> faces only if R-F1 needs them.
     final labels = await _labeler.processImage(input);
-    final faces = await _faces.processImage(input);
+    final tLabel = sw.elapsedMilliseconds;
+    final text = await _text.processImage(input);
+    final tOcr = sw.elapsedMilliseconds;
+    final labelResults = [
+      for (final l in labels) ImageLabelResult(l.label, l.confidence),
+    ];
+    final runFaces = shouldRunFaceDetection(labelResults, text.text);
+    final faces = runFaces ? await _faces.processImage(input) : const <Face>[];
+    final tFace = sw.elapsedMilliseconds;
 
     final confs = <double>[];
     for (final b in text.blocks) {
@@ -73,10 +87,21 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
       ocrConf: confs.isEmpty
           ? null
           : confs.reduce((a, b) => a + b) / confs.length,
-      labels: [for (final l in labels) ImageLabelResult(l.label, l.confidence)],
-      faceRatio: w * h == 0 ? 0 : (biggest / (w * h)).clamp(0.0, 1.0),
+      labels: labelResults,
+      // null = detection skipped (not needed), see ContentResult.faceRatio.
+      faceRatio: !runFaces
+          ? null
+          : w * h == 0
+          ? 0
+          : (biggest / (w * h)).clamp(0.0, 1.0),
       imageWidth: w,
       imageHeight: h,
+      timings: ReadTimings(
+        decodeMs: tDecode,
+        labelMs: tLabel - tDecode,
+        ocrMs: tOcr - tLabel,
+        faceMs: tFace - tOcr,
+      ),
     );
   }
 

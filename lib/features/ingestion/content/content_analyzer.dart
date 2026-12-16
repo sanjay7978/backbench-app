@@ -3,6 +3,8 @@
 // mlkit_content_analyzer.dart (the only file that imports the plugins), so
 // iOS (Apple Vision) or MobileCLIP can replace it later.
 
+import '../ingestion_config.dart';
+
 /// Axis-aligned box in image pixels.
 class BoundingBox {
   const BoundingBox(this.left, this.top, this.right, this.bottom);
@@ -34,6 +36,7 @@ class ContentResult {
     this.faceRatio = 0,
     this.imageWidth,
     this.imageHeight,
+    this.timings = const ReadTimings(),
   });
 
   final String ocrText;
@@ -43,10 +46,44 @@ class ContentResult {
   final double? ocrConf;
   final List<ImageLabelResult> labels;
 
-  /// Largest face area / image area (0 = no face).
-  final double faceRatio;
+  /// Largest face area / image area (0 = no face). **null = face detection
+  /// was skipped as not needed** (R-F1 gate); treat it as "no dominant face".
+  final double? faceRatio;
   final int? imageWidth;
   final int? imageHeight;
+
+  /// Where the time went (for the phase-3 timing log).
+  final ReadTimings timings;
+}
+
+/// Milliseconds spent per step of reading one photo. `decodeMs` is image
+/// decode/size lookup; the scanner adds the gallery downscale time itself.
+class ReadTimings {
+  const ReadTimings({
+    this.decodeMs = 0,
+    this.labelMs = 0,
+    this.ocrMs = 0,
+    this.faceMs = 0,
+  });
+  final int decodeMs, labelMs, ocrMs, faceMs;
+}
+
+/// R-F1 gate: is face detection worth running? Yes when a person-group label
+/// (see [IngestionConfig.labelHints]) has confidence >= 0.3, or when the OCR
+/// text is shorter than the R-F1 "keep" threshold (150 chars), because only
+/// then can a face change the decision. A text-heavy photo with no person
+/// label skips it.
+bool shouldRunFaceDetection(List<ImageLabelResult> labels, String ocrText) {
+  if (ocrText.length < IngestionConfig.faceKeepMinChars) return true;
+  for (final l in labels) {
+    final hint = IngestionConfig.labelHints[l.label.toLowerCase()];
+    if (hint != null &&
+        hint.$1 == 'person' &&
+        l.conf >= IngestionConfig.faceGateMinLabelConf) {
+      return true;
+    }
+  }
+  return false;
 }
 
 abstract class ContentAnalyzer {

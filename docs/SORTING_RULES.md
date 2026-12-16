@@ -182,7 +182,7 @@ v1 = heuristics. v2 = MobileCLIP zero-shot behind the same interface `StudyMater
 
 | ID | rule | result |
 |---|---|---|
-| R-F1 | ML Kit face detection: a face covers > 8% of the image | `person` → `ignored` (unless OCR text ≥ 150 chars, e.g. photo of faculty in front of a full board → keep) |
+| R-F1 | ML Kit face detection: a face covers > 8% of the image | `person` → `ignored` (unless OCR text ≥ 150 chars, e.g. photo of faculty in front of a full board → keep). **Gate:** detection runs only if a person-group label has conf >= 0.3 or OCR text < 150 chars; otherwise `faceRatio` is stored as null (tag `face_skipped`), meaning "not needed" = no dominant face. |
 | R-F2 | OCR text ≥ 40 characters **or** ≥ 4 lines | likely study material |
 | R-F3 | camera photo inside a core window with little text (< 40 chars) | still keep as `board` candidate — diagrams and handwriting give little OCR text |
 | R-F4 | camera photo, no session window, < 40 chars, no academic keyword | `ignored` |

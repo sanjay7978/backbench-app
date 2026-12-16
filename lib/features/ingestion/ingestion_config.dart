@@ -125,6 +125,21 @@ abstract final class IngestionConfig {
   /// Photos read (OCR + labels + faces) per batch.
   static const contentBatchSize = 10;
 
+  /// Photos read at the same time (small worker pool; DB writes stay serial).
+  static const readConcurrency = 3;
+
+  /// Photos are downscaled to this long side before ML Kit sees them (a
+  /// 12 MP original costs seconds to decode; 1600 px is plenty for OCR).
+  static const readMaxSide = 1600;
+
+  /// Print per-batch and end-of-phase reading timings, also in release builds
+  /// (via `print`), so a real phone can report where the time goes.
+  static const logTimings = true;
+
+  /// R-F1 gating: face detection only runs when a person-group label has at
+  /// least this confidence (or OCR text is below [faceKeepMinChars]).
+  static const faceGateMinLabelConf = 0.3;
+
   /// A photo whose reading throws is retried on this many later scans, then
   /// left alone (tag `read_failed`) so a corrupt file cannot loop forever.
   static const contentMaxAttempts = 3;

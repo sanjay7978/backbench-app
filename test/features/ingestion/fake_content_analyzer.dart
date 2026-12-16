@@ -8,7 +8,7 @@ class FakeContentAnalyzer implements ContentAnalyzer {
   final List<String> calls = [];
   bool disposed = false;
 
-  ContentResult fallback = const ContentResult(ocrText: '');
+  ContentResult fallback = const ContentResult(ocrText: '', faceRatio: null);
 
   @override
   Future<ContentResult> analyze(String filePath) async {

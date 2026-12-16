@@ -220,4 +220,21 @@ class FakeGallerySource implements GallerySource {
   @override
   Future<String?> filePath(String id) async =>
       assets.any((a) => a.id == id) ? '/fake/$id.jpg' : null;
+
+  /// Calls to [analysisImagePath]: (id, maxSide, slot).
+  final List<(String, int, int)> analysisCalls = [];
+  bool analysisDisposed = false;
+
+  @override
+  Future<String?> analysisImagePath(
+    String id, {
+    int maxSide = 1600,
+    int slot = 0,
+  }) async {
+    analysisCalls.add((id, maxSide, slot));
+    return filePath(id); // same fake path: "downscaled" = original
+  }
+
+  @override
+  Future<void> disposeAnalysisFiles() async => analysisDisposed = true;
 }

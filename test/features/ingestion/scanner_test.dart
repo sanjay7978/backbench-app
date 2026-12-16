@@ -998,5 +998,82 @@ void main() {
       expect(reading.last.processed, reading.last.total);
       expect(reading.last.total, 3);
     });
+
+    group('concurrent reading (readConcurrency)', () {
+      late FakeGallerySource many;
+      late _SlowAnalyzer slow;
+      late Scanner pooled;
+      const n = 23;
+
+      setUp(() {
+        many = FakeGallerySource([
+          for (var i = 0; i < n; i++)
+            screenshot('s$i', istAt(12, 10, 10, 0, i)),
+        ]);
+        slow = _SlowAnalyzer();
+        pooled = Scanner(
+          gallery: many,
+          db: db,
+          repo: repo,
+          timetable: timetable,
+          clock: () => DateTime.utc(2026, 12, 16, 6),
+          analyzer: slow,
+        );
+      });
+
+      test(
+        'reads each photo once, 3 at a time, saves all, survives a failure',
+        () async {
+          slow.failing.add('/fake/s7.jpg');
+          await run(pooled.fullScan());
+          expect(slow.calls.toSet().length, n);
+          expect(slow.calls.length, n); // exactly once each
+          expect(slow.maxInFlight, IngestionConfig.readConcurrency);
+          // every call went through the downscale hook with the config size
+          expect(many.analysisCalls.length, n);
+          expect(
+            many.analysisCalls.every(
+              (c) => c.$2 == IngestionConfig.readMaxSide,
+            ),
+            isTrue,
+          );
+          expect(many.analysisCalls.map((c) => c.$3).toSet(), {0, 1, 2});
+          expect(many.analysisDisposed, isTrue);
+          final m = await byId();
+          final read = m.values.where((r) => r.ocrText != null).length;
+          expect(read, n - 1);
+          expect(m['s7']!.tags, contains('read_fail_1'));
+          // skipped face detection is stored as null + tag
+          expect(m['s0']!.faceRatio, isNull);
+          expect(m['s0']!.tags, contains(faceSkippedTag));
+        },
+      );
+
+      test('cancelling stops after the current batch', () async {
+        await for (final p in pooled.fullScan()) {
+          if (p.phase == ScanPhase.reading && p.processed > 0) break;
+        }
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+        expect(slow.calls.length, IngestionConfig.contentBatchSize);
+        expect(slow.inFlight, 0);
+      });
+    });
   });
+}
+
+/// Slow fake analyser that tracks how many reads overlap.
+class _SlowAnalyzer extends FakeContentAnalyzer {
+  int inFlight = 0, maxInFlight = 0;
+
+  @override
+  Future<ContentResult> analyze(String filePath) async {
+    inFlight++;
+    if (inFlight > maxInFlight) maxInFlight = inFlight;
+    try {
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      return await super.analyze(filePath);
+    } finally {
+      inFlight--;
+    }
+  }
 }

@@ -52,4 +52,18 @@ abstract class GallerySource {
   /// Local file path the content analysers (OCR, labels) can read, or null
   /// if the asset is gone. May be a cached copy, so never write to it.
   Future<String?> filePath(String id);
+
+  /// Path of an image for ML reading whose long side is at most [maxSide]
+  /// (a downscaled JPEG in a reusable temp file, one per [slot], overwritten
+  /// by the next call with the same slot). Returns the original path when it
+  /// is already small, and falls back to it on failure. Null if the asset is
+  /// gone. Never write to the file.
+  Future<String?> analysisImagePath(
+    String id, {
+    int maxSide = 1600,
+    int slot = 0,
+  });
+
+  /// Deletes temp files made by [analysisImagePath].
+  Future<void> disposeAnalysisFiles();
 }

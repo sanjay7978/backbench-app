@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../model/gallery_asset.dart';
@@ -170,6 +173,53 @@ class PhotoManagerSource implements GallerySource {
   Future<String?> filePath(String id) async {
     final e = await AssetEntity.fromId(id);
     return (await e?.file)?.path;
+  }
+
+  final _slotFiles = <int, File>{};
+
+  @override
+  Future<String?> analysisImagePath(
+    String id, {
+    int maxSide = 1600,
+    int slot = 0,
+  }) async {
+    final e = await AssetEntity.fromId(id);
+    if (e == null) return null;
+    final original = (await e.file)?.path;
+    try {
+      final w = e.orientatedWidth, h = e.orientatedHeight;
+      if (w <= 0 || h <= 0 || (w <= maxSide && h <= maxSide)) return original;
+      final scale = maxSide / (w > h ? w : h);
+      final size = ThumbnailSize(
+        (w * scale).round().clamp(1, maxSide),
+        (h * scale).round().clamp(1, maxSide),
+      );
+      final bytes = await e.thumbnailDataWithOption(
+        ThumbnailOption(size: size, format: ThumbnailFormat.jpeg, quality: 90),
+      );
+      if (bytes == null || bytes.isEmpty) return original;
+      var f = _slotFiles[slot];
+      if (f == null) {
+        final dir = await getTemporaryDirectory();
+        f = File('${dir.path}/bb_read_slot$slot.jpg');
+        _slotFiles[slot] = f;
+      }
+      await f.writeAsBytes(bytes, flush: false);
+      return f.path;
+    } catch (err) {
+      debugPrint('analysisImagePath($id) failed, using original: $err');
+      return original;
+    }
+  }
+
+  @override
+  Future<void> disposeAnalysisFiles() async {
+    for (final f in _slotFiles.values) {
+      try {
+        if (await f.exists()) await f.delete();
+      } catch (_) {}
+    }
+    _slotFiles.clear();
   }
 }
 

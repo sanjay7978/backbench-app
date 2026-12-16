@@ -620,39 +620,90 @@ class Scanner {
     );
     if (ids.isEmpty) return;
     final sw = Stopwatch()..start();
-    var done = 0, ok = 0;
+    var done = 0, ok = 0, facesRun = 0;
+    // Summed per step over the current batch / whole phase (ms).
+    var bDown = 0, bDec = 0, bLab = 0, bOcr = 0, bFace = 0, bN = 0;
     yield (0, ids.length);
-    for (var i = 0; i < ids.length; i += IngestionConfig.contentBatchSize) {
-      final batch = ids.skip(i).take(IngestionConfig.contentBatchSize);
-      for (final id in batch) {
-        final t0 = sw.elapsedMilliseconds;
-        try {
-          final path = await gallery.filePath(id);
-          if (path != null) {
-            await _storeContent(id, await a.analyze(path));
-            ok++;
-            if (kDebugMode) {
-              debugPrint(
-                'Scan phase 3: read $id in ${sw.elapsedMilliseconds - t0} ms',
+    try {
+      for (var i = 0; i < ids.length; i += IngestionConfig.contentBatchSize) {
+        final batch = ids
+            .skip(i)
+            .take(IngestionConfig.contentBatchSize)
+            .toList();
+        // Small worker pool: each slot takes the next id until none is left.
+        // (Dart is single-threaded, so `next++` needs no lock; drift queues
+        // the DB writes, so they stay serialized.) Each slot has its own
+        // downscaled temp file.
+        var next = 0;
+        Future<void> worker(int slot) async {
+          while (next < batch.length) {
+            final id = batch[next++];
+            try {
+              final t0 = sw.elapsedMilliseconds;
+              final path = await gallery.analysisImagePath(
+                id,
+                maxSide: IngestionConfig.readMaxSide,
+                slot: slot,
+              );
+              final down = sw.elapsedMilliseconds - t0;
+              if (path != null) {
+                final c = await a.analyze(path);
+                await _storeContent(id, c);
+                ok++;
+                bN++;
+                bDown += down;
+                bDec += c.timings.decodeMs;
+                bLab += c.timings.labelMs;
+                bOcr += c.timings.ocrMs;
+                bFace += c.timings.faceMs;
+                if (c.faceRatio != null) facesRun++;
+              }
+            } catch (e) {
+              debugPrint('Reading photo $id failed: $e');
+              await repo.recordReadFailure(
+                id,
+                IngestionConfig.contentMaxAttempts,
               );
             }
+            done++;
           }
-        } catch (e) {
-          debugPrint('Reading photo $id failed: $e');
-          await repo.recordReadFailure(id, IngestionConfig.contentMaxAttempts);
         }
-        done++;
-        // ML Kit runs natively; still give the UI a turn between photos.
+
+        await Future.wait([
+          for (var w = 0; w < IngestionConfig.readConcurrency; w++) worker(w),
+        ]);
+        if (bN > 0) {
+          _logTiming(
+            'Scan phase 3 batch: $bN photos, avg ms/photo: '
+            'decode+downscale ${((bDown + bDec) / bN).round()}, '
+            'labeling ${(bLab / bN).round()}, OCR ${(bOcr / bN).round()}, '
+            'faces ${(bFace / bN).round()}',
+          );
+        }
+        bDown = bDec = bLab = bOcr = bFace = bN = 0;
+        yield (done, ids.length);
+        // ML Kit runs natively; still give the UI a turn between batches.
         await Future<void>.delayed(Duration.zero);
       }
-      yield (done, ids.length);
+    } finally {
+      await gallery.disposeAnalysisFiles();
     }
+    final secs = sw.elapsedMilliseconds / 1000;
+    _logTiming(
+      'Read $ok photos in ${secs.toStringAsFixed(1)} s '
+      '(${ok == 0 ? 0 : (sw.elapsedMilliseconds / ok).round()} ms/photo, '
+      'faces run on ${ok == 0 ? 0 : (100 * facesRun / ok).round()}%)',
+    );
+  }
+
+  /// Timing lines: debugPrint in debug, plain `print` otherwise when
+  /// [IngestionConfig.logTimings] is on (so release builds report too).
+  void _logTiming(String line) {
     if (kDebugMode) {
-      debugPrint(
-        'Scan phase 3 (reading): $ok/${ids.length} photos in '
-        '${sw.elapsedMilliseconds} ms '
-        '(${(sw.elapsedMilliseconds / ids.length).toStringAsFixed(0)} ms each)',
-      );
+      debugPrint(line);
+    } else if (IngestionConfig.logTimings) {
+      // ignore: avoid_print
+      print(line);
     }
   }
 
@@ -678,7 +729,7 @@ class Scanner {
       labelsJson: jsonEncode([
         for (final l in c.labels) {'label': l.label, 'conf': l.conf},
       ]),
-      faceRatio: c.faceRatio,
+      faceRatio: c.faceRatio, // null = face detection skipped
       textNorm: normalizeText(c.ocrText).upper,
       visualType: hint.visualType,
       visualConf: hint.visualType == null ? null : hint.conf,

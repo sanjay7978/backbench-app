@@ -873,7 +873,7 @@ class IngestionRepository {
     required String? ocrBlocksJson,
     required double? ocrConf,
     required String? labelsJson,
-    required double faceRatio,
+    required double? faceRatio,
     required String textNorm,
     required String? visualType,
     required double? visualConf,
@@ -908,7 +908,12 @@ class IngestionRepository {
         // A success clears earlier failure counts.
         tags: Value([
           for (final t in row.tags)
-            if (!t.startsWith(readFailTagPrefix) && t != readFailedTag) t,
+            if (!t.startsWith(readFailTagPrefix) &&
+                t != readFailedTag &&
+                t != faceSkippedTag)
+              t,
+          // null faceRatio = face detection skipped as not needed (R-F1).
+          if (faceRatio == null) faceSkippedTag,
         ]),
       ),
     );
@@ -1046,6 +1051,9 @@ const qualityIgnoreTags = {'R-E1', 'R-E3'};
 /// Tags phase 3 puts on a photo it could not read.
 const readFailTagPrefix = 'read_fail_';
 const readFailedTag = 'read_failed';
+
+/// Phase 3 skipped face detection (R-F1 gate); faceRatio is null.
+const faceSkippedTag = 'face_skipped';
 
 /// Markers around the matched words in [SearchHit.snippet] (the UI turns
 /// them into bold). Private-use characters never occur in OCR text.
