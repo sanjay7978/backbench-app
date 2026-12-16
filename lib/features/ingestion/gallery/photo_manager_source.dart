@@ -115,6 +115,20 @@ class PhotoManagerSource implements GallerySource {
     final e = await AssetEntity.fromId(id);
     return e?.thumbnailDataWithSize(ThumbnailSize.square(size));
   }
+
+  @override
+  Future<Uint8List?> fullImage(String id) async {
+    final e = await AssetEntity.fromId(id);
+    if (e == null) return null;
+    try {
+      final bytes = await e.originBytes;
+      if (bytes != null) return bytes;
+    } catch (err) {
+      // Some formats can't be read raw; fall through to a big thumbnail.
+      debugPrint('originBytes($id) failed: $err');
+    }
+    return e.thumbnailDataWithSize(const ThumbnailSize.square(2048));
+  }
 }
 
 /// Override in tests with a fake source.

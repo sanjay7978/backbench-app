@@ -5,8 +5,10 @@ import '../../core/db/enums.dart';
 
 /// Database access for scanned media and the assignment log.
 class IngestionRepository {
-  IngestionRepository(this._db);
+  IngestionRepository(this._db, {DateTime Function()? clock})
+    : _now = clock ?? DateTime.now;
   final AppDatabase _db;
+  final DateTime Function() _now;
 
   /// Runs [action] as one all-or-nothing database transaction.
   Future<T> inTransaction<T>(Future<T> Function() action) =>
@@ -56,7 +58,7 @@ class IngestionRepository {
     )..where((m) => m.assetId.equals(id))).write(update);
   }
 
-  Future<void> logEvent({
+  Future<int> logEvent({
     required String assetId,
     String? fromClassId,
     String? toClassId,
@@ -126,4 +128,179 @@ class IngestionRepository {
             )
             ..orderBy([(m) => OrderingTerm.desc(m.takenAt)]))
           .watch();
+
+  /// Auto-filed photos of several classes (e.g. theory + lab of one course),
+  /// newest first (live).
+  Stream<List<MediaItem>> watchMediaForClasses(Iterable<String> classIds) =>
+      (_db.select(_db.mediaItems)
+            ..where(
+              (m) =>
+                  m.classId.isIn(classIds.toList()) &
+                  m.status.equals(MediaStatus.auto.name),
+            )
+            ..orderBy([(m) => OrderingTerm.desc(m.takenAt)]))
+          .watch();
+
+  /// Inbox items, newest first (live).
+  Stream<List<MediaItem>> watchInbox() =>
+      (_db.select(_db.mediaItems)
+            ..where((m) => m.status.equals(MediaStatus.inbox.name))
+            ..orderBy([(m) => OrderingTerm.desc(m.takenAt)]))
+          .watch();
+
+  /// One row (live); null once it is deleted.
+  Stream<MediaItem?> watchMedia(String assetId) => (_db.select(
+    _db.mediaItems,
+  )..where((m) => m.assetId.equals(assetId))).watchSingleOrNull();
+
+  /// Auto-filed photo count per class id (live).
+  Stream<Map<String, int>> watchAutoCountsByClass() {
+    final count = _db.mediaItems.assetId.count();
+    final q = _db.selectOnly(_db.mediaItems)
+      ..addColumns([_db.mediaItems.classId, count])
+      ..where(
+        _db.mediaItems.status.equals(MediaStatus.auto.name) &
+            _db.mediaItems.classId.isNotNull(),
+      )
+      ..groupBy([_db.mediaItems.classId]);
+    return q.watch().map(
+      (rows) => {
+        for (final r in rows) r.read(_db.mediaItems.classId)!: r.read(count)!,
+      },
+    );
+  }
+
+  /// User action: file [ids] under [classId]. Also suggests [classId] for
+  /// other inbox items taken within [suggestionWindow] of any of them.
+  /// Returns a snapshot for [undo].
+  Future<UndoSnapshot> assignToClass(Iterable<String> ids, String classId) =>
+      _db.transaction(() async {
+        final rows = (await mediaByIds(ids)).values.toList();
+        final at = _now().toUtc();
+        final snapshot = <MediaItem>[...rows];
+        final events = <int>[];
+
+        for (final r in rows) {
+          await _updateRow(
+            r.assetId,
+            MediaItemsCompanion(
+              classId: Value(classId),
+              suggestedClassId: const Value(null),
+              status: const Value(MediaStatus.auto),
+              userCorrected: const Value(true),
+              assignSource: const Value(AssignSource.user),
+              assignConfidence: const Value(1.0),
+            ),
+          );
+          events.add(
+            await logEvent(
+              assetId: r.assetId,
+              fromClassId: r.classId ?? r.suggestedClassId,
+              toClassId: classId,
+              source: AssignSource.user,
+              at: at,
+            ),
+          );
+        }
+
+        // Suggestion propagation: photos taken around the same time probably
+        // belong to the same class. Status stays inbox: the user still decides.
+        final times = [for (final r in rows) ?r.takenAt];
+        if (times.isNotEmpty) {
+          final lo = times.reduce((a, b) => a.isBefore(b) ? a : b);
+          final hi = times.reduce((a, b) => a.isAfter(b) ? a : b);
+          final taken = {for (final r in rows) r.assetId};
+          final candidates =
+              await (_db.select(_db.mediaItems)..where(
+                    (m) =>
+                        m.status.equals(MediaStatus.inbox.name) &
+                        m.takenAt.isBetweenValues(
+                          lo.subtract(suggestionWindow),
+                          hi.add(suggestionWindow),
+                        ),
+                  ))
+                  .get();
+          for (final c in candidates) {
+            final t = c.takenAt;
+            if (t == null || taken.contains(c.assetId)) continue;
+            if (c.suggestedClassId == classId) continue;
+            final near = times.any(
+              (x) => x.difference(t).abs() <= suggestionWindow,
+            );
+            if (!near) continue;
+            snapshot.add(c);
+            await _updateRow(
+              c.assetId,
+              MediaItemsCompanion(suggestedClassId: Value(classId)),
+            );
+          }
+        }
+        return UndoSnapshot(snapshot, events);
+      });
+
+  /// User action: hide [ids] from the app (the gallery photo is untouched).
+  Future<UndoSnapshot> ignore(Iterable<String> ids) =>
+      _db.transaction(() async {
+        final rows = (await mediaByIds(ids)).values.toList();
+        final at = _now().toUtc();
+        final events = <int>[];
+        for (final r in rows) {
+          await _updateRow(
+            r.assetId,
+            const MediaItemsCompanion(
+              classId: Value(null),
+              suggestedClassId: Value(null),
+              status: Value(MediaStatus.ignored),
+              userCorrected: Value(true),
+              assignSource: Value(AssignSource.user),
+            ),
+          );
+          events.add(
+            await logEvent(
+              assetId: r.assetId,
+              fromClassId: r.classId ?? r.suggestedClassId,
+              source: AssignSource.user,
+              at: at,
+            ),
+          );
+        }
+        return UndoSnapshot(rows, events);
+      });
+
+  /// Reverts a user action: restores the rows and drops its log events.
+  Future<void> undo(UndoSnapshot s) => _db.transaction(() async {
+    for (final r in s.rows) {
+      await _updateRow(
+        r.assetId,
+        MediaItemsCompanion(
+          classId: Value(r.classId),
+          suggestedClassId: Value(r.suggestedClassId),
+          status: Value(r.status),
+          userCorrected: Value(r.userCorrected),
+          assignSource: Value(r.assignSource),
+          assignConfidence: Value(r.assignConfidence),
+        ),
+      );
+    }
+    await (_db.delete(
+      _db.assignmentEvents,
+    )..where((e) => e.id.isIn(s.eventIds))).go();
+  });
+
+  Future<void> _updateRow(String assetId, MediaItemsCompanion c) => (_db.update(
+    _db.mediaItems,
+  )..where((m) => m.assetId.equals(assetId))).write(c);
+}
+
+/// Inbox items this close in time to an assigned photo get its class as a
+/// suggestion.
+const suggestionWindow = Duration(minutes: 30);
+
+/// What a user action changed, so it can be undone.
+class UndoSnapshot {
+  const UndoSnapshot(this.rows, this.eventIds);
+
+  /// Rows as they were before the action.
+  final List<MediaItem> rows;
+  final List<int> eventIds;
 }

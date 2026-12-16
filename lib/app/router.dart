@@ -1,13 +1,20 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../features/home/ui/home_screen.dart';
+import '../features/inbox/ui/inbox_screen.dart';
+import '../features/media/ui/photo_viewer.dart';
+import '../features/subjects/ui/subject_screen.dart';
+import '../features/subjects/ui/subjects_screen.dart';
 import '../features/onboarding/ui/consent_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/timetable/data/timetable_providers.dart';
 import '../features/timetable/ui/paste_screen.dart';
 import '../features/timetable/ui/review_screen.dart';
+import 'app_shell.dart';
+
+final _rootKey = GlobalKey<NavigatorState>();
 
 final routerProvider = Provider<GoRouter>((ref) {
   // go_router wants a Listenable to know when to re-run `redirect`.
@@ -17,6 +24,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.onDispose(refresh.dispose);
 
   final router = GoRouter(
+    // Full-screen routes (viewer, import...) hide the bottom bar by pushing
+    // onto this root navigator instead of the shell's.
+    navigatorKey: _rootKey,
     initialLocation: '/',
     refreshListenable: refresh,
     redirect: (context, state) {
@@ -28,7 +38,46 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
-      GoRoute(path: '/', builder: (_, _) => const HomeScreen()),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, shell) => AppShell(navigationShell: shell),
+        branches: [
+          StatefulShellBranch(
+            routes: [GoRoute(path: '/', builder: (_, _) => const HomeScreen())],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/subjects',
+                builder: (_, _) => const SubjectsScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':courseKey',
+                    builder: (_, state) => SubjectScreen(
+                      courseKey: state.pathParameters['courseKey']!,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(path: '/inbox', builder: (_, _) => const InboxScreen()),
+            ],
+          ),
+        ],
+      ),
+      GoRoute(
+        path: '/photo/:assetId',
+        parentNavigatorKey: _rootKey,
+        builder: (_, state) => PhotoViewer(
+          initialId: state.pathParameters['assetId']!,
+          // `extra` carries the list the viewer was opened from.
+          assetIds: state.extra is List<String>
+              ? state.extra! as List<String>
+              : null,
+        ),
+      ),
       GoRoute(
         path: '/import',
         builder: (_, _) => const PasteScreen(),

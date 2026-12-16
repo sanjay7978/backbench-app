@@ -18,7 +18,10 @@ final appKvProvider = Provider<AppKvStore>(
 );
 
 final ingestionRepositoryProvider = Provider<IngestionRepository>(
-  (ref) => IngestionRepository(ref.watch(dbProvider)),
+  (ref) => IngestionRepository(
+    ref.watch(dbProvider),
+    clock: ref.watch(clockProvider),
+  ),
 );
 
 /// Number of photos waiting in the Inbox (live).
