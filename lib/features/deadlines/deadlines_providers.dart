@@ -55,18 +55,10 @@ Future<String?> courseTitleOf(AppDatabase db, String? classId) async {
   return row?.readTable(db.courses).title;
 }
 
-/// Ids of deadlines whose notification was tapped (also the one that started
-/// the app). ReminderBootstrap listens and opens `/deadline/<id>`.
-final deadlineTapProvider = StreamProvider<int>((ref) {
-  return ref
-      .watch(reminderSchedulerProvider)
-      .taps
-      .map(
-        (p) => p.startsWith('deadline:') ? int.tryParse(p.substring(9)) : null,
-      )
-      .where((id) => id != null)
-      .cast<int>();
-});
+/// 'deadline:42' -> 42; any other payload (e.g. the Settings 'test') -> null.
+int? deadlineIdFromPayload(String payload) => payload.startsWith('deadline:')
+    ? int.tryParse(payload.substring('deadline:'.length))
+    : null;
 
 /// The only thing M4c UI should call: writes via the repository, then keeps
 /// reminders (and the calendar flag) in step.

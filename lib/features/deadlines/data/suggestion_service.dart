@@ -108,8 +108,9 @@ class SuggestionService {
       if (dismissed.contains('${dayKey(day)}|${s.kind.name}')) continue;
       final classId =
           m.classId ?? (knownIds.contains(s.classId) ? s.classId : null);
-      if (m.classId != null) {
-        final dup = await _repo.findDuplicate(m.classId, s.kind, day);
+      // R-L7: also when the class was only inferred from the text.
+      if (classId != null) {
+        final dup = await _repo.findDuplicate(classId, s.kind, day);
         if (dup != null) {
           await _repo.linkMedia(dup.id, m.assetId);
           continue;
