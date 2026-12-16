@@ -149,6 +149,20 @@ class MediaItems extends Table {
   /// Exam portion tag (CAT1 / CAT2 / FAT), section K.
   TextColumn get portion => text().nullable()();
 
+  // ---- Added in schema v4 (M3a: OCR + image content) ----
+
+  /// JSON list of OCR blocks: [{t, c?, l, tp, r, b}] (R-G1).
+  TextColumn get ocrBlocks => text().nullable()();
+
+  /// JSON list of image labels: [{label, conf}] (R-D3 v1.5).
+  TextColumn get labels => text().nullable()();
+
+  /// Largest face area / image area (R-D2.2 personal-photo hint).
+  RealColumn get faceRatio => real().nullable()();
+
+  /// R-G2 normalised copy of [ocrText] used for matching.
+  TextColumn get textNorm => text().nullable()();
+
   @override
   Set<Column> get primaryKey => {assetId};
 }
@@ -237,4 +251,16 @@ class AssignmentEvents extends Table {
   /// JSON of the signal vector (R-M1); rows with source=user are the
   /// corrections dataset. Added in schema v3.
   TextColumn get signalsJson => text().nullable()();
+}
+
+/// Per-class keyword profile (R-H7, R-M2); filled in M3b.
+class ClassKeywords extends Table {
+  TextColumn get classId =>
+      text().references(ClassSections, #classId, onDelete: KeyAction.cascade)();
+  TextColumn get term => text()();
+  RealColumn get weight => real()();
+  IntColumn get nItems => integer()();
+
+  @override
+  Set<Column> get primaryKey => {classId, term};
 }

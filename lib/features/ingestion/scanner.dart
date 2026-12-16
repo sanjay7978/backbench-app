@@ -4,6 +4,8 @@
 // candidates for every asset; every asset gets a row, so a rescan can skip
 // unchanged ones (R-C7). Phase 2 (pixels, background): R-E quality on 512 px
 // thumbnails in batches of 25, newest first, then R-E4/R-E5 duplicates.
+// Phase 3 (M3a, "Reading photos"): OCR + image labels + faces for rows that
+// survived C and E (R-O2), batches of 10, newest first, stored for M3b.
 // Pure orchestration: all gallery access goes through [GallerySource].
 
 import 'dart:convert';
@@ -21,6 +23,9 @@ import '../../core/db/enums.dart';
 import '../../core/time/ist.dart';
 import '../timetable/data/timetable_repository.dart';
 import '../timetable/domain/schedule.dart';
+import 'content/content_analyzer.dart';
+import 'content/text_normalizer.dart';
+import 'content/visual_hint.dart';
 import 'gallery/gallery_source.dart';
 import 'ingestion_config.dart';
 import 'ingestion_repository.dart';
@@ -52,7 +57,8 @@ const kvDupCheckPending = 'dup_check_pending';
 const kvLegacySortingRulesVersion = 'sorting_rules_version';
 
 /// `scanning` = phase 1 (metadata), `quality` = phase 2 (pixels).
-enum ScanPhase { counting, scanning, cleaning, quality, done }
+/// `reading` = phase 3 (OCR, labels, faces; R-O2).
+enum ScanPhase { counting, scanning, cleaning, quality, reading, done }
 
 /// Thumbnails fetched and analysed per isolate round trip (R-O1: 25).
 const qualityBatchSize = 25;
@@ -98,6 +104,7 @@ class Scanner {
     DateTime Function()? clock,
     this.deviceSize,
     this.pageSize = 500,
+    this.analyzer,
   }) : _now = clock ?? DateTime.now,
        _kv = AppKvStore(db);
 
@@ -111,6 +118,9 @@ class Scanner {
   /// The phone's own screen size (screenshots match it exactly).
   final Size? deviceSize;
   final int pageSize;
+
+  /// Reads OCR/labels/faces (phase 3). Null = phase 3 is skipped.
+  final ContentAnalyzer? analyzer;
 
   /// First scan, or a re-scan after the timetable changed: everything since
   /// the semester start. Safe to repeat (no duplicates).
@@ -346,7 +356,100 @@ class Scanner {
         pending: pending,
       );
     }
+    // ---- Phase 3: reading photos (R-O2) ----
+    await for (final r in _readingPass()) {
+      yield ScanProgress(
+        phase: ScanPhase.reading,
+        processed: r.$1,
+        total: r.$2,
+        autoFiled: auto,
+        inbox: inbox,
+        pending: pending,
+      );
+    }
     yield progress(ScanPhase.done);
+  }
+
+  /// Phase 3: OCR + labels + faces for rows that survived C and E, newest
+  /// first, [IngestionConfig.contentBatchSize] at a time. Each photo is saved
+  /// as soon as it is read, so cancelling loses nothing. A photo that throws
+  /// is logged and counted (tags `read_fail_N`, then `read_failed`); it keeps
+  /// ocr_text null so the next scan retries, up to the cap. Statuses are not
+  /// changed here (the decision is M3b).
+  Stream<(int, int)> _readingPass() async* {
+    final a = analyzer;
+    if (a == null) return;
+    final ids = await repo.assetIdsNeedingContent(
+      IngestionConfig.pipelineVersion,
+    );
+    if (ids.isEmpty) return;
+    final sw = Stopwatch()..start();
+    var done = 0, ok = 0;
+    yield (0, ids.length);
+    for (var i = 0; i < ids.length; i += IngestionConfig.contentBatchSize) {
+      final batch = ids.skip(i).take(IngestionConfig.contentBatchSize);
+      for (final id in batch) {
+        final t0 = sw.elapsedMilliseconds;
+        try {
+          final path = await gallery.filePath(id);
+          if (path != null) {
+            await _storeContent(id, await a.analyze(path));
+            ok++;
+            if (kDebugMode) {
+              debugPrint(
+                'Scan phase 3: read $id in ${sw.elapsedMilliseconds - t0} ms',
+              );
+            }
+          }
+        } catch (e) {
+          debugPrint('Reading photo $id failed: $e');
+          await repo.recordReadFailure(id, IngestionConfig.contentMaxAttempts);
+        }
+        done++;
+        // ML Kit runs natively; still give the UI a turn between photos.
+        await Future<void>.delayed(Duration.zero);
+      }
+      yield (done, ids.length);
+    }
+    if (kDebugMode) {
+      debugPrint(
+        'Scan phase 3 (reading): $ok/${ids.length} photos in '
+        '${sw.elapsedMilliseconds} ms '
+        '(${(sw.elapsedMilliseconds / ids.length).toStringAsFixed(0)} ms each)',
+      );
+    }
+  }
+
+  Future<void> _storeContent(String id, ContentResult c) {
+    final hint = visualHint(c.labels);
+    return repo.saveContent(
+      id,
+      ocrText: c.ocrText,
+      ocrBlocksJson: c.blocks.isEmpty
+          ? null
+          : jsonEncode([
+              for (final b in c.blocks)
+                {
+                  't': b.text,
+                  'c': ?b.confidence,
+                  'l': b.box.left.round(),
+                  'tp': b.box.top.round(),
+                  'r': b.box.right.round(),
+                  'b': b.box.bottom.round(),
+                },
+            ]),
+      ocrConf: c.ocrConf,
+      labelsJson: jsonEncode([
+        for (final l in c.labels) {'label': l.label, 'conf': l.conf},
+      ]),
+      faceRatio: c.faceRatio,
+      textNorm: normalizeText(c.ocrText).upper,
+      visualType: hint.visualType,
+      visualConf: hint.visualType == null ? null : hint.conf,
+      pipelineVersion: IngestionConfig.pipelineVersion,
+      width: c.imageWidth,
+      height: c.imageHeight,
+    );
   }
 
   /// R-E for stored rows that lack a score, newest first, [qualityBatchSize]

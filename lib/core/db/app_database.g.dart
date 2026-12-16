@@ -3,6 +3,274 @@
 part of 'app_database.dart';
 
 // ignore_for_file: type=lint
+class MediaFts extends Table
+    with TableInfo<MediaFts, MediaFt>, VirtualTableInfo<MediaFts, MediaFt> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  MediaFts(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _ocrTextMeta = const VerificationMeta(
+    'ocrText',
+  );
+  late final GeneratedColumn<String> ocrText = GeneratedColumn<String>(
+    'ocr_text',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _noteMeta = const VerificationMeta('note');
+  late final GeneratedColumn<String> note = GeneratedColumn<String>(
+    'note',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [assetId, ocrText, note];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'media_fts';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<MediaFt> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('ocr_text')) {
+      context.handle(
+        _ocrTextMeta,
+        ocrText.isAcceptableOrUnknown(data['ocr_text']!, _ocrTextMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ocrTextMeta);
+    }
+    if (data.containsKey('note')) {
+      context.handle(
+        _noteMeta,
+        note.isAcceptableOrUnknown(data['note']!, _noteMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_noteMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => const {};
+  @override
+  MediaFt map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return MediaFt(
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      ocrText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ocr_text'],
+      )!,
+      note: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}note'],
+      )!,
+    );
+  }
+
+  @override
+  MediaFts createAlias(String alias) {
+    return MediaFts(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+  @override
+  String get moduleAndArgs => 'fts5(asset_id UNINDEXED, ocr_text, note)';
+}
+
+class MediaFt extends DataClass implements Insertable<MediaFt> {
+  final String assetId;
+  final String ocrText;
+  final String note;
+  const MediaFt({
+    required this.assetId,
+    required this.ocrText,
+    required this.note,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['asset_id'] = Variable<String>(assetId);
+    map['ocr_text'] = Variable<String>(ocrText);
+    map['note'] = Variable<String>(note);
+    return map;
+  }
+
+  MediaFtsCompanion toCompanion(bool nullToAbsent) {
+    return MediaFtsCompanion(
+      assetId: Value(assetId),
+      ocrText: Value(ocrText),
+      note: Value(note),
+    );
+  }
+
+  factory MediaFt.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return MediaFt(
+      assetId: serializer.fromJson<String>(json['asset_id']),
+      ocrText: serializer.fromJson<String>(json['ocr_text']),
+      note: serializer.fromJson<String>(json['note']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'asset_id': serializer.toJson<String>(assetId),
+      'ocr_text': serializer.toJson<String>(ocrText),
+      'note': serializer.toJson<String>(note),
+    };
+  }
+
+  MediaFt copyWith({String? assetId, String? ocrText, String? note}) => MediaFt(
+    assetId: assetId ?? this.assetId,
+    ocrText: ocrText ?? this.ocrText,
+    note: note ?? this.note,
+  );
+  MediaFt copyWithCompanion(MediaFtsCompanion data) {
+    return MediaFt(
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      ocrText: data.ocrText.present ? data.ocrText.value : this.ocrText,
+      note: data.note.present ? data.note.value : this.note,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaFt(')
+          ..write('assetId: $assetId, ')
+          ..write('ocrText: $ocrText, ')
+          ..write('note: $note')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(assetId, ocrText, note);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is MediaFt &&
+          other.assetId == this.assetId &&
+          other.ocrText == this.ocrText &&
+          other.note == this.note);
+}
+
+class MediaFtsCompanion extends UpdateCompanion<MediaFt> {
+  final Value<String> assetId;
+  final Value<String> ocrText;
+  final Value<String> note;
+  final Value<int> rowid;
+  const MediaFtsCompanion({
+    this.assetId = const Value.absent(),
+    this.ocrText = const Value.absent(),
+    this.note = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  MediaFtsCompanion.insert({
+    required String assetId,
+    required String ocrText,
+    required String note,
+    this.rowid = const Value.absent(),
+  }) : assetId = Value(assetId),
+       ocrText = Value(ocrText),
+       note = Value(note);
+  static Insertable<MediaFt> custom({
+    Expression<String>? assetId,
+    Expression<String>? ocrText,
+    Expression<String>? note,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (assetId != null) 'asset_id': assetId,
+      if (ocrText != null) 'ocr_text': ocrText,
+      if (note != null) 'note': note,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  MediaFtsCompanion copyWith({
+    Value<String>? assetId,
+    Value<String>? ocrText,
+    Value<String>? note,
+    Value<int>? rowid,
+  }) {
+    return MediaFtsCompanion(
+      assetId: assetId ?? this.assetId,
+      ocrText: ocrText ?? this.ocrText,
+      note: note ?? this.note,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (ocrText.present) {
+      map['ocr_text'] = Variable<String>(ocrText.value);
+    }
+    if (note.present) {
+      map['note'] = Variable<String>(note.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('MediaFtsCompanion(')
+          ..write('assetId: $assetId, ')
+          ..write('ocrText: $ocrText, ')
+          ..write('note: $note, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class $SemestersTable extends Semesters
     with TableInfo<$SemestersTable, Semester> {
   @override
@@ -2658,6 +2926,48 @@ class $MediaItemsTable extends MediaItems
     type: DriftSqlType.string,
     requiredDuringInsert: false,
   );
+  static const VerificationMeta _ocrBlocksMeta = const VerificationMeta(
+    'ocrBlocks',
+  );
+  @override
+  late final GeneratedColumn<String> ocrBlocks = GeneratedColumn<String>(
+    'ocr_blocks',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _labelsMeta = const VerificationMeta('labels');
+  @override
+  late final GeneratedColumn<String> labels = GeneratedColumn<String>(
+    'labels',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _faceRatioMeta = const VerificationMeta(
+    'faceRatio',
+  );
+  @override
+  late final GeneratedColumn<double> faceRatio = GeneratedColumn<double>(
+    'face_ratio',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _textNormMeta = const VerificationMeta(
+    'textNorm',
+  );
+  @override
+  late final GeneratedColumn<String> textNorm = GeneratedColumn<String>(
+    'text_norm',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     assetId,
@@ -2691,6 +3001,10 @@ class $MediaItemsTable extends MediaItems
     duplicateOf,
     secondSuggestedClassId,
     portion,
+    ocrBlocks,
+    labels,
+    faceRatio,
+    textNorm,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2895,6 +3209,30 @@ class $MediaItemsTable extends MediaItems
         portion.isAcceptableOrUnknown(data['portion']!, _portionMeta),
       );
     }
+    if (data.containsKey('ocr_blocks')) {
+      context.handle(
+        _ocrBlocksMeta,
+        ocrBlocks.isAcceptableOrUnknown(data['ocr_blocks']!, _ocrBlocksMeta),
+      );
+    }
+    if (data.containsKey('labels')) {
+      context.handle(
+        _labelsMeta,
+        labels.isAcceptableOrUnknown(data['labels']!, _labelsMeta),
+      );
+    }
+    if (data.containsKey('face_ratio')) {
+      context.handle(
+        _faceRatioMeta,
+        faceRatio.isAcceptableOrUnknown(data['face_ratio']!, _faceRatioMeta),
+      );
+    }
+    if (data.containsKey('text_norm')) {
+      context.handle(
+        _textNormMeta,
+        textNorm.isAcceptableOrUnknown(data['text_norm']!, _textNormMeta),
+      );
+    }
     return context;
   }
 
@@ -3038,6 +3376,22 @@ class $MediaItemsTable extends MediaItems
         DriftSqlType.string,
         data['${effectivePrefix}portion'],
       ),
+      ocrBlocks: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}ocr_blocks'],
+      ),
+      labels: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}labels'],
+      ),
+      faceRatio: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}face_ratio'],
+      ),
+      textNorm: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}text_norm'],
+      ),
     );
   }
 
@@ -3113,6 +3467,18 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
 
   /// Exam portion tag (CAT1 / CAT2 / FAT), section K.
   final String? portion;
+
+  /// JSON list of OCR blocks: [{t, c?, l, tp, r, b}] (R-G1).
+  final String? ocrBlocks;
+
+  /// JSON list of image labels: [{label, conf}] (R-D3 v1.5).
+  final String? labels;
+
+  /// Largest face area / image area (R-D2.2 personal-photo hint).
+  final double? faceRatio;
+
+  /// R-G2 normalised copy of [ocrText] used for matching.
+  final String? textNorm;
   const MediaItem({
     required this.assetId,
     this.takenAt,
@@ -3145,6 +3511,10 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     this.duplicateOf,
     this.secondSuggestedClassId,
     this.portion,
+    this.ocrBlocks,
+    this.labels,
+    this.faceRatio,
+    this.textNorm,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -3246,6 +3616,18 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     if (!nullToAbsent || portion != null) {
       map['portion'] = Variable<String>(portion);
     }
+    if (!nullToAbsent || ocrBlocks != null) {
+      map['ocr_blocks'] = Variable<String>(ocrBlocks);
+    }
+    if (!nullToAbsent || labels != null) {
+      map['labels'] = Variable<String>(labels);
+    }
+    if (!nullToAbsent || faceRatio != null) {
+      map['face_ratio'] = Variable<double>(faceRatio);
+    }
+    if (!nullToAbsent || textNorm != null) {
+      map['text_norm'] = Variable<String>(textNorm);
+    }
     return map;
   }
 
@@ -3328,6 +3710,18 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
       portion: portion == null && nullToAbsent
           ? const Value.absent()
           : Value(portion),
+      ocrBlocks: ocrBlocks == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ocrBlocks),
+      labels: labels == null && nullToAbsent
+          ? const Value.absent()
+          : Value(labels),
+      faceRatio: faceRatio == null && nullToAbsent
+          ? const Value.absent()
+          : Value(faceRatio),
+      textNorm: textNorm == null && nullToAbsent
+          ? const Value.absent()
+          : Value(textNorm),
     );
   }
 
@@ -3378,6 +3772,10 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
         json['secondSuggestedClassId'],
       ),
       portion: serializer.fromJson<String?>(json['portion']),
+      ocrBlocks: serializer.fromJson<String?>(json['ocrBlocks']),
+      labels: serializer.fromJson<String?>(json['labels']),
+      faceRatio: serializer.fromJson<double?>(json['faceRatio']),
+      textNorm: serializer.fromJson<String?>(json['textNorm']),
     );
   }
   @override
@@ -3425,6 +3823,10 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
         secondSuggestedClassId,
       ),
       'portion': serializer.toJson<String?>(portion),
+      'ocrBlocks': serializer.toJson<String?>(ocrBlocks),
+      'labels': serializer.toJson<String?>(labels),
+      'faceRatio': serializer.toJson<double?>(faceRatio),
+      'textNorm': serializer.toJson<String?>(textNorm),
     };
   }
 
@@ -3460,6 +3862,10 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     Value<String?> duplicateOf = const Value.absent(),
     Value<String?> secondSuggestedClassId = const Value.absent(),
     Value<String?> portion = const Value.absent(),
+    Value<String?> ocrBlocks = const Value.absent(),
+    Value<String?> labels = const Value.absent(),
+    Value<double?> faceRatio = const Value.absent(),
+    Value<String?> textNorm = const Value.absent(),
   }) => MediaItem(
     assetId: assetId ?? this.assetId,
     takenAt: takenAt.present ? takenAt.value : this.takenAt,
@@ -3498,6 +3904,10 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
         ? secondSuggestedClassId.value
         : this.secondSuggestedClassId,
     portion: portion.present ? portion.value : this.portion,
+    ocrBlocks: ocrBlocks.present ? ocrBlocks.value : this.ocrBlocks,
+    labels: labels.present ? labels.value : this.labels,
+    faceRatio: faceRatio.present ? faceRatio.value : this.faceRatio,
+    textNorm: textNorm.present ? textNorm.value : this.textNorm,
   );
   MediaItem copyWithCompanion(MediaItemsCompanion data) {
     return MediaItem(
@@ -3562,6 +3972,10 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
           ? data.secondSuggestedClassId.value
           : this.secondSuggestedClassId,
       portion: data.portion.present ? data.portion.value : this.portion,
+      ocrBlocks: data.ocrBlocks.present ? data.ocrBlocks.value : this.ocrBlocks,
+      labels: data.labels.present ? data.labels.value : this.labels,
+      faceRatio: data.faceRatio.present ? data.faceRatio.value : this.faceRatio,
+      textNorm: data.textNorm.present ? data.textNorm.value : this.textNorm,
     );
   }
 
@@ -3598,7 +4012,11 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
           ..write('ocrConf: $ocrConf, ')
           ..write('duplicateOf: $duplicateOf, ')
           ..write('secondSuggestedClassId: $secondSuggestedClassId, ')
-          ..write('portion: $portion')
+          ..write('portion: $portion, ')
+          ..write('ocrBlocks: $ocrBlocks, ')
+          ..write('labels: $labels, ')
+          ..write('faceRatio: $faceRatio, ')
+          ..write('textNorm: $textNorm')
           ..write(')'))
         .toString();
   }
@@ -3636,6 +4054,10 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
     duplicateOf,
     secondSuggestedClassId,
     portion,
+    ocrBlocks,
+    labels,
+    faceRatio,
+    textNorm,
   ]);
   @override
   bool operator ==(Object other) =>
@@ -3671,7 +4093,11 @@ class MediaItem extends DataClass implements Insertable<MediaItem> {
           other.ocrConf == this.ocrConf &&
           other.duplicateOf == this.duplicateOf &&
           other.secondSuggestedClassId == this.secondSuggestedClassId &&
-          other.portion == this.portion);
+          other.portion == this.portion &&
+          other.ocrBlocks == this.ocrBlocks &&
+          other.labels == this.labels &&
+          other.faceRatio == this.faceRatio &&
+          other.textNorm == this.textNorm);
 }
 
 class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
@@ -3706,6 +4132,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
   final Value<String?> duplicateOf;
   final Value<String?> secondSuggestedClassId;
   final Value<String?> portion;
+  final Value<String?> ocrBlocks;
+  final Value<String?> labels;
+  final Value<double?> faceRatio;
+  final Value<String?> textNorm;
   final Value<int> rowid;
   const MediaItemsCompanion({
     this.assetId = const Value.absent(),
@@ -3739,6 +4169,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     this.duplicateOf = const Value.absent(),
     this.secondSuggestedClassId = const Value.absent(),
     this.portion = const Value.absent(),
+    this.ocrBlocks = const Value.absent(),
+    this.labels = const Value.absent(),
+    this.faceRatio = const Value.absent(),
+    this.textNorm = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   MediaItemsCompanion.insert({
@@ -3773,6 +4207,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     this.duplicateOf = const Value.absent(),
     this.secondSuggestedClassId = const Value.absent(),
     this.portion = const Value.absent(),
+    this.ocrBlocks = const Value.absent(),
+    this.labels = const Value.absent(),
+    this.faceRatio = const Value.absent(),
+    this.textNorm = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : assetId = Value(assetId),
        source = Value(source);
@@ -3808,6 +4246,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     Expression<String>? duplicateOf,
     Expression<String>? secondSuggestedClassId,
     Expression<String>? portion,
+    Expression<String>? ocrBlocks,
+    Expression<String>? labels,
+    Expression<double>? faceRatio,
+    Expression<String>? textNorm,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -3843,6 +4285,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
       if (secondSuggestedClassId != null)
         'second_suggested_class_id': secondSuggestedClassId,
       if (portion != null) 'portion': portion,
+      if (ocrBlocks != null) 'ocr_blocks': ocrBlocks,
+      if (labels != null) 'labels': labels,
+      if (faceRatio != null) 'face_ratio': faceRatio,
+      if (textNorm != null) 'text_norm': textNorm,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3879,6 +4325,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     Value<String?>? duplicateOf,
     Value<String?>? secondSuggestedClassId,
     Value<String?>? portion,
+    Value<String?>? ocrBlocks,
+    Value<String?>? labels,
+    Value<double?>? faceRatio,
+    Value<String?>? textNorm,
     Value<int>? rowid,
   }) {
     return MediaItemsCompanion(
@@ -3914,6 +4364,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
       secondSuggestedClassId:
           secondSuggestedClassId ?? this.secondSuggestedClassId,
       portion: portion ?? this.portion,
+      ocrBlocks: ocrBlocks ?? this.ocrBlocks,
+      labels: labels ?? this.labels,
+      faceRatio: faceRatio ?? this.faceRatio,
+      textNorm: textNorm ?? this.textNorm,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -4026,6 +4480,18 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
     if (portion.present) {
       map['portion'] = Variable<String>(portion.value);
     }
+    if (ocrBlocks.present) {
+      map['ocr_blocks'] = Variable<String>(ocrBlocks.value);
+    }
+    if (labels.present) {
+      map['labels'] = Variable<String>(labels.value);
+    }
+    if (faceRatio.present) {
+      map['face_ratio'] = Variable<double>(faceRatio.value);
+    }
+    if (textNorm.present) {
+      map['text_norm'] = Variable<String>(textNorm.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -4066,6 +4532,10 @@ class MediaItemsCompanion extends UpdateCompanion<MediaItem> {
           ..write('duplicateOf: $duplicateOf, ')
           ..write('secondSuggestedClassId: $secondSuggestedClassId, ')
           ..write('portion: $portion, ')
+          ..write('ocrBlocks: $ocrBlocks, ')
+          ..write('labels: $labels, ')
+          ..write('faceRatio: $faceRatio, ')
+          ..write('textNorm: $textNorm, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6419,9 +6889,322 @@ class SessionExceptionsCompanion extends UpdateCompanion<SessionException> {
   }
 }
 
+class $ClassKeywordsTable extends ClassKeywords
+    with TableInfo<$ClassKeywordsTable, ClassKeyword> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ClassKeywordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _classIdMeta = const VerificationMeta(
+    'classId',
+  );
+  @override
+  late final GeneratedColumn<String> classId = GeneratedColumn<String>(
+    'class_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES class_sections (class_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _termMeta = const VerificationMeta('term');
+  @override
+  late final GeneratedColumn<String> term = GeneratedColumn<String>(
+    'term',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _weightMeta = const VerificationMeta('weight');
+  @override
+  late final GeneratedColumn<double> weight = GeneratedColumn<double>(
+    'weight',
+    aliasedName,
+    false,
+    type: DriftSqlType.double,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _nItemsMeta = const VerificationMeta('nItems');
+  @override
+  late final GeneratedColumn<int> nItems = GeneratedColumn<int>(
+    'n_items',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [classId, term, weight, nItems];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'class_keywords';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ClassKeyword> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('class_id')) {
+      context.handle(
+        _classIdMeta,
+        classId.isAcceptableOrUnknown(data['class_id']!, _classIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_classIdMeta);
+    }
+    if (data.containsKey('term')) {
+      context.handle(
+        _termMeta,
+        term.isAcceptableOrUnknown(data['term']!, _termMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_termMeta);
+    }
+    if (data.containsKey('weight')) {
+      context.handle(
+        _weightMeta,
+        weight.isAcceptableOrUnknown(data['weight']!, _weightMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_weightMeta);
+    }
+    if (data.containsKey('n_items')) {
+      context.handle(
+        _nItemsMeta,
+        nItems.isAcceptableOrUnknown(data['n_items']!, _nItemsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nItemsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {classId, term};
+  @override
+  ClassKeyword map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ClassKeyword(
+      classId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}class_id'],
+      )!,
+      term: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}term'],
+      )!,
+      weight: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}weight'],
+      )!,
+      nItems: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}n_items'],
+      )!,
+    );
+  }
+
+  @override
+  $ClassKeywordsTable createAlias(String alias) {
+    return $ClassKeywordsTable(attachedDatabase, alias);
+  }
+}
+
+class ClassKeyword extends DataClass implements Insertable<ClassKeyword> {
+  final String classId;
+  final String term;
+  final double weight;
+  final int nItems;
+  const ClassKeyword({
+    required this.classId,
+    required this.term,
+    required this.weight,
+    required this.nItems,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['class_id'] = Variable<String>(classId);
+    map['term'] = Variable<String>(term);
+    map['weight'] = Variable<double>(weight);
+    map['n_items'] = Variable<int>(nItems);
+    return map;
+  }
+
+  ClassKeywordsCompanion toCompanion(bool nullToAbsent) {
+    return ClassKeywordsCompanion(
+      classId: Value(classId),
+      term: Value(term),
+      weight: Value(weight),
+      nItems: Value(nItems),
+    );
+  }
+
+  factory ClassKeyword.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ClassKeyword(
+      classId: serializer.fromJson<String>(json['classId']),
+      term: serializer.fromJson<String>(json['term']),
+      weight: serializer.fromJson<double>(json['weight']),
+      nItems: serializer.fromJson<int>(json['nItems']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'classId': serializer.toJson<String>(classId),
+      'term': serializer.toJson<String>(term),
+      'weight': serializer.toJson<double>(weight),
+      'nItems': serializer.toJson<int>(nItems),
+    };
+  }
+
+  ClassKeyword copyWith({
+    String? classId,
+    String? term,
+    double? weight,
+    int? nItems,
+  }) => ClassKeyword(
+    classId: classId ?? this.classId,
+    term: term ?? this.term,
+    weight: weight ?? this.weight,
+    nItems: nItems ?? this.nItems,
+  );
+  ClassKeyword copyWithCompanion(ClassKeywordsCompanion data) {
+    return ClassKeyword(
+      classId: data.classId.present ? data.classId.value : this.classId,
+      term: data.term.present ? data.term.value : this.term,
+      weight: data.weight.present ? data.weight.value : this.weight,
+      nItems: data.nItems.present ? data.nItems.value : this.nItems,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ClassKeyword(')
+          ..write('classId: $classId, ')
+          ..write('term: $term, ')
+          ..write('weight: $weight, ')
+          ..write('nItems: $nItems')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(classId, term, weight, nItems);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ClassKeyword &&
+          other.classId == this.classId &&
+          other.term == this.term &&
+          other.weight == this.weight &&
+          other.nItems == this.nItems);
+}
+
+class ClassKeywordsCompanion extends UpdateCompanion<ClassKeyword> {
+  final Value<String> classId;
+  final Value<String> term;
+  final Value<double> weight;
+  final Value<int> nItems;
+  final Value<int> rowid;
+  const ClassKeywordsCompanion({
+    this.classId = const Value.absent(),
+    this.term = const Value.absent(),
+    this.weight = const Value.absent(),
+    this.nItems = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ClassKeywordsCompanion.insert({
+    required String classId,
+    required String term,
+    required double weight,
+    required int nItems,
+    this.rowid = const Value.absent(),
+  }) : classId = Value(classId),
+       term = Value(term),
+       weight = Value(weight),
+       nItems = Value(nItems);
+  static Insertable<ClassKeyword> custom({
+    Expression<String>? classId,
+    Expression<String>? term,
+    Expression<double>? weight,
+    Expression<int>? nItems,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (classId != null) 'class_id': classId,
+      if (term != null) 'term': term,
+      if (weight != null) 'weight': weight,
+      if (nItems != null) 'n_items': nItems,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ClassKeywordsCompanion copyWith({
+    Value<String>? classId,
+    Value<String>? term,
+    Value<double>? weight,
+    Value<int>? nItems,
+    Value<int>? rowid,
+  }) {
+    return ClassKeywordsCompanion(
+      classId: classId ?? this.classId,
+      term: term ?? this.term,
+      weight: weight ?? this.weight,
+      nItems: nItems ?? this.nItems,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (classId.present) {
+      map['class_id'] = Variable<String>(classId.value);
+    }
+    if (term.present) {
+      map['term'] = Variable<String>(term.value);
+    }
+    if (weight.present) {
+      map['weight'] = Variable<double>(weight.value);
+    }
+    if (nItems.present) {
+      map['n_items'] = Variable<int>(nItems.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ClassKeywordsCompanion(')
+          ..write('classId: $classId, ')
+          ..write('term: $term, ')
+          ..write('weight: $weight, ')
+          ..write('nItems: $nItems, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
+  late final MediaFts mediaFts = MediaFts(this);
   late final $SemestersTable semesters = $SemestersTable(this);
   late final $CoursesTable courses = $CoursesTable(this);
   late final $ClassSectionsTable classSections = $ClassSectionsTable(this);
@@ -6437,6 +7220,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SlotOverridesTable slotOverrides = $SlotOverridesTable(this);
   late final $SessionExceptionsTable sessionExceptions =
       $SessionExceptionsTable(this);
+  late final $ClassKeywordsTable classKeywords = $ClassKeywordsTable(this);
   late final Index mediaItemsStatus = Index(
     'media_items_status',
     'CREATE INDEX media_items_status ON media_items (status)',
@@ -6450,6 +7234,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    mediaFts,
     semesters,
     courses,
     classSections,
@@ -6462,6 +7247,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     mediaLinks,
     slotOverrides,
     sessionExceptions,
+    classKeywords,
     mediaItemsStatus,
     mediaItemsClassTaken,
   ];
@@ -6579,12 +7365,179 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('session_exceptions', kind: UpdateKind.delete)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('class_keywords', kind: UpdateKind.delete)],
+    ),
   ]);
   @override
   DriftDatabaseOptions get options =>
       const DriftDatabaseOptions(storeDateTimeAsText: true);
 }
 
+typedef $MediaFtsCreateCompanionBuilder = MediaFtsCompanion Function({
+  required String assetId,
+  required String ocrText,
+  required String note,
+  Value<int> rowid,
+});
+typedef $MediaFtsUpdateCompanionBuilder = MediaFtsCompanion Function({
+  Value<String> assetId,
+  Value<String> ocrText,
+  Value<String> note,
+  Value<int> rowid,
+});
+
+class $MediaFtsFilterComposer extends Composer<_$AppDatabase, MediaFts> {
+  $MediaFtsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ocrText => $composableBuilder(
+    column: $table.ocrText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $MediaFtsOrderingComposer extends Composer<_$AppDatabase, MediaFts> {
+  $MediaFtsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get assetId => $composableBuilder(
+    column: $table.assetId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ocrText => $composableBuilder(
+    column: $table.ocrText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get note => $composableBuilder(
+    column: $table.note,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $MediaFtsAnnotationComposer extends Composer<_$AppDatabase, MediaFts> {
+  $MediaFtsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get assetId =>
+      $composableBuilder(column: $table.assetId, builder: (column) => column);
+
+  GeneratedColumn<String> get ocrText =>
+      $composableBuilder(column: $table.ocrText, builder: (column) => column);
+
+  GeneratedColumn<String> get note =>
+      $composableBuilder(column: $table.note, builder: (column) => column);
+}
+
+class $MediaFtsTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          MediaFts,
+          MediaFt,
+          $MediaFtsFilterComposer,
+          $MediaFtsOrderingComposer,
+          $MediaFtsAnnotationComposer,
+          $MediaFtsCreateCompanionBuilder,
+          $MediaFtsUpdateCompanionBuilder,
+          (MediaFt, BaseReferences<_$AppDatabase, MediaFts, MediaFt>),
+          MediaFt,
+          PrefetchHooks Function()
+        > {
+  $MediaFtsTableManager(_$AppDatabase db, MediaFts table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $MediaFtsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $MediaFtsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $MediaFtsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> assetId = const Value.absent(),
+                Value<String> ocrText = const Value.absent(),
+                Value<String> note = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => MediaFtsCompanion(
+                assetId: assetId,
+                ocrText: ocrText,
+                note: note,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String assetId,
+                required String ocrText,
+                required String note,
+                Value<int> rowid = const Value.absent(),
+              }) => MediaFtsCompanion.insert(
+                assetId: assetId,
+                ocrText: ocrText,
+                note: note,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<MediaFts, MediaFt>(table),
+                  BaseReferences<_$AppDatabase, MediaFts, MediaFt>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $MediaFtsProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      MediaFts,
+      MediaFt,
+      $MediaFtsFilterComposer,
+      $MediaFtsOrderingComposer,
+      $MediaFtsAnnotationComposer,
+      $MediaFtsCreateCompanionBuilder,
+      $MediaFtsUpdateCompanionBuilder,
+      (MediaFt, BaseReferences<_$AppDatabase, MediaFts, MediaFt>),
+      MediaFt,
+      PrefetchHooks Function()
+    >;
 typedef $$SemestersTableCreateCompanionBuilder = SemestersCompanion Function({
   Value<int> id,
   required String name,
@@ -7732,6 +8685,24 @@ final class $$ClassSectionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$ClassKeywordsTable, List<ClassKeyword>>
+  _classKeywordsRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.classKeywords,
+    aliasName: 'class_sections__class_id__class_keywords__class_id',
+  );
+
+  $$ClassKeywordsTableProcessedTableManager get classKeywordsRefs {
+    final manager = $$ClassKeywordsTableTableManager($_db, $_db.classKeywords)
+        .filter(
+          (f) => f.classId.classId.sqlEquals($_itemColumn<String>('class_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_classKeywordsRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ClassSectionsTableFilterComposer
@@ -7913,6 +8884,31 @@ class $$ClassSectionsTableFilterComposer
           }) => $$SessionExceptionsTableFilterComposer(
             $db: $db,
             $table: $db.sessionExceptions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> classKeywordsRefs(
+    Expression<bool> Function($$ClassKeywordsTableFilterComposer f) f,
+  ) {
+    final $$ClassKeywordsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classKeywords,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassKeywordsTableFilterComposer(
+            $db: $db,
+            $table: $db.classKeywords,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8163,6 +9159,31 @@ class $$ClassSectionsTableAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> classKeywordsRefs<T extends Object>(
+    Expression<T> Function($$ClassKeywordsTableAnnotationComposer a) f,
+  ) {
+    final $$ClassKeywordsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classKeywords,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassKeywordsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classKeywords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ClassSectionsTableTableManager
@@ -8185,6 +9206,7 @@ class $$ClassSectionsTableTableManager
             bool mediaLinksRefs,
             bool slotOverridesRefs,
             bool sessionExceptionsRefs,
+            bool classKeywordsRefs,
           })
         > {
   $$ClassSectionsTableTableManager(_$AppDatabase db, $ClassSectionsTable table)
@@ -8254,6 +9276,7 @@ class $$ClassSectionsTableTableManager
                 mediaLinksRefs = false,
                 slotOverridesRefs = false,
                 sessionExceptionsRefs = false,
+                classKeywordsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8263,6 +9286,7 @@ class $$ClassSectionsTableTableManager
                     if (mediaLinksRefs) db.mediaLinks,
                     if (slotOverridesRefs) db.slotOverrides,
                     if (sessionExceptionsRefs) db.sessionExceptions,
+                    if (classKeywordsRefs) db.classKeywords,
                   ],
                   addJoins:
                       <
@@ -8396,6 +9420,26 @@ class $$ClassSectionsTableTableManager
                           referencedColumn: 'class_id',
                           typedResults: items,
                         ),
+                      if (classKeywordsRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ClassSection,
+                          $ClassSectionsTable,
+                          ClassKeyword,
+                          $ClassKeywordsTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClassSectionsTableReferences
+                              ._classKeywordsRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClassSectionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).classKeywordsRefs,
+                          currentColumn: 'class_id',
+                          referencedColumn: 'class_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8423,6 +9467,7 @@ typedef $$ClassSectionsTableProcessedTableManager =
         bool mediaLinksRefs,
         bool slotOverridesRefs,
         bool sessionExceptionsRefs,
+        bool classKeywordsRefs,
       })
     >;
 typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
@@ -9292,6 +10337,10 @@ typedef $$MediaItemsTableCreateCompanionBuilder = MediaItemsCompanion Function({
   Value<String?> duplicateOf,
   Value<String?> secondSuggestedClassId,
   Value<String?> portion,
+  Value<String?> ocrBlocks,
+  Value<String?> labels,
+  Value<double?> faceRatio,
+  Value<String?> textNorm,
   Value<int> rowid,
 });
 typedef $$MediaItemsTableUpdateCompanionBuilder = MediaItemsCompanion Function({
@@ -9326,6 +10375,10 @@ typedef $$MediaItemsTableUpdateCompanionBuilder = MediaItemsCompanion Function({
   Value<String?> duplicateOf,
   Value<String?> secondSuggestedClassId,
   Value<String?> portion,
+  Value<String?> ocrBlocks,
+  Value<String?> labels,
+  Value<double?> faceRatio,
+  Value<String?> textNorm,
   Value<int> rowid,
 });
 
@@ -9588,6 +10641,26 @@ class $$MediaItemsTableFilterComposer
 
   ColumnFilters<String> get portion => $composableBuilder(
     column: $table.portion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ocrBlocks => $composableBuilder(
+    column: $table.ocrBlocks,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get labels => $composableBuilder(
+    column: $table.labels,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get faceRatio => $composableBuilder(
+    column: $table.faceRatio,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get textNorm => $composableBuilder(
+    column: $table.textNorm,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -9878,6 +10951,26 @@ class $$MediaItemsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get ocrBlocks => $composableBuilder(
+    column: $table.ocrBlocks,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get labels => $composableBuilder(
+    column: $table.labels,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get faceRatio => $composableBuilder(
+    column: $table.faceRatio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get textNorm => $composableBuilder(
+    column: $table.textNorm,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$ClassSectionsTableOrderingComposer get classId {
     final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10085,6 +11178,18 @@ class $$MediaItemsTableAnnotationComposer
 
   GeneratedColumn<String> get portion =>
       $composableBuilder(column: $table.portion, builder: (column) => column);
+
+  GeneratedColumn<String> get ocrBlocks =>
+      $composableBuilder(column: $table.ocrBlocks, builder: (column) => column);
+
+  GeneratedColumn<String> get labels =>
+      $composableBuilder(column: $table.labels, builder: (column) => column);
+
+  GeneratedColumn<double> get faceRatio =>
+      $composableBuilder(column: $table.faceRatio, builder: (column) => column);
+
+  GeneratedColumn<String> get textNorm =>
+      $composableBuilder(column: $table.textNorm, builder: (column) => column);
 
   $$ClassSectionsTableAnnotationComposer get classId {
     final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
@@ -10295,6 +11400,10 @@ class $$MediaItemsTableTableManager
                 Value<String?> duplicateOf = const Value.absent(),
                 Value<String?> secondSuggestedClassId = const Value.absent(),
                 Value<String?> portion = const Value.absent(),
+                Value<String?> ocrBlocks = const Value.absent(),
+                Value<String?> labels = const Value.absent(),
+                Value<double?> faceRatio = const Value.absent(),
+                Value<String?> textNorm = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MediaItemsCompanion(
                 assetId: assetId,
@@ -10328,6 +11437,10 @@ class $$MediaItemsTableTableManager
                 duplicateOf: duplicateOf,
                 secondSuggestedClassId: secondSuggestedClassId,
                 portion: portion,
+                ocrBlocks: ocrBlocks,
+                labels: labels,
+                faceRatio: faceRatio,
+                textNorm: textNorm,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -10363,6 +11476,10 @@ class $$MediaItemsTableTableManager
                 Value<String?> duplicateOf = const Value.absent(),
                 Value<String?> secondSuggestedClassId = const Value.absent(),
                 Value<String?> portion = const Value.absent(),
+                Value<String?> ocrBlocks = const Value.absent(),
+                Value<String?> labels = const Value.absent(),
+                Value<double?> faceRatio = const Value.absent(),
+                Value<String?> textNorm = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => MediaItemsCompanion.insert(
                 assetId: assetId,
@@ -10396,6 +11513,10 @@ class $$MediaItemsTableTableManager
                 duplicateOf: duplicateOf,
                 secondSuggestedClassId: secondSuggestedClassId,
                 portion: portion,
+                ocrBlocks: ocrBlocks,
+                labels: labels,
+                faceRatio: faceRatio,
+                textNorm: textNorm,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -12541,10 +13662,312 @@ typedef $$SessionExceptionsTableProcessedTableManager =
       SessionException,
       PrefetchHooks Function({bool classId})
     >;
+typedef $$ClassKeywordsTableCreateCompanionBuilder =
+    ClassKeywordsCompanion Function({
+      required String classId,
+      required String term,
+      required double weight,
+      required int nItems,
+      Value<int> rowid,
+    });
+typedef $$ClassKeywordsTableUpdateCompanionBuilder =
+    ClassKeywordsCompanion Function({
+      Value<String> classId,
+      Value<String> term,
+      Value<double> weight,
+      Value<int> nItems,
+      Value<int> rowid,
+    });
+
+final class $$ClassKeywordsTableReferences
+    extends BaseReferences<_$AppDatabase, $ClassKeywordsTable, ClassKeyword> {
+  $$ClassKeywordsTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ClassSectionsTable _classIdTable(_$AppDatabase db) => db.classSections
+      .createAlias('class_keywords__class_id__class_sections__class_id');
+
+  $$ClassSectionsTableProcessedTableManager get classId {
+    final $_column = $_itemColumn<String>('class_id')!;
+
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_classIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$ClassKeywordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ClassKeywordsTable> {
+  $$ClassKeywordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get term => $composableBuilder(
+    column: $table.term,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get weight => $composableBuilder(
+    column: $table.weight,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get nItems => $composableBuilder(
+    column: $table.nItems,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ClassSectionsTableFilterComposer get classId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ClassKeywordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ClassKeywordsTable> {
+  $$ClassKeywordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get term => $composableBuilder(
+    column: $table.term,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get weight => $composableBuilder(
+    column: $table.weight,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get nItems => $composableBuilder(
+    column: $table.nItems,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ClassSectionsTableOrderingComposer get classId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ClassKeywordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ClassKeywordsTable> {
+  $$ClassKeywordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get term =>
+      $composableBuilder(column: $table.term, builder: (column) => column);
+
+  GeneratedColumn<double> get weight =>
+      $composableBuilder(column: $table.weight, builder: (column) => column);
+
+  GeneratedColumn<int> get nItems =>
+      $composableBuilder(column: $table.nItems, builder: (column) => column);
+
+  $$ClassSectionsTableAnnotationComposer get classId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$ClassKeywordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ClassKeywordsTable,
+          ClassKeyword,
+          $$ClassKeywordsTableFilterComposer,
+          $$ClassKeywordsTableOrderingComposer,
+          $$ClassKeywordsTableAnnotationComposer,
+          $$ClassKeywordsTableCreateCompanionBuilder,
+          $$ClassKeywordsTableUpdateCompanionBuilder,
+          (ClassKeyword, $$ClassKeywordsTableReferences),
+          ClassKeyword,
+          PrefetchHooks Function({bool classId})
+        > {
+  $$ClassKeywordsTableTableManager(_$AppDatabase db, $ClassKeywordsTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ClassKeywordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ClassKeywordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ClassKeywordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> classId = const Value.absent(),
+                Value<String> term = const Value.absent(),
+                Value<double> weight = const Value.absent(),
+                Value<int> nItems = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ClassKeywordsCompanion(
+                classId: classId,
+                term: term,
+                weight: weight,
+                nItems: nItems,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String classId,
+                required String term,
+                required double weight,
+                required int nItems,
+                Value<int> rowid = const Value.absent(),
+              }) => ClassKeywordsCompanion.insert(
+                classId: classId,
+                term: term,
+                weight: weight,
+                nItems: nItems,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ClassKeywordsTable, ClassKeyword>(table),
+                  $$ClassKeywordsTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({classId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (classId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.classId,
+                        referencedTable: $$ClassKeywordsTableReferences
+                            ._classIdTable(db),
+                        referencedColumn: $$ClassKeywordsTableReferences
+                            ._classIdTable(db)
+                            .classId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$ClassKeywordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ClassKeywordsTable,
+      ClassKeyword,
+      $$ClassKeywordsTableFilterComposer,
+      $$ClassKeywordsTableOrderingComposer,
+      $$ClassKeywordsTableAnnotationComposer,
+      $$ClassKeywordsTableCreateCompanionBuilder,
+      $$ClassKeywordsTableUpdateCompanionBuilder,
+      (ClassKeyword, $$ClassKeywordsTableReferences),
+      ClassKeyword,
+      PrefetchHooks Function({bool classId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
   $AppDatabaseManager(this._db);
+  $MediaFtsTableManager get mediaFts =>
+      $MediaFtsTableManager(_db, _db.mediaFts);
   $$SemestersTableTableManager get semesters =>
       $$SemestersTableTableManager(_db, _db.semesters);
   $$CoursesTableTableManager get courses =>
@@ -12569,4 +13992,6 @@ class $AppDatabaseManager {
       $$SlotOverridesTableTableManager(_db, _db.slotOverrides);
   $$SessionExceptionsTableTableManager get sessionExceptions =>
       $$SessionExceptionsTableTableManager(_db, _db.sessionExceptions);
+  $$ClassKeywordsTableTableManager get classKeywords =>
+      $$ClassKeywordsTableTableManager(_db, _db.classKeywords);
 }

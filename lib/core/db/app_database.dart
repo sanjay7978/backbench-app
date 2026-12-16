@@ -22,14 +22,16 @@ part 'app_database.g.dart';
     MediaLinks,
     SlotOverrides,
     SessionExceptions,
+    ClassKeywords,
   ],
+  include: {'media_fts.drift'},
 )
 class AppDatabase extends _$AppDatabase {
   /// Takes an executor so tests can pass `NativeDatabase.memory()`.
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -68,6 +70,15 @@ class AppDatabase extends _$AppDatabase {
         await m.createTable(schema.mediaLinks);
         await m.createTable(schema.slotOverrides);
         await m.createTable(schema.sessionExceptions);
+      },
+      from3To4: (m, schema) async {
+        final media = schema.mediaItems;
+        await m.addColumn(media, media.ocrBlocks);
+        await m.addColumn(media, media.labels);
+        await m.addColumn(media, media.faceRatio);
+        await m.addColumn(media, media.textNorm);
+        await m.createTable(schema.classKeywords);
+        await m.create(schema.mediaFts);
       },
     ),
     // SQLite ignores foreign keys unless this is switched on per connection.

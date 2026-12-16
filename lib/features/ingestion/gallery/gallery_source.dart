@@ -48,4 +48,8 @@ abstract class GallerySource {
   /// Large version for the photo viewer (original bytes when decodable,
   /// otherwise a big thumbnail), or null if the asset is gone.
   Future<Uint8List?> fullImage(String id);
+
+  /// Local file path the content analysers (OCR, labels) can read, or null
+  /// if the asset is gone. May be a cached copy, so never write to it.
+  Future<String?> filePath(String id);
 }

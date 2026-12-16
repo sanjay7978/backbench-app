@@ -216,4 +216,8 @@ class FakeGallerySource implements GallerySource {
 
   @override
   Future<Uint8List?> fullImage(String id) => thumbnail(id);
+
+  @override
+  Future<String?> filePath(String id) async =>
+      assets.any((a) => a.id == id) ? '/fake/$id.jpg' : null;
 }

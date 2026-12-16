@@ -10,6 +10,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -246,6 +247,69 @@ void main() {
         expect(await newDb.select(newDb.mediaLinks).get(), isEmpty);
         expect(await newDb.select(newDb.slotOverrides).get(), isEmpty);
         expect(await newDb.select(newDb.sessionExceptions).get(), isEmpty);
+      },
+    );
+  });
+
+  // M3a (schema v4): a v3 database with data upgrades intact; new columns are
+  // null, class_keywords and media_fts exist and work.
+  test('migration from v3 to v4 keeps data and adds FTS + keywords', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.semesters,
+          const v3.SemestersData(
+            id: 1,
+            name: 'Winter 2026',
+            importedAt: '2026-11-01T10:00:00.000',
+            isActive: 1,
+          ),
+        );
+        batch.insert(
+          oldDb.mediaItems,
+          const v3.MediaItemsData(
+            assetId: 'a1',
+            takenAt: '2026-11-02T08:20:00.000',
+            source: 'camera',
+            isScreenshot: 0,
+            ocrText: 'old text',
+            status: 'inbox',
+            userCorrected: 0,
+            note: 'keep me',
+            pipelineVersion: 4,
+            tags: '["blurry"]',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final media = await newDb.select(newDb.mediaItems).getSingle();
+        expect(media.assetId, 'a1');
+        expect(media.ocrText, 'old text');
+        expect(media.note, 'keep me');
+        expect(media.pipelineVersion, 4);
+        expect(media.tags, '["blurry"]');
+        expect(media.ocrBlocks, isNull);
+        expect(media.labels, isNull);
+        expect(media.faceRatio, isNull);
+        expect(media.textNorm, isNull);
+
+        expect(await newDb.select(newDb.classKeywords).get(), isEmpty);
+        // The FTS table exists and accepts rows.
+        await newDb.customStatement(
+          "INSERT INTO media_fts(asset_id, ocr_text, note) "
+          "VALUES ('a1', 'old text', 'keep me')",
+        );
+        final hit = await newDb
+            .customSelect(
+              "SELECT asset_id FROM media_fts WHERE media_fts MATCH 'keep'",
+            )
+            .get();
+        expect(hit.single.read<String>('asset_id'), 'a1');
       },
     );
   });

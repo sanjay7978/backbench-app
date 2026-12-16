@@ -163,6 +163,14 @@ class PhotoManagerSource implements GallerySource {
     }
     return e.thumbnailDataWithSize(const ThumbnailSize.square(2048));
   }
+
+  // `AssetEntity.file` is the (possibly cached) image file; `originFile`
+  // would force the untouched original, which ML Kit does not need.
+  @override
+  Future<String?> filePath(String id) async {
+    final e = await AssetEntity.fromId(id);
+    return (await e?.file)?.path;
+  }
 }
 
 /// Override in tests with a fake source.

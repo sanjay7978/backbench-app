@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/core/db/app_kv.dart';
 import 'package:backbench/core/db/enums.dart';
+import 'package:backbench/features/ingestion/content/content_analyzer.dart';
 import 'package:backbench/features/ingestion/gallery/gallery_source.dart';
 import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
@@ -18,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
+import 'fake_content_analyzer.dart';
 import 'fake_gallery_source.dart';
 
 void main() {
@@ -849,6 +851,152 @@ void main() {
       final done = await run(scanner.fullScan());
       expect(done.processed, 0);
       expect(await rows(), isEmpty);
+    });
+  });
+
+  // M3a phase 3 (R-O2, R-G1, R-G3, R-D3).
+  group('phase 3 (reading photos, M3a)', () {
+    late FakeContentAnalyzer analyzer;
+    late Scanner reader;
+
+    setUp(() {
+      analyzer = FakeContentAnalyzer();
+      reader = Scanner(
+        gallery: gallery,
+        db: db,
+        repo: repo,
+        timetable: timetable,
+        clock: () => DateTime.utc(2026, 12, 16, 6),
+        analyzer: analyzer,
+      );
+    });
+
+    const board = ContentResult(
+      ocrText: 'BCSE 3O1L Unit 2: Deadlock\nOS notes',
+      blocks: [
+        OcrBlock(
+          text: 'BCSE 3O1L Unit 2: Deadlock',
+          confidence: 0.9,
+          box: BoundingBox(10, 20, 300, 60),
+        ),
+      ],
+      ocrConf: 0.9,
+      labels: [
+        ImageLabelResult('Whiteboard', 0.8),
+        ImageLabelResult('Person', 0.4),
+      ],
+      faceRatio: 0.02,
+      imageWidth: 4000,
+      imageHeight: 3000,
+    );
+
+    test(
+      'stores OCR, blocks, labels, faces, text_norm, visual type, FTS',
+      () async {
+        analyzer.results['/fake/inside.jpg'] = board;
+        final phases = <ScanPhase>[];
+        await for (final p in reader.fullScan()) {
+          phases.add(p.phase);
+        }
+        expect(phases, contains(ScanPhase.reading));
+        expect(phases.last, ScanPhase.done);
+
+        final r = (await byId())['inside']!;
+        expect(r.ocrText, contains('Deadlock'));
+        expect(r.ocrConf, 0.9);
+        expect(r.faceRatio, 0.02);
+        expect(r.textNorm, contains('BCSE301L')); // R-G2.2 repair
+        expect(r.visualType, 'board');
+        expect(r.visualConf, closeTo(0.8, 1e-9));
+        final blocks = jsonDecode(r.ocrBlocks!) as List;
+        expect((blocks.single as Map)['t'], contains('Deadlock'));
+        final labels = jsonDecode(r.labels!) as List;
+        expect(labels.first, {'label': 'Whiteboard', 'conf': 0.8});
+        expect(r.pipelineVersion, IngestionConfig.pipelineVersion);
+        // Statuses are not decided in M3a.
+        expect(r.status, MediaStatus.inbox);
+
+        final hits = await repo.search('deadlo');
+        expect(hits.map((h) => h.assetId), ['inside']);
+        expect(hits.single.snippet, contains(searchMarkStart));
+      },
+    );
+
+    test(
+      'only inbox/pending rows are read; excluded and old are not',
+      () async {
+        await run(reader.fullScan());
+        final read = analyzer.calls.toSet();
+        expect(read, {'/fake/inside.jpg', '/fake/near.jpg', '/fake/shot.jpg'});
+        expect(analyzer.calls.length, 3); // each once
+        // newest first: shot (Dec 15 22:00) before inside (Dec 14 08:20)
+        expect(analyzer.calls.first, '/fake/shot.jpg');
+        expect((await byId())['old']!.ocrText, isNull);
+      },
+    );
+
+    test('rows already read are not read again', () async {
+      await run(reader.fullScan());
+      analyzer.calls.clear();
+      await run(reader.incrementalScan());
+      expect(analyzer.calls, isEmpty);
+    });
+
+    test('user rows are untouched', () async {
+      await run(scanner.fullScan()); // phase 1/2 without reading
+      await (db.update(
+        db.mediaItems,
+      )..where((m) => m.assetId.equals('inside'))).write(
+        MediaItemsCompanion(
+          classId: Value(otherClass),
+          status: const Value(MediaStatus.auto),
+          userCorrected: const Value(true),
+        ),
+      );
+      await (db.update(db.mediaItems)..where((m) => m.assetId.equals('near')))
+          .write(const MediaItemsCompanion(status: Value(MediaStatus.user)));
+      await run(reader.fullScan());
+      expect(analyzer.calls, ['/fake/shot.jpg']);
+      final m = await byId();
+      expect(m['inside']!.ocrText, isNull);
+      expect(m['near']!.ocrText, isNull);
+      expect(await repo.search('anything'), isEmpty);
+    });
+
+    test('a failing photo is skipped, retried, then capped', () async {
+      analyzer.failing.add('/fake/inside.jpg');
+      await run(reader.fullScan());
+      var m = (await byId())['inside']!;
+      expect(m.ocrText, isNull);
+      expect(m.tags, contains('read_fail_1'));
+      // Other photos were still read.
+      expect((await byId())['shot']!.ocrText, isNotNull);
+
+      await run(reader.incrementalScan());
+      m = (await byId())['inside']!;
+      expect(m.tags, contains('read_fail_2'));
+
+      await run(reader.incrementalScan());
+      m = (await byId())['inside']!;
+      expect(m.tags, contains(readFailedTag));
+      final before = analyzer.calls.length;
+      await run(reader.incrementalScan());
+      expect(analyzer.calls.length, before); // no more attempts
+    });
+
+    test('no analyzer = phase 3 skipped', () async {
+      final phases = await scanner.fullScan().map((p) => p.phase).toList();
+      expect(phases, isNot(contains(ScanPhase.reading)));
+    });
+
+    test('progress reports n/m', () async {
+      final reading = await reader
+          .fullScan()
+          .where((p) => p.phase == ScanPhase.reading)
+          .toList();
+      expect(reading.first.processed, 0);
+      expect(reading.last.processed, reading.last.total);
+      expect(reading.last.total, 3);
     });
   });
 }

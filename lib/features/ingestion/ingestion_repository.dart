@@ -91,6 +91,10 @@ class IngestionRepository {
       await (_db.delete(
         _db.mediaItems,
       )..where((m) => m.assetId.isIn(chunk))).go();
+      // The FTS table has no foreign key; clean it by hand (R-G3).
+      await (_db.delete(
+        _db.mediaFts,
+      )..where((f) => f.assetId.isIn(chunk))).go();
     }
     // The foreign key already cleared duplicate_of of the copies. A copy
     // without its primary would stay hidden forever, so send it back through
@@ -600,9 +604,225 @@ class IngestionRepository {
     }
   });
 
+  // ---- M3a: content reading (R-G, R-D3) and full-text search (R-G3) -------
+
+  /// Asset ids phase 3 still has to read, newest first (R-O2): rows the scan
+  /// may sort (not excluded, ignored, duplicate or user-owned) that have no
+  /// OCR text yet or were made by older rules, minus photos that failed
+  /// [IngestionConfig.contentMaxAttempts] times.
+  Future<List<String>> assetIdsNeedingContent(int pipelineVersion) async {
+    final m = _db.mediaItems;
+    final rows =
+        await (_db.select(m)
+              ..where(
+                (r) =>
+                    r.userCorrected.equals(false) &
+                    (r.ocrText.isNull() |
+                        r.pipelineVersion.isSmallerThanValue(pipelineVersion)) &
+                    r.status.isIn([
+                      MediaStatus.auto.name,
+                      MediaStatus.inbox.name,
+                      MediaStatus.pending.name,
+                      MediaStatus.general.name,
+                    ]),
+              )
+              ..orderBy([(r) => OrderingTerm.desc(r.takenAt)]))
+            .get();
+    return [
+      for (final r in rows)
+        if (!r.tags.contains(readFailedTag)) r.assetId,
+    ];
+  }
+
+  /// Stores what phase 3 read from one photo and refreshes its FTS row.
+  /// Status, class and tags are left alone (the decision is M3b).
+  Future<void> saveContent(
+    String assetId, {
+    required String ocrText,
+    required String? ocrBlocksJson,
+    required double? ocrConf,
+    required String? labelsJson,
+    required double faceRatio,
+    required String textNorm,
+    required String? visualType,
+    required double? visualConf,
+    required int pipelineVersion,
+    int? width,
+    int? height,
+  }) => _db.transaction(() async {
+    final row = await (_db.select(
+      _db.mediaItems,
+    )..where((m) => m.assetId.equals(assetId))).getSingleOrNull();
+    if (row == null) return; // deleted while we were reading
+    await _updateRow(
+      assetId,
+      MediaItemsCompanion(
+        ocrText: Value(ocrText),
+        ocrBlocks: Value(ocrBlocksJson),
+        ocrConf: Value(ocrConf),
+        labels: Value(labelsJson),
+        faceRatio: Value(faceRatio),
+        textNorm: Value(textNorm),
+        visualType: Value(visualType),
+        visualConf: Value(visualConf),
+        pipelineVersion: Value(pipelineVersion),
+        width: width != null && row.width == null
+            ? Value(width)
+            : const Value.absent(),
+        height: height != null && row.height == null
+            ? Value(height)
+            : const Value.absent(),
+        // A success clears earlier failure counts.
+        tags: Value([
+          for (final t in row.tags)
+            if (!t.startsWith(readFailTagPrefix) && t != readFailedTag) t,
+        ]),
+      ),
+    );
+    await _ftsReplace(assetId, ocrText, row.note);
+  });
+
+  /// Counts one failed reading attempt in the row's tags (`read_fail_N`,
+  /// finally `read_failed`, which phase 3 skips).
+  Future<void> recordReadFailure(String assetId, int maxAttempts) async {
+    final row = await (_db.select(
+      _db.mediaItems,
+    )..where((m) => m.assetId.equals(assetId))).getSingleOrNull();
+    if (row == null) return;
+    var n = 0;
+    for (final t in row.tags) {
+      if (t.startsWith(readFailTagPrefix)) {
+        n = int.tryParse(t.substring(readFailTagPrefix.length)) ?? n;
+      }
+    }
+    n++;
+    final tags = [
+      for (final t in row.tags)
+        if (!t.startsWith(readFailTagPrefix) && t != readFailedTag) t,
+      n >= maxAttempts ? readFailedTag : '$readFailTagPrefix$n',
+    ];
+    await _updateRow(assetId, MediaItemsCompanion(tags: Value(tags)));
+  }
+
+  /// R-G3: the user's note is indexed with the OCR text.
+  Future<void> setNote(String assetId, String? note) => _db.transaction(
+    () async {
+      final clean = (note == null || note.trim().isEmpty) ? null : note.trim();
+      await _updateRow(assetId, MediaItemsCompanion(note: Value(clean)));
+      final row = await (_db.select(
+        _db.mediaItems,
+      )..where((m) => m.assetId.equals(assetId))).getSingleOrNull();
+      if (row != null) await _ftsReplace(assetId, row.ocrText, clean);
+    },
+  );
+
+  Future<void> _ftsReplace(String assetId, String? ocr, String? note) async {
+    await (_db.delete(
+      _db.mediaFts,
+    )..where((f) => f.assetId.equals(assetId))).go();
+    if ((ocr ?? '').isEmpty && (note ?? '').isEmpty) return;
+    await _db
+        .into(_db.mediaFts)
+        .insert(
+          MediaFtsCompanion.insert(
+            assetId: assetId,
+            ocrText: ocr ?? '',
+            note: note ?? '',
+          ),
+        );
+  }
+
+  /// Full-text search over OCR text + notes (R-G3). Words are prefix-matched
+  /// and ANDed; hits come best first, with a short snippet where the match
+  /// is wrapped in [searchMarkStart]/[searchMarkEnd]. Ignored, excluded and
+  /// duplicate photos are not searchable.
+  Future<List<SearchHit>> search(String query, {int limit = 50}) async {
+    final terms = RegExp(
+      r'[\p{L}\p{N}]+',
+      unicode: true,
+    ).allMatches(query).map((m) => m.group(0)!).toList();
+    if (terms.isEmpty) return const [];
+    // Quote every word (no FTS operators from user input); prefix on all.
+    final match = terms.map((t) => '"$t"*').join(' ');
+    final rows = await _db
+        .customSelect(
+          '''
+SELECT f.asset_id AS asset_id,
+       snippet(media_fts, -1, ?, ?, '…', 12) AS snip,
+       m.class_id AS class_id, m.taken_at AS taken_at, m.status AS status,
+       cs.course_code AS course_code, c.title AS course_title
+FROM media_fts f
+JOIN media_items m ON m.asset_id = f.asset_id
+LEFT JOIN class_sections cs ON cs.class_id = m.class_id
+LEFT JOIN courses c ON c.semester_id = cs.semester_id AND c.code = cs.course_code
+WHERE media_fts MATCH ?
+  AND m.status NOT IN ('ignored', 'excluded', 'duplicate')
+ORDER BY f.rank
+LIMIT ?
+''',
+          variables: [
+            Variable.withString(searchMarkStart),
+            Variable.withString(searchMarkEnd),
+            Variable.withString(match),
+            Variable.withInt(limit),
+          ],
+          readsFrom: {
+            _db.mediaFts,
+            _db.mediaItems,
+            _db.classSections,
+            _db.courses,
+          },
+        )
+        .get();
+    return [
+      for (final r in rows)
+        SearchHit(
+          assetId: r.read<String>('asset_id'),
+          snippet: r.read<String>('snip'),
+          classId: r.readNullable<String>('class_id'),
+          courseCode: r.readNullable<String>('course_code'),
+          courseTitle: r.readNullable<String>('course_title'),
+          takenAt: _parseTaken(r.readNullable<String>('taken_at')),
+          status: MediaStatus.values.byName(r.read<String>('status')),
+        ),
+    ];
+  }
+
+  static DateTime? _parseTaken(String? s) =>
+      s == null ? null : DateTime.tryParse(s);
+
   Future<void> _updateRow(String assetId, MediaItemsCompanion c) => (_db.update(
     _db.mediaItems,
   )..where((m) => m.assetId.equals(assetId))).write(c);
+}
+
+/// Tags phase 3 puts on a photo it could not read.
+const readFailTagPrefix = 'read_fail_';
+const readFailedTag = 'read_failed';
+
+/// Markers around the matched words in [SearchHit.snippet] (the UI turns
+/// them into bold). Private-use characters never occur in OCR text.
+const searchMarkStart = '\uE000';
+const searchMarkEnd = '\uE001';
+
+class SearchHit {
+  const SearchHit({
+    required this.assetId,
+    required this.snippet,
+    required this.status,
+    this.classId,
+    this.courseCode,
+    this.courseTitle,
+    this.takenAt,
+  });
+
+  final String assetId;
+  final String snippet;
+  final MediaStatus status;
+  final String? classId;
+  final String? courseCode;
+  final String? courseTitle;
+  final DateTime? takenAt;
 }
 
 /// Inbox items this close in time to an assigned photo get its class as a

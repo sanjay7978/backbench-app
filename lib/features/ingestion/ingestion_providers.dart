@@ -6,12 +6,14 @@ import '../../core/db/app_kv.dart';
 import '../../core/db/db_provider.dart';
 import '../timetable/data/timetable_providers.dart';
 import '../timetable/ui/timetable_view_providers.dart';
+import 'content/mlkit_content_analyzer.dart';
 import 'gallery/gallery_source.dart';
 import 'gallery/photo_manager_source.dart';
 import 'ingestion_repository.dart';
 import 'rules/learning_rules.dart';
 import 'scanner.dart';
 
+export 'content/mlkit_content_analyzer.dart' show contentAnalyzerProvider;
 export 'gallery/photo_manager_source.dart' show gallerySourceProvider;
 
 final appKvProvider = Provider<AppKvStore>(
@@ -51,6 +53,7 @@ final scannerProvider = Provider<Scanner>(
     timetable: ref.watch(timetableRepositoryProvider),
     clock: ref.watch(clockProvider),
     deviceSize: ref.watch(deviceSizeProvider),
+    analyzer: ref.watch(contentAnalyzerProvider),
   ),
 );
 

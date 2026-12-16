@@ -126,7 +126,13 @@ class _ProgressCard extends StatelessWidget {
           children: [
             // Phase 2 (R-O1): phase 1 is finished, so "found" is already
             // known; quality checking continues in the background.
-            if (p != null && p.phase == ScanPhase.quality) ...[
+            if (p != null && p.phase == ScanPhase.reading) ...[
+              Text('Found ${_n(p.inbox)} likely class photos'),
+              Text(
+                'Reading text in photos ${_n(p.processed)}/${_n(p.total)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else if (p != null && p.phase == ScanPhase.quality) ...[
               Text('Found ${_n(p.inbox)} likely class photos'),
               Text(
                 'Checking photo quality ${_n(p.processed)}/${_n(p.total)}',
@@ -142,7 +148,10 @@ class _ProgressCard extends StatelessWidget {
             const SizedBox(height: 8),
             // value: null = indeterminate animation until we know the total.
             LinearProgressIndicator(
-              value: known || p?.phase == ScanPhase.quality
+              value:
+                  known ||
+                      p?.phase == ScanPhase.quality ||
+                      p?.phase == ScanPhase.reading
                   ? (p!.total == 0 ? 1.0 : p.processed / p.total).clamp(
                       0.0,
                       1.0,

@@ -1,0 +1,9 @@
+-- R-G3: full-text index over raw OCR text + the user's note. Kept in sync by
+-- IngestionRepository (not by triggers), keyed by asset_id (UNINDEXED = stored
+-- but not searchable). A .drift file is how drift_dev learns about a
+-- virtual table, so make-migrations and the schema verifier include it.
+CREATE VIRTUAL TABLE media_fts USING fts5(
+  asset_id UNINDEXED,
+  ocr_text,
+  note
+);
