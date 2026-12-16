@@ -61,9 +61,10 @@ class Harness {
     WidgetTester tester,
     Widget child, {
     List<Override> extra = const [],
+    Size size = const Size(400, 1000),
   }) async {
     // A phone-sized, tall surface so bottom sheets fit.
-    tester.view.physicalSize = const Size(400, 1000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -82,7 +83,7 @@ class Harness {
   }
 }
 
-Future<void> settle(WidgetTester tester, {int rounds = 2}) async {
+Future<void> settle(WidgetTester tester, {int rounds = 3}) async {
   for (var i = 0; i < rounds; i++) {
     // Real DB I/O needs real time inside a widget test.
     await tester.runAsync(
@@ -91,6 +92,8 @@ Future<void> settle(WidgetTester tester, {int rounds = 2}) async {
     // Long enough for route / bottom-sheet animations to finish.
     await tester.pump(const Duration(milliseconds: 400));
   }
+  // Stream events that arrived during the last wait need one more frame.
+  await tester.pump();
 }
 
 /// A harness whose DB holds the sample timetable (11 courses).

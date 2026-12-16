@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
+import '../../deadlines/deadlines_providers.dart';
+import '../../deadlines/ui/deadline_list.dart';
+import '../../deadlines/ui/quick_add_sheet.dart';
 import '../../timetable/domain/schedule.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
@@ -20,6 +23,11 @@ class HomeScreen extends ConsumerWidget {
     final now = ref.watch(nowProvider).value;
 
     return Scaffold(
+      floatingActionButton: FloatingActionButton(
+        tooltip: 'Add deadline',
+        onPressed: () => showQuickAddSheet(context, ref),
+        child: const Icon(Icons.add),
+      ),
       appBar: AppBar(
         title: const Text(kAppName),
         actions: [
@@ -119,14 +127,8 @@ class _HomeBody extends ConsumerWidget {
                     },
             ),
         const SizedBox(height: 24),
-        Text('Coming up', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
-        const Card(
-          child: Padding(
-            padding: EdgeInsets.all(16),
-            child: Text('Deadlines arrive in a later update.'),
-          ),
-        ),
+        const _ComingUp(),
+        const SizedBox(height: 72), // keeps the last card clear of the FAB
       ],
     );
   }
@@ -195,6 +197,52 @@ class _NextClassCard extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The next 5 deadlines across subjects. It is its own widget so it watches
+/// only what it needs (the deadline query and a 15-minute clock) and Home does
+/// not rebuild when a deadline changes.
+class _ComingUp extends ConsumerWidget {
+  const _ComingUp();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final theme = Theme.of(context);
+    final rows = ref.watch(upcomingDeadlinesProvider(5)).value ?? const [];
+    final now = ref.watch(coarseNowProvider);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text('Coming up', style: theme.textTheme.titleMedium),
+            ),
+            TextButton(
+              onPressed: () => context.push('/deadlines'),
+              child: const Text('See all'),
+            ),
+          ],
+        ),
+        if (rows.isEmpty || now == null)
+          const Card(
+            child: Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('Nothing due. Tap + to add a quiz, DA or review.'),
+            ),
+          )
+        else
+          Card(
+            child: Column(
+              children: [
+                for (final d in rows)
+                  DeadlineTile(deadline: d, now: now, showSubject: true),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }

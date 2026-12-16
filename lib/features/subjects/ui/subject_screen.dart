@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../deadlines/deadlines_providers.dart';
+import '../../deadlines/ui/deadline_list.dart';
+import '../../deadlines/ui/quick_add_sheet.dart';
 import '../../media/ui/asset_thumbnail.dart';
 import '../domain/important_grouping.dart';
 import '../domain/photo_grouping.dart';
@@ -23,6 +26,7 @@ class SubjectScreen extends ConsumerWidget {
     return DefaultTabController(
       length: 3,
       child: Scaffold(
+        floatingActionButton: _DatesFab(courseKey: courseKey),
         appBar: AppBar(
           title: Text(group?.title ?? courseKey),
           bottom: const TabBar(
@@ -37,9 +41,53 @@ class SubjectScreen extends ConsumerWidget {
           children: [
             _ClassPhotos(courseKey: courseKey),
             _Important(courseKey: courseKey),
-            const _Placeholder('Quizzes and deadlines will appear here.'),
+            _Dates(courseKey: courseKey),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// "+" that adds a deadline to this subject; shown only on the Dates tab.
+class _DatesFab extends ConsumerWidget {
+  const _DatesFab({required this.courseKey});
+  final String courseKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    // Built below DefaultTabController, so we can find its controller. It is a
+    // ChangeNotifier: ListenableBuilder rebuilds us when the tab changes.
+    final tabs = DefaultTabController.of(context);
+    return ListenableBuilder(
+      listenable: tabs,
+      builder: (context, _) => tabs.index != 2
+          ? const SizedBox.shrink()
+          : FloatingActionButton(
+              tooltip: 'Add deadline',
+              onPressed: () =>
+                  showQuickAddSheet(context, ref, courseCode: courseKey),
+              child: const Icon(Icons.add),
+            ),
+    );
+  }
+}
+
+/// Quizzes, DAs, reviews... of this subject (theory + lab).
+class _Dates extends ConsumerWidget {
+  const _Dates({required this.courseKey});
+  final String courseKey;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(courseDeadlinesProvider(courseKey));
+    return rows.when(
+      loading: () => const Center(child: CircularProgressIndicator()),
+      error: (_, _) =>
+          const Center(child: Text('Could not load dates. Please reopen.')),
+      data: (items) => DeadlineGroupsView(
+        deadlines: items,
+        emptyText: 'No dates yet. Tap + to add a quiz, DA or review.',
       ),
     );
   }
