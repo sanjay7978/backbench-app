@@ -1,0 +1,409 @@
+{
+  "courses": [
+    {
+      "code": "BCSE301L",
+      "title": "Software Engineering",
+      "type": "Theory Only",
+      "class_id": "VL2026270501042",
+      "slots": [
+        "F1",
+        "TF1"
+      ],
+      "venue": "SJT603",
+      "faculty": "ARAVIN S M",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE301P",
+      "title": "Software Engineering Lab",
+      "type": "Lab Only",
+      "class_id": "VL2026270502264",
+      "slots": [
+        "L51",
+        "L52"
+      ],
+      "venue": "SJT622",
+      "faculty": "ARAVIN S M",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE305L",
+      "title": "Embedded Systems",
+      "type": "Theory Only",
+      "class_id": "VL2026270501296",
+      "slots": [
+        "A1",
+        "TA1"
+      ],
+      "venue": "SJT617",
+      "faculty": "ANITHAKUMARI A",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE309L",
+      "title": "Cryptography and Network Security",
+      "type": "Theory Only",
+      "class_id": "VL2026270501289",
+      "slots": [
+        "G1",
+        "TG1"
+      ],
+      "venue": "SJT505",
+      "faculty": "SUGANTHI T M",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE309P",
+      "title": "Cryptography and Network Security Lab",
+      "type": "Lab Only",
+      "class_id": "VL2026270502387",
+      "slots": [
+        "L37",
+        "L38"
+      ],
+      "venue": "SJT316",
+      "faculty": "SUGANTHI T M",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE317L",
+      "title": "Information Security",
+      "type": "Theory Only",
+      "class_id": "VL2026270501723",
+      "slots": [
+        "C1",
+        "TC1"
+      ],
+      "venue": "SJT424",
+      "faculty": "RAJKUMAR K",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE318L",
+      "title": "Data Privacy",
+      "type": "Theory Only",
+      "class_id": "VL2026270501749",
+      "slots": [
+        "D1",
+        "TD1"
+      ],
+      "venue": "SJT501",
+      "faculty": "MOHAN KUMAR K",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE319L",
+      "title": "Penetration Testing and Vulnerability Analysis",
+      "type": "Theory Only",
+      "class_id": "VL2026270501767",
+      "slots": [
+        "B1"
+      ],
+      "venue": "SJT501",
+      "faculty": "SRINIVAS M",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE319P",
+      "title": "Penetration Testing and Vulnerability Analysis Lab",
+      "type": "Lab Only",
+      "class_id": "VL2026270504029",
+      "slots": [
+        "L39",
+        "L40"
+      ],
+      "venue": "PRP350",
+      "faculty": "SRINIVAS M",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BCSE320L",
+      "title": "Web Application Security",
+      "type": "Theory Only",
+      "class_id": "VL2026270501820",
+      "slots": [
+        "F2",
+        "TF2"
+      ],
+      "venue": "SJT407",
+      "faculty": "MEERA THOMAS",
+      "school": "SCOPE"
+    },
+    {
+      "code": "BSTS302P",
+      "title": "Advanced Competitive Coding - II",
+      "type": "Soft Skill",
+      "class_id": "VL2026270500116",
+      "slots": [
+        "E1",
+        "TE1"
+      ],
+      "venue": "SJT502",
+      "faculty": "ETHNUS (APT)",
+      "school": "SSL"
+    }
+  ],
+  "sessions": [
+    {
+      "day": "MON",
+      "start": "08:00",
+      "end": "08:50",
+      "slot": "A1",
+      "code": "BCSE305L",
+      "kind": "TH",
+      "venue": "SJT617"
+    },
+    {
+      "day": "MON",
+      "start": "09:00",
+      "end": "09:50",
+      "slot": "F1",
+      "code": "BCSE301L",
+      "kind": "TH",
+      "venue": "SJT603"
+    },
+    {
+      "day": "MON",
+      "start": "10:00",
+      "end": "10:50",
+      "slot": "D1",
+      "code": "BCSE318L",
+      "kind": "TH",
+      "venue": "SJT501"
+    },
+    {
+      "day": "MON",
+      "start": "12:00",
+      "end": "12:50",
+      "slot": "TG1",
+      "code": "BCSE309L",
+      "kind": "TH",
+      "venue": "SJT505"
+    },
+    {
+      "day": "MON",
+      "start": "15:00",
+      "end": "15:50",
+      "slot": "F2",
+      "code": "BCSE320L",
+      "kind": "TH",
+      "venue": "SJT407"
+    },
+    {
+      "day": "TUE",
+      "start": "08:00",
+      "end": "08:50",
+      "slot": "B1",
+      "code": "BCSE319L",
+      "kind": "TH",
+      "venue": "SJT501"
+    },
+    {
+      "day": "TUE",
+      "start": "09:00",
+      "end": "09:50",
+      "slot": "G1",
+      "code": "BCSE309L",
+      "kind": "TH",
+      "venue": "SJT505"
+    },
+    {
+      "day": "TUE",
+      "start": "10:00",
+      "end": "10:50",
+      "slot": "E1",
+      "code": "BSTS302P",
+      "kind": "SS",
+      "venue": "SJT502"
+    },
+    {
+      "day": "TUE",
+      "start": "11:00",
+      "end": "11:50",
+      "slot": "TC1",
+      "code": "BCSE317L",
+      "kind": "TH",
+      "venue": "SJT424"
+    },
+    {
+      "day": "TUE",
+      "start": "14:00",
+      "end": "14:50",
+      "slot": "L37",
+      "code": "BCSE309P",
+      "kind": "LO",
+      "venue": "SJT316"
+    },
+    {
+      "day": "TUE",
+      "start": "14:51",
+      "end": "15:40",
+      "slot": "L38",
+      "code": "BCSE309P",
+      "kind": "LO",
+      "venue": "SJT316"
+    },
+    {
+      "day": "TUE",
+      "start": "15:51",
+      "end": "16:40",
+      "slot": "L39",
+      "code": "BCSE319P",
+      "kind": "LO",
+      "venue": "PRP350"
+    },
+    {
+      "day": "TUE",
+      "start": "16:41",
+      "end": "17:30",
+      "slot": "L40",
+      "code": "BCSE319P",
+      "kind": "LO",
+      "venue": "PRP350"
+    },
+    {
+      "day": "WED",
+      "start": "08:00",
+      "end": "08:50",
+      "slot": "C1",
+      "code": "BCSE317L",
+      "kind": "TH",
+      "venue": "SJT424"
+    },
+    {
+      "day": "WED",
+      "start": "09:00",
+      "end": "09:50",
+      "slot": "A1",
+      "code": "BCSE305L",
+      "kind": "TH",
+      "venue": "SJT617"
+    },
+    {
+      "day": "WED",
+      "start": "10:00",
+      "end": "10:50",
+      "slot": "F1",
+      "code": "BCSE301L",
+      "kind": "TH",
+      "venue": "SJT603"
+    },
+    {
+      "day": "WED",
+      "start": "16:00",
+      "end": "16:50",
+      "slot": "F2",
+      "code": "BCSE320L",
+      "kind": "TH",
+      "venue": "SJT407"
+    },
+    {
+      "day": "THU",
+      "start": "08:00",
+      "end": "08:50",
+      "slot": "D1",
+      "code": "BCSE318L",
+      "kind": "TH",
+      "venue": "SJT501"
+    },
+    {
+      "day": "THU",
+      "start": "09:00",
+      "end": "09:50",
+      "slot": "B1",
+      "code": "BCSE319L",
+      "kind": "TH",
+      "venue": "SJT501"
+    },
+    {
+      "day": "THU",
+      "start": "10:00",
+      "end": "10:50",
+      "slot": "G1",
+      "code": "BCSE309L",
+      "kind": "TH",
+      "venue": "SJT505"
+    },
+    {
+      "day": "THU",
+      "start": "11:00",
+      "end": "11:50",
+      "slot": "TE1",
+      "code": "BSTS302P",
+      "kind": "SS",
+      "venue": "SJT502"
+    },
+    {
+      "day": "THU",
+      "start": "15:51",
+      "end": "16:40",
+      "slot": "L51",
+      "code": "BCSE301P",
+      "kind": "LO",
+      "venue": "SJT622"
+    },
+    {
+      "day": "THU",
+      "start": "16:41",
+      "end": "17:30",
+      "slot": "L52",
+      "code": "BCSE301P",
+      "kind": "LO",
+      "venue": "SJT622"
+    },
+    {
+      "day": "FRI",
+      "start": "08:00",
+      "end": "08:50",
+      "slot": "E1",
+      "code": "BSTS302P",
+      "kind": "SS",
+      "venue": "SJT502"
+    },
+    {
+      "day": "FRI",
+      "start": "09:00",
+      "end": "09:50",
+      "slot": "C1",
+      "code": "BCSE317L",
+      "kind": "TH",
+      "venue": "SJT424"
+    },
+    {
+      "day": "FRI",
+      "start": "10:00",
+      "end": "10:50",
+      "slot": "TA1",
+      "code": "BCSE305L",
+      "kind": "TH",
+      "venue": "SJT617"
+    },
+    {
+      "day": "FRI",
+      "start": "11:00",
+      "end": "11:50",
+      "slot": "TF1",
+      "code": "BCSE301L",
+      "kind": "TH",
+      "venue": "SJT603"
+    },
+    {
+      "day": "FRI",
+      "start": "12:00",
+      "end": "12:50",
+      "slot": "TD1",
+      "code": "BCSE318L",
+      "kind": "TH",
+      "venue": "SJT501"
+    },
+    {
+      "day": "FRI",
+      "start": "17:00",
+      "end": "17:50",
+      "slot": "TF2",
+      "code": "BCSE320L",
+      "kind": "TH",
+      "venue": "SJT407"
+    }
+  ]
+}
