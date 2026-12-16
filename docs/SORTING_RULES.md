@@ -185,16 +185,17 @@ v1 = heuristics. v2 = MobileCLIP zero-shot behind the same interface `StudyMater
 | R-F1 | ML Kit face detection: a face covers > 8% of the image | `person` → `ignored` (unless OCR text ≥ 150 chars, e.g. photo of faculty in front of a full board → keep). **Gate:** detection runs only if a person-group label has conf >= 0.3 or OCR text < 150 chars; otherwise `faceRatio` is stored as null (tag `face_skipped`), meaning "not needed" = no dominant face. |
 | R-F2 | OCR text ≥ 40 characters **or** ≥ 4 lines | likely study material |
 | R-F3 | camera photo inside a core window with little text (< 40 chars) | still keep as `board` candidate — diagrams and handwriting give little OCR text |
-| R-F4 | camera photo, no session window, < 40 chars, no academic keyword | `ignored` |
+| R-F4 | camera photo, no session window, < 40 chars, no academic keyword | `ignored`. **Amended 2026-12-16 after device eval:** outside any session window, a camera photo with text but no *academic evidence* (see R-F9) is `ignored` whatever the text length. Inside a window the evidence bar is lower (1 academic keyword **or** 1 specific title token, since the time already says "class"); if the presence gate fails (R-I4) **and** the photo has text but not even that → `ignored` (was Inbox when ≥ 15 chars). Photos that pass the gate (board/slide label or ≥ 40 chars in window) are unchanged. |
 | R-F5 | screenshot with < 20 chars | `ignored` |
 | R-F6 | **chat screenshot** (contains WhatsApp/Telegram UI cues: "Type a message", "online", "last seen", many `hh:mm` timestamps, "Forwarded") | keep **only** if it contains an academic keyword (list in J) or a course code; else `ignored` |
 | R-F7 | meme cues: very large font short text (< 15 words) over a picture, or text like "when the", "me:", "POV" | `ignored` |
 | R-F8 | screenshot of social apps (Instagram/YouTube UI cues: "Follow", "Subscribe", "likes", "views") without academic keyword | `ignored` |
+| R-F9 | **(new 2026-12-16)** non-camera sources (screenshot, whatsapp, download, otherChat, other, shared), after R-F5..R-F8 | study material only with *academic evidence* = any of: a course code (or class id) of the user's timetable (after R-G2 repair); ≥ 2 distinct academic keywords of the spec set; 1 *specific* title token (R-H5) on its own (e.g. penetration, cryptography); a full course-title phrase (2+ words, or one specific word); a doc-type rule R-J1–R-J5 matching. Otherwise `ignored`, reason R-F9. R-F2 alone is no longer enough. |
 
 **Academic keyword set (used across F, H, J)** — case-insensitive, word boundary:
 `module, unit, syllabus, course, objective, outcome, text book, reference, CAT, FAT, DA, digital assignment, quiz, assignment, lab, experiment, record, viva, presentation, ppt, review, project, rubric, marks, weightage, deadline, due, submit, submission, exam, test, important, imp, question, define, explain, derive, prove, theorem, algorithm, diagram, example, slot, venue, faculty, prof, sir, ma'am`
 
-Plus every word ≥ 4 letters from the user's course titles (e.g. *embedded, cryptography, privacy, penetration, web, security, software, engineering*).
+Plus the *specific* words ≥ 4 letters of the user's course titles (e.g. *embedded, cryptography, privacy, penetration, vulnerability*) and the full course-title phrases. *(Amended 2026-12-16 after device eval: generic title words like data, security, software, engineering no longer count, see R-H5.)*
 
 ---
 
@@ -224,7 +225,7 @@ For each class `c` in the active semester compute signals in [0, 1]:
 | `s_code` | R-H2 | text contains `c.course_code` exactly → 1. Base-code match with wrong suffix (`BCSE301` found, class is `BCSE301P`) → 0.5 for both L and P; resolve with R-H9 |
 | `s_slot` | R-H3 | any of `c.slots` appears as a slot token → 0.6 (slots repeat across courses of other students, so it's weaker) |
 | `s_faculty` | R-H4 | fuzzy match of faculty name: tokenise (`ARAVIN S M` → {aravin}); ignore tokens ≤ 2 chars and titles (dr, prof, mr, ms); match if any token ≥ 4 chars has Levenshtein ≤ 1 → 1 |
-| `s_title` | R-H5 | share of title tokens (≥ 4 chars, minus stopwords like *and, of, the, systems, analysis, lab*) found in text; full title phrase match → 1 |
+| `s_title` | R-H5 | title tokens (≥ 4 chars, minus stopwords like *and, of, the, systems, analysis, lab*). **Amended 2026-12-16 after device eval:** a token is *generic* if it is in a config list of common words (`genericTitleWords`: data, information, application(s), advanced, network(s), security, testing, coding, engineering, software, competitive, …) or appears in ≥ 2 of the user's (distinct) course titles; otherwise *specific*. Full title phrase → 1; ≥ 1 specific token found → share of the course's specific tokens found, min 0.6; only generic tokens → 0.5 if ≥ 2 distinct generic tokens of that course appear adjacent in the text ("network security"), else 0 |
 | `s_time` | R-H6 | from section D (already reduced for screenshots; 0 for chat/download sources) |
 | `s_kw` | R-H7 | cosine similarity between TF-IDF vector of OCR text and the class **keyword profile** (title tokens + syllabus text if added + OCR text of items the user confirmed/auto-filed with high confidence). Cap influence until the profile has ≥ 5 items (multiply by `min(1, n/5)`) |
 | `s_neighbor` | R-H8 | another study item taken within ±20 min (same source group) is already filed to `c` with status `auto`/`user` → 1; within ±60 min → 0.5 |
@@ -263,12 +264,13 @@ Let `best` and `second` be the top two scores.
 | R-I1 | `s_classid = 1` for exactly one class | `auto` → that class (definitive) |
 | R-I2 | text contains course codes of **≥ 3 different user classes** (exam schedule, full timetable, CAT seating list) | `general`, doc type `schedule`; link to all mentioned classes (many-to-many `media_links`), run date extraction per class |
 | R-I3 | `best ≥ 3.0` **and** `best − second ≥ 1.0` | `auto` → best |
-| R-I4 | camera photo in a core window of class c, no overlap (R-D3), no content signal pointing to another class (`s_code`/`s_title`/`s_faculty` of another class = 0), **AND the photo passes the class-presence gate (section D2)** | `auto` → c (time-only is allowed for camera photos — most board photos have no course code on them). If the presence gate fails: ignored when it looks personal, `inbox` when it has ≥ 15 chars of text |
+| R-I4 | camera photo in a core window of class c, no overlap (R-D3), no content signal pointing to another class (`s_code`/`s_title`/`s_faculty` of another class = 0), **AND the photo passes the class-presence gate (section D2)** | `auto` → c (time-only is allowed for camera photos — most board photos have no course code on them). If the presence gate fails: ignored when it looks personal; ignored when it has text but no academic evidence (R-F4 amended 2026-12-16); otherwise `inbox` |
 | R-I5 | `best ≥ 1.5` but R-I3/R-I4 not met | `inbox` with top-2 suggestions shown as one-tap buttons |
 | R-I6 | `best < 1.5` but study material (section F said yes) | `inbox`, no suggestion |
 | R-I7 | not study material | `ignored` (visible under Settings → "Ignored photos" so the user can rescue) |
 | R-I8 | **conflict:** time says class A but text has an exact course code of class B | code wins for screenshots; for camera photos → `inbox` with A and B as suggestions (rare, but e.g. a photo of a friend's notebook during class) |
 | R-I9 | course code found that is **not** in the user's timetable (e.g. a friend's course, a previous semester) | ignore that code as a signal; if nothing else matches → `ignored` for screenshots, `inbox` for camera photos in a window |
+| R-I10 | **(new 2026-12-16)** top two classes are the theory (L) and lab (P) of the same base code, `best ≥ 3.0`, and R-I3's margin fails only because of each other (no third class within the margin) | `auto` → the class chosen by R-H9 (time → lab words → theory words → default L, tag `ambiguous_lp`); `media_links` to **both** classes so it shows under the course either way |
 
 Store `assign_confidence = sigmoid(best − 3)` and `assign_source` = the strongest signal name.
 

@@ -1,31 +1,68 @@
 // The academic keyword set (SORTING_RULES.md section F) plus the words of
 // the user's own course titles. Pure Dart.
 
+import '../content/text_normalizer.dart';
 import '../ingestion_config.dart';
 
 class AcademicKeywords {
-  AcademicKeywords._(this._re, this.titleWords);
+  AcademicKeywords._(
+    this._re,
+    this._fixedRe,
+    this.titleWords,
+    this.titlePhrases,
+    this.userCodes,
+    this.classIds,
+  );
 
   final RegExp _re;
+  final RegExp _fixedRe;
 
-  /// Course-title words (>= 4 letters, minus stopwords), upper-case.
+  /// R-H5 (amended 2026-12-16): the *specific* course-title words,
+  /// upper-case (generic and shared words are left out).
   final Set<String> titleWords;
 
-  /// Spec keywords plus the title words of [titles].
-  factory AcademicKeywords.forTitles(Iterable<String> titles) {
-    final words = <String>{};
-    for (final t in titles) {
-      words.addAll(titleTokens(t));
+  /// Full course titles as space-joined upper-case words that count as
+  /// evidence (two or more words, or one specific word).
+  final List<String> titlePhrases;
+
+  /// Course codes / class ids of the user's timetable (R-F9 evidence).
+  final Set<String> userCodes;
+  final Set<String> classIds;
+
+  /// Spec keywords plus the specific title words and title phrases of
+  /// [titles].
+  factory AcademicKeywords.forTitles(
+    Iterable<String> titles, {
+    Set<String> codes = const {},
+    Set<String> classIds = const {},
+  }) {
+    final list = titles.toList();
+    final words = specificTitleTokens(list);
+    final phrases = <String>{};
+    for (final t in list) {
+      final ph = titlePhrase(t);
+      final n = ph.isEmpty ? 0 : ph.split(' ').length;
+      if (n >= 2 || (n == 1 && words.contains(ph))) phrases.add(ph);
     }
-    final alts = <String>[
+    final fixed = [
       for (final k in IngestionConfig.academicKeywords)
         _pattern(k.toUpperCase()),
-      for (final w in words) w,
     ];
+    final alts = [
+      ...fixed,
+      for (final w in words) w,
+      for (final p in phrases) _pattern(p),
+    ];
+    // Word boundary = not preceded/followed by a letter or digit.
+    RegExp build(List<String> a) =>
+        RegExp('(?<![A-Z0-9])(?:${a.join('|')})(?![A-Z0-9])');
     return AcademicKeywords._(
-      // Word boundary = not preceded/followed by a letter or digit.
-      RegExp('(?<![A-Z0-9])(?:${alts.join('|')})(?![A-Z0-9])'),
+      build(alts),
+      build(fixed),
       words,
+      phrases.toList(),
+      codes,
+      classIds,
     );
   }
 
@@ -38,6 +75,62 @@ class AcademicKeywords {
   };
 
   bool hasAny(String upper) => _re.hasMatch(upper);
+
+  /// Distinct keywords of the fixed spec set only (no title words).
+  Set<String> fixedMatches(String upper) => {
+    for (final m in _fixedRe.allMatches(upper))
+      m.group(0)!.replaceAll(RegExp(r'\s+'), ' '),
+  };
+
+  /// Distinct specific title words found in [words].
+  Set<String> specificFound(Iterable<String> words) =>
+      words.toSet().intersection(titleWords);
+
+  /// R-F9 (new 2026-12-16): does the text carry academic evidence? A course
+  /// code in the timetable, >= 2 distinct academic keywords, 1 specific
+  /// title word, or a full course-title phrase. (The doc-type
+  /// clause R-J1..R-J5 is added by the caller, see study_material.dart.)
+  bool hasEvidence(NormalizedText text, {bool lenient = false}) {
+    if (text.courseCodes.any(userCodes.contains) ||
+        text.classIds.any(classIds.contains)) {
+      return true;
+    }
+    final kw = fixedMatches(text.upper);
+    if (kw.length >= IngestionConfig.evidenceMinKeywords) return true;
+    // A single specific title word is strong on its own (amended 2026-12-16).
+    if (specificFound(text.wordsNoPunct).isNotEmpty) return true;
+    // Camera photo inside a session window: time already says "class", so
+    // one academic keyword is enough.
+    if (lenient && kw.isNotEmpty) return true;
+    final joined = ' ${text.joinedWords} ';
+    return titlePhrases.any((p) => joined.contains(' $p '));
+  }
+}
+
+/// A course title as upper-case words joined by single spaces.
+String titlePhrase(String title) =>
+    title.toUpperCase().replaceAll(RegExp('[^A-Z0-9]+'), ' ').trim();
+
+/// R-H5 (amended 2026-12-16): title tokens that tell courses apart. A token
+/// is generic when it is in [IngestionConfig.genericTitleWords] or appears
+/// in two or more of the user's (distinct) course titles; the rest are
+/// specific. Theory and lab of one course count once (same token list).
+Set<String> specificTitleTokens(Iterable<String> titles) {
+  final counts = <String, int>{};
+  final seen = <String>{};
+  for (final t in titles) {
+    final toks = titleTokens(t);
+    if (!seen.add(toks.join(' '))) continue;
+    for (final w in toks) {
+      counts[w] = (counts[w] ?? 0) + 1;
+    }
+  }
+  return {
+    for (final e in counts.entries)
+      if (e.value < 2 &&
+          !IngestionConfig.genericTitleWords.contains(e.key.toLowerCase()))
+        e.key,
+  };
 }
 
 /// R-H5 / R-F: words of a course title that carry meaning: upper-case,

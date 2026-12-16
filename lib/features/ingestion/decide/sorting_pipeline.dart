@@ -75,9 +75,11 @@ class SortContext {
     this.overrides = const [],
     this.profiles = const {},
     DateTime? now,
-  }) : keywords = AcademicKeywords.forTitles([
-         for (final c in classes) c.title,
-       ]),
+  }) : keywords = AcademicKeywords.forTitles(
+         [for (final c in classes) c.title],
+         codes: {for (final c in classes) c.courseCode},
+         classIds: {for (final c in classes) c.classId},
+       ),
        model = KeywordModel.build(profiles, {
          for (final c in classes) c.classId: c.title,
        }),
@@ -222,6 +224,7 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
           if (n.id != it.id) n,
       ],
       keywordScores: ctx.model.scores(p.norm.upper),
+      specificTokens: ctx.keywords.titleWords,
     );
     final gate = gateFor(
       GateItem(
@@ -272,7 +275,7 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
         d.status != MediaStatus.ignored &&
         d.status != MediaStatus.general &&
         chosenBase != null &&
-        sr.ambiguousBases.contains(chosenBase);
+        (d.ambiguousLp || sr.ambiguousBases.contains(chosenBase));
     return SortOutcome(
       id: it.id,
       decision: d,

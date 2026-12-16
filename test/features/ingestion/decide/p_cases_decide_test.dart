@@ -97,13 +97,24 @@ void main() {
       expect(o.decision.classId, f.id('BCSE309P'));
     });
 
-    test('the spec text alone is only 30 chars: gate fails -> Inbox suggests BCSE309P', () {
+    test('the spec text alone is only 30 chars: 1 keyword in a window is evidence, gate fails -> Inbox suggests BCSE309P', () {
       final o = one(
         cam('a', istTime(15, 14, 30), text: 'Experiment 4 AES key expansion'),
       );
       expect(o.status, MediaStatus.inbox);
       expect(o.decision.suggested, f.id('BCSE309P'));
     });
+
+    test(
+      'R-F4 amended: short text without evidence, gate fails -> ignored',
+      () {
+        final o = one(
+          cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
+        );
+        expect(o.status, MediaStatus.ignored);
+        expect(o.decision.rule, 'R-F4');
+      },
+    );
   });
 
   test(
@@ -135,7 +146,7 @@ void main() {
         conf: 0.4,
       ),
     );
-    // s_title only (2 of 3 words * 1.2 = 0.8 < 1.5): R-I6 Inbox, no suggestion.
+    // s_title only (specific "penetration", min 0.6 * 1.2 = 0.72 < 1.5): R-I6 Inbox, no suggestion.
     expect(o.status, MediaStatus.inbox);
     expect(o.decision.rule, 'R-I6');
     expect(topClasses(o).first, f.id('BCSE319L')); // not the lab (R-H9 step 4)
@@ -194,6 +205,18 @@ void main() {
 
   group('P10 camera Sat 10:00 (no class), embedded timers', () {
     const text = 'Fourier transform of a signal, embedded timers and counters';
+    test('no academic evidence outside a window: ignored (R-F4 amended)', () {
+      final o = one(
+        cam(
+          'a',
+          istTime(19, 10, 0),
+          text: 'Fourier transform of a signal, timers',
+        ),
+      );
+      expect(o.status, MediaStatus.ignored);
+      expect(o.decision.rule, 'R-I7');
+    });
+
     test('profile < 5 items: Inbox (title word only)', () {
       final o = one(cam('a', istTime(19, 10, 0), text: text));
       expect(o.status, MediaStatus.inbox);
@@ -299,7 +322,7 @@ void main() {
     'P16b an unknown code on a camera photo in a window stays in the Inbox',
     () {
       final o = one(
-        cam('a', istTime(14, 8, 20), text: 'BCSE302L compiler design'),
+        cam('a', istTime(14, 8, 20), text: 'BCSE302L quiz question'),
       );
       expect(o.status, MediaStatus.inbox);
     },
@@ -411,5 +434,88 @@ void main() {
       source: IngestSource.camera,
     );
     expect(sortDay([c], ctx)['b']!.status, MediaStatus.inbox);
+  });
+
+  group('R-F9 (amended 2026-12-16 after device eval)', () {
+    SortOutcome wa(String text) =>
+        one(shot('a', istTime(16, 23, 0), text, source: IngestSource.whatsapp));
+
+    test('chat screenshot without keywords: ignored', () {
+      final o = wa('Type a message\n10:42 am hey are we going to the canteen');
+      expect(o.status, MediaStatus.ignored);
+    });
+    test('plain text without any academic word: ignored (R-F9)', () {
+      final o = wa('hey are we meeting at the canteen later today around five');
+      expect(o.status, MediaStatus.ignored);
+      expect(o.decision.reason, contains('R-F9'));
+    });
+    test('with a course code of the timetable: study', () {
+      final o = wa('Notes for BCSE318L from yesterday, please share them');
+      expect(o.status, isNot(MediaStatus.ignored));
+    });
+    test('with "quiz" + "module": study', () {
+      final o = wa('there will be a quiz on module 3 so be ready for it');
+      expect(o.status, isNot(MediaStatus.ignored));
+    });
+    test('with only the generic word "security": ignored', () {
+      final o = wa('security guard said the gate closes at ten tonight ok');
+      expect(o.status, MediaStatus.ignored);
+    });
+    test('P5: a single specific title word is evidence', () {
+      final o = wa('Penetration testing phases – reconnaissance, scanning');
+      expect(o.status, MediaStatus.inbox);
+      expect(topClasses(o).first, f.id('BCSE319L'));
+    });
+  });
+
+  group('R-F4 amended (2026-12-16)', () {
+    test('camera outside any window, 200 chars non-academic: ignored', () {
+      final o = one(
+        cam(
+          'a',
+          istTime(19, 10, 0),
+          text: 'lunch at the canteen was really nice today friends ' * 4,
+        ),
+      );
+      expect(o.status, MediaStatus.ignored);
+    });
+    test('camera in window, no label, 30 chars non-academic: ignored', () {
+      final o = one(
+        cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
+      );
+      expect(o.status, MediaStatus.ignored);
+      expect(o.decision.rule, 'R-F4');
+    });
+  });
+
+  group('R-I10 theory/lab pair (2026-12-16)', () {
+    test('BCSE309L + BCSE309P text, close scores: auto + both links', () {
+      final o = one(
+        shot(
+          'a',
+          istTime(16, 20, 0),
+          'BCSE309L and BCSE309P AES key expansion notes',
+        ),
+      );
+      expect(o.status, MediaStatus.auto);
+      expect(o.decision.rule, 'R-I10');
+      expect(
+        o.decision.links,
+        containsAll([f.id('BCSE309L'), f.id('BCSE309P')]),
+      );
+      expect(o.decision.links.length, 2);
+      expect(o.decision.classId, anyOf(f.id('BCSE309L'), f.id('BCSE309P')));
+    });
+    test('lab words pick the lab', () {
+      final o = one(
+        shot(
+          'a',
+          istTime(16, 20, 0),
+          'BCSE309L BCSE309P lab experiment record AES',
+        ),
+      );
+      expect(o.decision.rule, 'R-I10');
+      expect(o.decision.classId, f.id('BCSE309P'));
+    });
   });
 }

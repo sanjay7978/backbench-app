@@ -81,15 +81,55 @@ void main() {
     },
   );
 
-  test('R-H5 share of title tokens; stopwords do not count; phrase = 1', () {
+  test('R-H5 specific tokens by share (min 0.6); full phrase = 1', () {
+    // penetration + vulnerability are specific, testing/analysis generic.
     final r = score('penetration testing phases');
-    expect(of(r, 'BCSE319L').signal('s_title'), closeTo(2 / 3, 1e-9));
+    expect(of(r, 'BCSE319L').signal('s_title'), closeTo(0.6, 1e-9));
+    expect(
+      of(score('penetration vulnerability'), 'BCSE319L').signal('s_title'),
+      1,
+    );
     expect(of(score('Embedded Systems'), 'BCSE305L').signal('s_title'), 1);
     expect(
       of(score('the systems of the lab'), 'BCSE305L').signal('s_title'),
       0,
     );
   });
+
+  test('R-H5 amended: a generic word alone scores 0', () {
+    expect(of(score('data'), 'BCSE318L').signal('s_title'), 0);
+    expect(
+      of(score('some data and security'), 'BCSE317L').signal('s_title'),
+      0,
+    );
+    expect(
+      of(score('software engineering notes'), 'BCSE301L').signal('s_title'),
+      1,
+    );
+  });
+
+  test(
+    'R-H5 amended: adjacent generic words count 0.5, a specific one 0.6+',
+    () {
+      // Web Application Security: all generic -> only an adjacent pair counts.
+      expect(
+        of(score('application security notes'), 'BCSE320L').signal('s_title'),
+        0.5,
+      );
+      expect(
+        of(score('application and security'), 'BCSE320L').signal('s_title'),
+        0,
+      );
+      expect(
+        of(score('data privacy'), 'BCSE318L').signal('s_title'),
+        greaterThanOrEqualTo(0.5),
+      );
+      expect(
+        of(score('cryptography'), 'BCSE309L').signal('s_title'),
+        greaterThanOrEqualTo(0.6),
+      );
+    },
+  );
 
   test(
     'R-H6 time score comes from the candidate; clock-suspect adds nothing',

@@ -329,9 +329,16 @@ void main() {
     ]);
     read(
       'a',
-      content('words about a derivation of timers in the lecture hall'),
+      content(
+        'important question: words about a derivation of timers in the lecture hall',
+      ),
     );
-    read('b', content('more words about the same topic in the lecture hall'));
+    read(
+      'b',
+      content(
+        'important exam: more words about the same topic in the lecture hall',
+      ),
+    );
     await scan();
     var m = await byId();
     expect(m['b']!.status, MediaStatus.inbox);

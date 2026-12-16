@@ -7,10 +7,10 @@ import 'package:backbench/features/ingestion/rules/source_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final kws = AcademicKeywords.forTitles([
-    'Embedded Systems',
-    'Cryptography and Network Security',
-  ]);
+  final kws = AcademicKeywords.forTitles(
+    ['Embedded Systems', 'Cryptography and Network Security'],
+    codes: {'BCSE305L'},
+  );
 
   StudyCheck check(
     String text, {
@@ -29,8 +29,10 @@ void main() {
     tallestBlockRatio: tallest,
   );
 
+  // Carries academic evidence (R-F9): "important", "question", "module".
   final long =
-      'Fourier transform of a signal and its use in embedded timers ' * 3;
+      'Fourier transform of a signal, an important question on module 3 in embedded timers ' *
+      3;
 
   group('academic keywords', () {
     test('spec set and course-title words (>= 4 letters, no stopwords)', () {
@@ -38,8 +40,11 @@ void main() {
       expect(kws.hasAny("SIR SAID IMPORTANT"), isTrue);
       expect(kws.hasAny('TEXT   BOOK'), isTrue);
       expect(kws.hasAny("MA'AM"), isTrue);
-      expect(kws.hasAny('CRYPTOGRAPHY'), isTrue); // title word
-      expect(kws.hasAny('NETWORK'), isTrue);
+      expect(kws.hasAny('CRYPTOGRAPHY'), isTrue); // specific title word
+      // R-H5 amended: generic words alone are no keyword, the phrase is.
+      expect(kws.hasAny('NETWORK'), isFalse);
+      expect(kws.hasAny('NETWORK SECURITY'), isFalse);
+      expect(kws.hasAny('CRYPTOGRAPHY AND NETWORK SECURITY'), isTrue);
       expect(kws.titleWords, isNot(contains('AND')));
       expect(kws.hasAny('LUNCH WITH FRIENDS'), isFalse);
       expect(kws.hasAny('CATALOG'), isFalse); // word boundary
@@ -74,7 +79,10 @@ void main() {
 
   test('R-F2 40 chars or 4 lines is study material', () {
     expect(check(long).reasonRuleIds, ['R-F2']);
-    final lines = check('a\nb\nc\nd', source: IngestSource.camera);
+    final lines = check(
+      'module\nunit\nexam\nquiz',
+      source: IngestSource.camera,
+    );
     expect(lines.isStudy, isTrue);
     expect(lines.reasonRuleIds, ['R-F2']);
   });
@@ -91,7 +99,9 @@ void main() {
     expect(r.isStudy, false);
     expect(r.reasonRuleIds, ['R-F4']);
     // ... a keyword or a board label keeps it.
-    expect(check('module 3', source: IngestSource.camera).isStudy, isTrue);
+    // (amended 2026-12-16: one keyword is no longer enough, see R-F4 below)
+    expect(check('module 3', source: IngestSource.camera).isStudy, isFalse);
+    expect(check('module 3 quiz', source: IngestSource.camera).isStudy, isTrue);
     expect(
       check(
         '',
@@ -163,5 +173,64 @@ void main() {
       ).visualType,
       'slide',
     );
+  });
+
+  group('R-F9 academic evidence for non-camera sources (2026-12-16)', () {
+    test('a chat-like screenshot without keywords is ignored', () {
+      final r = check(
+        'hey are we meeting at the canteen later today around five thirty',
+      );
+      expect(r.isStudy, isFalse);
+      expect(r.reasonRuleIds, ['R-F9']);
+    });
+    test('a course code of the timetable is evidence', () {
+      expect(check('Syllabus update BCSE305L is here').isStudy, isTrue);
+      expect(
+        check('BCSE305L is what we discussed with everyone today').isStudy,
+        isTrue,
+      );
+    });
+    test('two distinct academic keywords are evidence', () {
+      expect(
+        check('the quiz covers module two so please revise it well').isStudy,
+        isTrue,
+      );
+    });
+    test('a single keyword, or only a generic title word, is not', () {
+      expect(
+        check('the quiz is all about security and nothing else really')
+            .reasonRuleIds,
+        ['R-F9'],
+      );
+      expect(
+        check('information security is a very popular topic of life').isStudy,
+        isFalse,
+      );
+    });
+    test('keyword + specific title word, or a doc-type rule, is evidence', () {
+      expect(
+        check('the exam has cryptography in it for sure, I think').isStudy,
+        isTrue,
+      );
+      // R-J4 important_topics
+      expect(
+        check('expected topics are listed below for everyone to see').isStudy,
+        isTrue,
+      );
+    });
+  });
+
+  group('R-F4 amended (2026-12-16)', () {
+    test('camera outside a window: 200 chars of non-academic text', () {
+      final r = check(
+        'lunch at the canteen was nice today ' * 6,
+        source: IngestSource.camera,
+      );
+      expect(r.isStudy, isFalse);
+      expect(r.reasonRuleIds, ['R-F4']);
+    });
+    test('camera outside a window with evidence keeps R-F2', () {
+      expect(check(long, source: IngestSource.camera).isStudy, isTrue);
+    });
   });
 }

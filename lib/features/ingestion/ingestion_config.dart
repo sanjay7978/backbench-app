@@ -9,9 +9,10 @@ abstract final class IngestionConfig {
   /// content reading (phase 3: OCR, labels, faces), v6 = M3b decisions
   /// (phase 4: F, D2, H, I, J), v7 = re-read after the release-build ML Kit
   /// R8 fix (clears read_fail tags). Replaces the old `kSortingRulesVersion`.
+  /// v8 = device-eval amendments (R-F9, R-F4, R-H5, R-I10).
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
-  static const pipelineVersion = 7;
+  static const pipelineVersion = 8;
 
   /// With no semester start date a full scan only looks this far back.
   static const fallbackScanDays = 120;
@@ -215,6 +216,33 @@ abstract final class IngestionConfig {
 
   /// Course-title words shorter than this are not keywords (R-F, R-H5).
   static const titleWordMinLen = 4;
+
+  /// R-F9 (new 2026-12-16): academic evidence needs this many distinct
+  /// keywords of the spec set (or 1 keyword + 1 specific title word, a
+  /// course code of the timetable, a full title phrase, or R-J1..R-J5).
+  static const evidenceMinKeywords = 2;
+
+  /// R-H5 amended 2026-12-16: title tokens too common to identify a course
+  /// (lower-case). A token in >= 2 of the user's titles is generic too.
+  static const genericTitleWords = <String>{
+    'data', 'information', 'application', 'applications', 'advanced',
+    'network', 'networks', 'security', 'testing', 'test', 'coding', 'code',
+    'engineering', 'software', 'systems', 'system', 'analysis', 'design',
+    'basics', 'introduction', 'management', 'computer', 'programming', 'web',
+    'lab', 'laboratory', 'theory', 'competitive', 'principles',
+    'fundamentals', //
+  };
+
+  /// R-H5 s_title of generic tokens that form an adjacent phrase in the text
+  /// (e.g. "network security"): this many distinct tokens, this value.
+  static const genericPhraseMinTokens = 2;
+  static const genericPhraseScore = 0.5;
+
+  /// R-H5 one specific token found scores at least this.
+  static const specificTitleMinScore = 0.6;
+
+  /// R-I10 theory/lab pair: best must reach this (= [autoScore]).
+  static const pairMinScore = 3.0;
 
   /// R-H5 title words that say nothing about the subject.
   static const titleStopwords = <String>{

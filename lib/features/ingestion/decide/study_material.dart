@@ -6,6 +6,7 @@ import '../content/visual_hint.dart';
 import '../ingestion_config.dart';
 import '../rules/source_rules.dart';
 import 'academic_keywords.dart';
+import 'doc_type.dart';
 
 class StudyCheck {
   const StudyCheck({
@@ -14,6 +15,7 @@ class StudyCheck {
     required this.reasonRuleIds,
     this.isChat = false,
     this.hasKeyword = false,
+    this.hasEvidence = false,
   });
 
   final bool isStudy;
@@ -26,6 +28,9 @@ class StudyCheck {
   /// R-F6 chat screenshot (R-J6 announcement needs it).
   final bool isChat;
   final bool hasKeyword;
+
+  /// R-F9 academic evidence (also used by R-F4 amended and R-I4 failure).
+  final bool hasEvidence;
 
   Map<String, Object?> toJson() => {
     'isStudy': isStudy,
@@ -84,11 +89,26 @@ StudyCheck checkStudyMaterial({
   final screenshot = source == IngestSource.screenshot;
   final visual = presenceVisualType(hint);
 
+  // R-F9: a course code of the timetable, >= 2 keywords, a specific title
+  // word, a title phrase, or a doc-type rule R-J1..R-J5.
+  final evidence =
+      keywords.hasEvidence(text, lenient: camera && inClassWindow) ||
+      const {'R-J1', 'R-J2', 'R-J3', 'R-J4', 'R-J5'}.contains(
+        classifyDoc(
+          text: text,
+          source: source,
+          isChat: false,
+          hasKeyword: false,
+          inClassWindow: false,
+        ).rule,
+      );
+
   StudyCheck no(String type, String rule) => StudyCheck(
     isStudy: false,
     visualType: type,
     reasonRuleIds: [rule],
     hasKeyword: kw,
+    hasEvidence: evidence,
   );
 
   // R-F1
@@ -119,6 +139,7 @@ StudyCheck checkStudyMaterial({
               reasonRuleIds: const ['R-F6'],
               isChat: true,
               hasKeyword: kw,
+              hasEvidence: evidence,
             )
           : const StudyCheck(
               isStudy: false,
@@ -135,6 +156,14 @@ StudyCheck checkStudyMaterial({
     if (screenshot && chars < IngestionConfig.screenshotMinChars) {
       return no('other', 'R-F5');
     }
+    // R-F9 (2026-12-16): R-F2 alone is not enough for these sources.
+    if (!evidence) return no('other', 'R-F9');
+  }
+
+  // R-F4 amended (2026-12-16): a camera photo outside every session window
+  // with text but no academic evidence is ignored, whatever the length.
+  if (camera && !inClassWindow && chars > 0 && !evidence) {
+    return no('scene', 'R-F4');
   }
 
   // R-F2
@@ -151,6 +180,7 @@ StudyCheck checkStudyMaterial({
               : 'document'),
       reasonRuleIds: const ['R-F2'],
       hasKeyword: kw,
+      hasEvidence: evidence,
     );
   }
 
@@ -161,6 +191,7 @@ StudyCheck checkStudyMaterial({
       visualType: visual ?? 'board',
       reasonRuleIds: const ['R-F3'],
       hasKeyword: kw,
+      hasEvidence: evidence,
     );
   }
 
@@ -171,6 +202,7 @@ StudyCheck checkStudyMaterial({
       visualType: visual,
       reasonRuleIds: const ['R-D2.1'],
       hasKeyword: kw,
+      hasEvidence: evidence,
     );
   }
 
@@ -182,6 +214,7 @@ StudyCheck checkStudyMaterial({
       visualType: screenshot ? 'screenshot_text' : 'document',
       reasonRuleIds: const ['R-F4'],
       hasKeyword: kw,
+      hasEvidence: evidence,
     );
   }
   return no(camera ? 'scene' : 'other', 'R-F4');

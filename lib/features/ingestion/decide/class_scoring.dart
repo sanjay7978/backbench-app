@@ -1,5 +1,7 @@
 // Section H: score every class of the user. Pure Dart.
 
+import 'dart:math' as math;
+
 import '../content/text_normalizer.dart';
 import '../ingestion_config.dart';
 import '../rules/source_rules.dart';
@@ -185,6 +187,43 @@ bool _hasWord(String upper, String w) =>
     RegExp('(?<![A-Z0-9])${RegExp.escape(w)}(?![A-Z0-9])').hasMatch(upper) ||
     (w.endsWith(':') && upper.contains(w));
 
+/// R-H5: do >= 2 distinct generic title tokens of one course appear next to
+/// each other in the text (e.g. "network security")?
+bool _genericPhrase(Iterable<String> generic, NormalizedText text) {
+  final g = generic.toSet();
+  final w = text.wordsNoPunct;
+  final n = IngestionConfig.genericPhraseMinTokens;
+  for (var i = 0; i + n <= w.length; i++) {
+    final run = w.sublist(i, i + n);
+    if (run.every(g.contains) && run.toSet().length == n) return true;
+  }
+  return false;
+}
+
+/// R-H9 steps 1-4 for a theory/lab [group] of one base code: time, lab
+/// words, theory words, else theory flagged ambiguous.
+({ClassScore winner, bool ambiguous}) pickLabOrTheory(
+  List<ClassScore> group,
+  String upper,
+) {
+  // 1. time matches exactly one of them
+  final timed = group.where((g) => g.signal('s_time') > 0).toList();
+  if (timed.length == 1) return (winner: timed.single, ambiguous: false);
+  // 2./3. words
+  ClassScore? winner;
+  if (_labWords.any((w) => _hasWord(upper, w))) {
+    winner = group.where((g) => g.cls.isLab).firstOrNull;
+  } else if (_theoryWords.any((w) => _hasWord(upper, w))) {
+    winner = group.where((g) => !g.cls.isLab).firstOrNull;
+  }
+  if (winner != null) return (winner: winner, ambiguous: false);
+  // 4. else theory, flagged ambiguous
+  return (
+    winner: group.where((g) => !g.cls.isLab).firstOrNull ?? group.first,
+    ambiguous: true,
+  );
+}
+
 /// R-H1..R-H11 for every class. [time] are the item's time candidates
 /// (R-H6; already reduced for screenshots, empty for untrusted sources).
 /// Returns the scores sorted best first. [ambiguousLp] is set when R-H9
@@ -205,7 +244,10 @@ ScoreResult scoreClasses({
   required List<TimeCandidate> time,
   required List<NeighborRef> neighbors,
   required Map<String, double> keywordScores,
+  Set<String>? specificTokens,
 }) {
+  final specific =
+      specificTokens ?? specificTitleTokens([for (final c in classes) c.title]);
   final words = text.wordsNoPunct.toSet();
   final joined = text.joinedWords;
   final baseOnly = {
@@ -270,16 +312,23 @@ ScoreResult scoreClasses({
     )) {
       s['s_faculty'] = 1;
     }
-    // R-H5
+    // R-H5 (amended 2026-12-16): full title phrase 1; specific tokens by
+    // share (min 0.6); generic tokens only as an adjacent phrase 0.5.
     final tt = titleTokens(c.title);
-    final phrase = c.title
-        .toUpperCase()
-        .replaceAll(RegExp('[^A-Z0-9]+'), ' ')
-        .trim();
+    final phrase = titlePhrase(c.title);
     if (phrase.isNotEmpty && ' $joined '.contains(' $phrase ')) {
       s['s_title'] = 1;
     } else if (tt.isNotEmpty) {
-      s['s_title'] = tt.where(words.contains).length / tt.length;
+      final spec = tt.where(specific.contains).toList();
+      final found = spec.where(words.contains).length;
+      if (found > 0) {
+        s['s_title'] = math.max(
+          IngestionConfig.specificTitleMinScore,
+          found / spec.length,
+        );
+      } else if (_genericPhrase(tt.where((t) => !specific.contains(t)), text)) {
+        s['s_title'] = IngestionConfig.genericPhraseScore;
+      }
     }
     // R-H6
     s['s_time'] = timeById[c.classId] ?? 0;
@@ -310,27 +359,9 @@ ScoreResult scoreClasses({
           g.signal('s_kw') > 0,
     );
     if (!evidence) continue;
-    ClassScore? winner;
-    // 1. time matches exactly one of them
-    final timed = group.where((g) => g.signal('s_time') > 0).toList();
-    if (timed.length == 1) {
-      winner = timed.single;
-    } else {
-      // 2./3. words
-      final upper = text.upper;
-      final lab = _labWords.any((w) => _hasWord(upper, w));
-      final theory = _theoryWords.any((w) => _hasWord(upper, w));
-      if (lab) {
-        winner = group.where((g) => g.cls.isLab).firstOrNull;
-      } else if (theory) {
-        winner = group.where((g) => !g.cls.isLab).firstOrNull;
-      }
-      if (winner == null) {
-        // 4. else theory, flagged ambiguous
-        winner = group.where((g) => !g.cls.isLab).firstOrNull ?? group.first;
-        ambiguous.add(group.first.cls.baseCode);
-      }
-    }
+    final pick = pickLabOrTheory(group, text.upper);
+    final winner = pick.winner;
+    if (pick.ambiguous) ambiguous.add(group.first.cls.baseCode);
     for (final g in group) {
       if (!identical(g, winner)) g.zeroTextSignals();
     }

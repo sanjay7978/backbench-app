@@ -22,6 +22,7 @@ class SortDecision {
     this.source = AssignSource.rule,
     this.links = const [],
     this.reason = '',
+    this.ambiguousLp = false,
   });
 
   final MediaStatus status;
@@ -37,6 +38,9 @@ class SortDecision {
   /// R-I2: classes a General item is linked to.
   final List<String> links;
   final String reason;
+
+  /// R-I10 chose between theory and lab by default (tag `ambiguous_lp`).
+  final bool ambiguousLp;
 }
 
 double sigmoid(double x) => 1 / (1 + math.exp(-x));
@@ -162,6 +166,31 @@ SortDecision decide({
     );
   }
 
+  // R-I10 (new 2026-12-16): theory and lab of one course are the top two and
+  // only each other stand in the way of R-I3. R-H9 picks one; the item is
+  // linked to both so it shows under the course either way.
+  if (best != null &&
+      second != null &&
+      bestTotal >= IngestionConfig.pairMinScore &&
+      bestTotal - secondTotal < IngestionConfig.autoMargin &&
+      best.cls.baseCode == second.cls.baseCode &&
+      best.cls.isLab != second.cls.isLab &&
+      (scores.length < 3 ||
+          bestTotal - scores[2].total >= IngestionConfig.autoMargin) &&
+      (!camera || best.contentPart >= IngestionConfig.contentSignalMin)) {
+    final pick = pickLabOrTheory([best, second], text.upper);
+    return SortDecision(
+      status: MediaStatus.auto,
+      rule: 'R-I10',
+      classId: pick.winner.classId,
+      confidence: confidenceOf(bestTotal),
+      source: sourceOf(best),
+      links: [best.classId, second.classId],
+      ambiguousLp: pick.ambiguous,
+      reason: 'theory/lab pair ${best.cls.courseCode}/${second.cls.courseCode}',
+    );
+  }
+
   // R-I4: camera photo in a core window, no overlap, nothing in the text
   // pointing elsewhere, and the presence gate passes.
   if (camera && live.length == 1 && live.first.zone == TimeZoneKind.core) {
@@ -184,6 +213,20 @@ SortDecision decide({
         reason: 'time-only, presence gate ${gate.rule}',
       );
     }
+  }
+
+  // R-F4 amended (2026-12-16): a camera photo in a window that fails the
+  // presence gate and has text but no academic evidence is ignored.
+  if (camera &&
+      live.isNotEmpty &&
+      text.upper.isNotEmpty &&
+      !gate.allowed &&
+      !study.hasEvidence) {
+    return SortDecision(
+      status: MediaStatus.ignored,
+      rule: 'R-F4',
+      reason: 'presence gate failed (${gate.rule}), no academic evidence',
+    );
   }
 
   // R-I9: course codes of other students' classes are no signal.
