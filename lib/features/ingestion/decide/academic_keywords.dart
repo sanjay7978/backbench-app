@@ -95,13 +95,14 @@ class AcademicKeywords {
         text.classIds.any(classIds.contains)) {
       return true;
     }
-    final kw = fixedMatches(text.upper);
-    if (kw.length >= IngestionConfig.evidenceMinKeywords) return true;
     // A single specific title word is strong on its own (amended 2026-12-16).
     if (specificFound(text.wordsNoPunct).isNotEmpty) return true;
-    // Camera photo inside a session window: time already says "class", so
-    // one academic keyword is enough.
-    if (lenient && kw.isNotEmpty) return true;
+    // Generic academic keywords ("important", "sir", "test", "review"...) are
+    // everyday chat words: after the second device eval (2026-12-16) they
+    // count only for a camera photo inside a session window, where the time
+    // already says "class" (one keyword is enough there). Everywhere else the
+    // item must name one of the user's subjects (code, specific word, title).
+    if (lenient && fixedMatches(text.upper).isNotEmpty) return true;
     final joined = ' ${text.joinedWords} ';
     return titlePhrases.any((p) => joined.contains(' $p '));
   }

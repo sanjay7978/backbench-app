@@ -97,6 +97,11 @@ void main() {
       ]) {
         expect(src(p), IngestSource.otherChat, reason: p);
       }
+      // File-name prefix outside those folders (amended 2026-12-16).
+      expect(
+        src('Pictures/', title: 'Snapchat-12345.jpg'),
+        IngestSource.otherChat,
+      );
     });
     test('R-B5 download', () {
       expect(src('Download/'), IngestSource.download);

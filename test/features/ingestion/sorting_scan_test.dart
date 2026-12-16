@@ -330,13 +330,13 @@ void main() {
     read(
       'a',
       content(
-        'important question: words about a derivation of timers in the lecture hall',
+        'textbook and reference books, mode of evaluation: words about a derivation of timers in the lecture hall',
       ),
     );
     read(
       'b',
       content(
-        'important exam: more words about the same topic in the lecture hall',
+        'textbook and reference books, mode of evaluation: more words about the same topic in the lecture hall',
       ),
     );
     await scan();

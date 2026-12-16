@@ -306,7 +306,7 @@ void main() {
     );
   });
 
-  test('P16 unknown course code BCSE302L only: ignored (R-I9)', () {
+  test('P16 unknown course code BCSE302L only: ignored (R-F9 -> R-I7)', () {
     final o = one(
       shot(
         'a',
@@ -315,7 +315,8 @@ void main() {
       ),
     );
     expect(o.status, MediaStatus.ignored);
-    expect(o.decision.rule, 'R-I9');
+    // No evidence for the user's subjects: not study material (R-F9 -> R-I7).
+    expect(o.decision.rule, anyOf('R-I7', 'R-I9'));
   });
 
   test(
@@ -453,9 +454,9 @@ void main() {
       final o = wa('Notes for BCSE318L from yesterday, please share them');
       expect(o.status, isNot(MediaStatus.ignored));
     });
-    test('with "quiz" + "module": study', () {
+    test('with only "quiz" + "module": ignored (no subject named)', () {
       final o = wa('there will be a quiz on module 3 so be ready for it');
-      expect(o.status, isNot(MediaStatus.ignored));
+      expect(o.status, MediaStatus.ignored);
     });
     test('with only the generic word "security": ignored', () {
       final o = wa('security guard said the gate closes at ten tonight ok');

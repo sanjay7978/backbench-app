@@ -174,6 +174,11 @@ SourceDetection detectSource(
     if (folder.contains(app)) {
       return SourceDetection(IngestSource.otherChat, 'R-B4', '$app folder');
     }
+    // Amended 2026-12-16: apps also save into shared folders under their own
+    // file-name prefix (e.g. "Snapchat-123.jpg" in Pictures/).
+    if (title.startsWith(app)) {
+      return SourceDetection(IngestSource.otherChat, 'R-B4', '$app file name');
+    }
   }
 
   // R-B5 download

@@ -93,8 +93,10 @@ StudyCheck checkStudyMaterial({
   // word, a title phrase, or a doc-type rule R-J1..R-J5.
   final evidence =
       keywords.hasEvidence(text, lenient: camera && inClassWindow) ||
-      hasNumberedQuestions(text.withPunct) ||
-      const {'R-J1', 'R-J2', 'R-J3', 'R-J4'}.contains(
+      // Only a syllabus or rubric page is distinctive enough without naming a
+      // subject (amended 2026-12-16; questions, schedules and "important"
+      // notes must name one of the user's subjects to count).
+      const {'R-J1', 'R-J2'}.contains(
         classifyDoc(
           text: text,
           source: source,

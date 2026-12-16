@@ -29,9 +29,9 @@ void main() {
     tallestBlockRatio: tallest,
   );
 
-  // Carries academic evidence (R-F9): "important", "question", "module".
+  // Carries academic evidence (R-F9): a timetable course code.
   final long =
-      'Fourier transform of a signal, an important question on module 3 in embedded timers ' *
+      'BCSE305L Fourier transform of a signal, an important question on module 3 in embedded timers ' *
       3;
 
   group('academic keywords', () {
@@ -80,7 +80,7 @@ void main() {
   test('R-F2 40 chars or 4 lines is study material', () {
     expect(check(long).reasonRuleIds, ['R-F2']);
     final lines = check(
-      'module\nunit\nexam\nquiz',
+      'BCSE305L\nunit\nexam\nquiz',
       source: IngestSource.camera,
     );
     expect(lines.isStudy, isTrue);
@@ -99,9 +99,13 @@ void main() {
     expect(r.isStudy, false);
     expect(r.reasonRuleIds, ['R-F4']);
     // ... a keyword or a board label keeps it.
-    // (amended 2026-12-16: one keyword is no longer enough, see R-F4 below)
+    // (amended 2026-12-16: keywords alone are no evidence outside a window)
     expect(check('module 3', source: IngestSource.camera).isStudy, isFalse);
-    expect(check('module 3 quiz', source: IngestSource.camera).isStudy, isTrue);
+    expect(check('module 3 quiz', source: IngestSource.camera).isStudy, isFalse);
+    expect(
+      check('BCSE305L module 3', source: IngestSource.camera).isStudy,
+      isTrue,
+    );
     expect(
       check(
         '',
@@ -143,7 +147,7 @@ void main() {
     expect(check('Monday mood again today', tallest: 0.2).reasonRuleIds, [
       'R-F7',
     ]);
-    expect(check('Quiz on module 3 monday', tallest: 0.2).isStudy, isTrue);
+    expect(check('BCSE305L quiz on module 3 monday', tallest: 0.2).isStudy, isTrue);
     // a long lecture page mentioning "me:" is not a meme
     expect(check('$long me: ok').isStudy, isTrue);
   });
@@ -154,7 +158,7 @@ void main() {
       ['R-F8'],
     );
     expect(
-      check('Subscribe to the course channel for module notes').isStudy,
+      check('Subscribe to the BCSE305L channel for module notes').isStudy,
       isTrue,
     );
   });
@@ -190,9 +194,21 @@ void main() {
         isTrue,
       );
     });
-    test('two distinct academic keywords are evidence', () {
+    test('two keywords alone are NOT evidence for a screenshot, but one '
+        'keyword is for a camera photo in a window', () {
       expect(
-        check('the quiz covers module two so please revise it well').isStudy,
+        check('the quiz covers module two so please revise it well')
+            .reasonRuleIds,
+        ['R-F9'],
+      );
+      expect(
+        check('important test tomorrow sir').isStudy,
+        isFalse,
+      );
+      expect(check('BCSE305L quiz is on monday morning').isStudy, isTrue);
+      expect(
+        check('quiz on monday', source: IngestSource.camera, window: true)
+            .isStudy,
         isTrue,
       );
     });
@@ -207,15 +223,15 @@ void main() {
         isFalse,
       );
     });
-    test('keyword + specific title word, or a doc-type rule, is evidence', () {
+    test('a specific title word, or a syllabus/rubric page, is evidence', () {
       expect(
         check('the exam has cryptography in it for sure, I think').isStudy,
         isTrue,
       );
-      // R-J4 important_topics
+      // R-J4 important_topics alone is no longer evidence
       expect(
         check('expected topics are listed below for everyone to see').isStudy,
-        isTrue,
+        isFalse,
       );
     });
   });

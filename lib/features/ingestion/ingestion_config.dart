@@ -12,7 +12,7 @@ abstract final class IngestionConfig {
   /// v8 = device-eval amendments (R-F9, R-F4, R-H5, R-I10).
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
-  static const pipelineVersion = 9; // v9: R-E1/R-E3 camera-only, strict R-J5 evidence
+  static const pipelineVersion = 10; // v10: evidence must name a user subject (except camera in window); app file-name prefixes
 
   /// With no semester start date a full scan only looks this far back.
   static const fallbackScanDays = 120;
