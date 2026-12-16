@@ -12,7 +12,7 @@ abstract final class IngestionConfig {
   /// v8 = device-eval amendments (R-F9, R-F4, R-H5, R-I10).
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
-  static const pipelineVersion = 10; // v10: evidence must name a user subject (except camera in window); app file-name prefixes
+  static const pipelineVersion = 11; // v11: R-F10 registration/FFCS screenshots ignored
 
   /// With no semester start date a full scan only looks this far back.
   static const fallbackScanDays = 120;
@@ -221,6 +221,11 @@ abstract final class IngestionConfig {
   /// keywords of the spec set (or 1 keyword + 1 specific title word, a
   /// course code of the timetable, a full title phrase, or R-J1..R-J5).
   static const evidenceMinKeywords = 2;
+
+  /// R-F10: registration cues (FFCS, registered, slot, venue, faculty,
+  /// credits, course code/title...) needed to call a page a registration or
+  /// timetable screenshot.
+  static const registrationMinCues = 3;
 
   /// R-H5 amended 2026-12-16: title tokens too common to identify a course
   /// (lower-case). A token in >= 2 of the user's titles is generic too.

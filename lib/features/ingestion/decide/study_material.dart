@@ -114,6 +114,14 @@ StudyCheck checkStudyMaterial({
     hasEvidence: evidence,
   );
 
+  // R-F10 (added 2026-12-16, device eval): FFCS / course-registration /
+  // timetable screenshots list many course codes with slot, faculty and
+  // venue, so they looked like an exam schedule (R-I2 general). The user's
+  // timetable is already imported from VTOP, so they are not study material.
+  if (isRegistrationScreenshot(text.upper)) {
+    return no('document', 'R-F10');
+  }
+
   // R-F1
   if (faceRatio > IngestionConfig.faceMaxRatio &&
       chars < IngestionConfig.faceKeepMinChars) {
@@ -240,4 +248,32 @@ bool hasNumberedQuestions(String textWithPunct) {
     if (n >= 2) return true;
   }
   return false;
+}
+
+final _regCues = <RegExp>[
+  RegExp(r'\bFFCS\b'),
+  RegExp(r'\bREGISTRATION\b'),
+  RegExp(r'\bREGISTERED\b'),
+  RegExp(r'\bCLASS\s*NBR\b'),
+  RegExp(r'\bCREDITS?\b'),
+  RegExp(r'\bCOURSE\s+CODE\b'),
+  RegExp(r'\bCOURSE\s+TITLE\b'),
+  RegExp(r'\bALLOCAT(ION|ED)\b'),
+  RegExp(r'\bSLOT\b'),
+  RegExp(r'\bVENUE\b'),
+  RegExp(r'\bFACULTY\b'),
+];
+// Exam/deadline words that make a code-heavy page a real schedule. "TEST"
+// is left out on purpose: it is part of course titles (Penetration Testing).
+final _examEvent = RegExp(
+  r'\b(QUIZ|CAT\s?-?\s?[12I]{0,2}|FAT|ASSIGNMENT|SUBMISSION|DEADLINE|DUE|PRESENTATION|REVIEW|VIVA|EXAM(INATION)?|SEATING)\b',
+);
+
+/// R-F10: a VTOP/FFCS registration or timetable screenshot: at least
+/// [IngestionConfig.registrationMinCues] registration cues and no exam or
+/// deadline word.
+bool isRegistrationScreenshot(String upper) {
+  final cues = _regCues.where((r) => r.hasMatch(upper)).length;
+  return cues >= IngestionConfig.registrationMinCues &&
+      !_examEvent.hasMatch(upper);
 }

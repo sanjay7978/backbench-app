@@ -42,4 +42,39 @@ void main() {
       expect(hasNumberedQuestions('1. MILK\n2. EGGS\n3. BREAD'), isFalse);
     });
   });
+
+  group('R-F10 registration / FFCS screenshots', () {
+    test('FFCS registration page is recognised', () {
+      expect(
+        isRegistrationScreenshot(
+          'FFCS COURSE REGISTRATION BCSE301L SOFTWARE ENGINEERING SLOT F1+TF1 '
+          'VENUE SJT603 FACULTY ARAVIN S M CREDITS 3 BCSE305L BCSE309L',
+        ),
+        isTrue,
+      );
+    });
+    test(
+      'registered courses list with "Penetration Testing" title still counts',
+      () {
+        expect(
+          isRegistrationScreenshot(
+            'REGISTERED COURSES BCSE319L PENETRATION TESTING SLOT B1 FACULTY '
+            'SRINIVAS M VENUE SJT501',
+          ),
+          isTrue,
+        );
+      },
+    );
+    test('CAT-1 exam timetable is NOT a registration screenshot', () {
+      expect(
+        isRegistrationScreenshot(
+          'CAT-1 EXAM SCHEDULE BCSE301L 18/11 SLOT A1 VENUE SJT603 FACULTY',
+        ),
+        isFalse,
+      );
+    });
+    test('quiz notice with a venue is not one', () {
+      expect(isRegistrationScreenshot('BCSE318L QUIZ 2 VENUE SJT501'), isFalse);
+    });
+  });
 }
