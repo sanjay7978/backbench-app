@@ -3,10 +3,8 @@
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/db/app_database.dart';
+import '../../../core/db/enums.dart';
 import '../../../core/time/ist.dart';
-import '../../ingestion/ingestion_config.dart';
-import '../../ingestion/rules/duplicate_rules.dart';
-import '../../ingestion/rules/source_rules.dart';
 import '../../ingestion/rules/time_rules.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/domain/schedule.dart';
@@ -51,41 +49,34 @@ class PhotoCluster {
   List<MediaItem> get all => [best, ...others];
 }
 
-bool isBlurry(MediaItem m) =>
-    m.blurScore != null && m.blurScore! < IngestionConfig.blurSoft; // R-E2
+/// R-E2: the scanner tags soft-blurry photos `blurry`.
+bool isBlurry(MediaItem m) => m.tags.contains('blurry');
 
-/// Groups near-duplicates with the R-E4/R-E5 rules (see [findDuplicates]);
-/// photos without a duplicate become one-photo clusters. The primary shown
-/// is the sharpest (camera original wins over copies).
+/// Folds `duplicate` rows behind their primary using `duplicateOf` (set by
+/// the scanner's R-E4/R-E5 pass); everything else is a one-photo cluster.
+/// A copy whose primary is not in [items] shows up on its own.
 List<PhotoCluster> clusterDuplicates(List<MediaItem> items) {
-  final byId = {for (final m in items) m.assetId: m};
-  final groups = findDuplicates([
-    for (final m in items)
-      DupItem(
-        id: m.assetId,
-        source: IngestSource.fromMediaSource(m.source),
-        takenAt: m.takenAt,
-        phash: m.phash,
-        blurScore: m.blurScore,
-      ),
-  ]);
-  final grouped = <String>{};
+  final ids = {for (final m in items) m.assetId};
+  final copies = <String, List<MediaItem>>{};
   final out = <PhotoCluster>[];
-  for (final g in groups) {
-    final others = [for (final id in g.duplicateIds) byId[id]!]
+  final primaries = <MediaItem>[];
+  for (final m in items) {
+    final p = m.duplicateOf;
+    if (m.status == MediaStatus.duplicate && p != null && ids.contains(p)) {
+      copies.putIfAbsent(p, () => []).add(m);
+    } else {
+      primaries.add(m);
+    }
+  }
+  for (final m in primaries) {
+    final others = [...?copies[m.assetId]]
       // Sharp first; unknown score counts as sharp. Stable for ties.
       ..sort(
         (a, b) => (b.blurScore ?? double.infinity).compareTo(
           a.blurScore ?? double.infinity,
         ),
       );
-    out.add(PhotoCluster(byId[g.primaryId]!, others));
-    grouped
-      ..add(g.primaryId)
-      ..addAll(g.duplicateIds);
-  }
-  for (final m in items) {
-    if (!grouped.contains(m.assetId)) out.add(PhotoCluster(m, const []));
+    out.add(PhotoCluster(m, others));
   }
   return out;
 }
@@ -103,7 +94,18 @@ class DayGroup {
 /// latest class comes first and "Other" last.
 List<DayGroup> groupPhotos(List<MediaItem> items, List<ClassSlot> slots) {
   final days = <int, DayGroup>{};
-  for (final item in items) {
+  // Copies (status duplicate) sit in the session of their primary, whatever
+  // their own time or class says.
+  final ids = {for (final m in items) m.assetId};
+  bool isCopy(MediaItem m) =>
+      m.status == MediaStatus.duplicate &&
+      m.duplicateOf != null &&
+      ids.contains(m.duplicateOf);
+  final copiesOf = <String, List<MediaItem>>{};
+  for (final m in items.where(isCopy)) {
+    copiesOf.putIfAbsent(m.duplicateOf!, () => []).add(m);
+  }
+  for (final item in items.where((m) => !isCopy(m))) {
     final taken = item.takenAt;
     final DayGroup day;
     SessionGroup? session;
@@ -132,7 +134,9 @@ List<DayGroup> groupPhotos(List<MediaItem> items, List<ClassSlot> slots) {
         day.sessions.add(session);
       }
     }
-    session.items.add(item);
+    session.items
+      ..add(item)
+      ..addAll(copiesOf[item.assetId] ?? const []);
   }
   for (final d in days.values) {
     for (final s in d.sessions) {

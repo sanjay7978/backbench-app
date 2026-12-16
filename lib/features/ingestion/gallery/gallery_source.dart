@@ -41,6 +41,10 @@ abstract class GallerySource {
   /// JPEG thumbnail bytes, or null if the asset is gone.
   Future<Uint8List?> thumbnail(String id, {int size = 256});
 
+  /// Thumbnails for many assets at once (the quality pass). Ids whose asset
+  /// is gone or unreadable are simply missing from the result.
+  Future<Map<String, Uint8List>> thumbnails(List<String> ids, {int size = 256});
+
   /// Large version for the photo viewer (original bytes when decodable,
   /// otherwise a big thumbnail), or null if the asset is gone.
   Future<Uint8List?> fullImage(String id);

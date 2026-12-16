@@ -2,7 +2,6 @@ import 'package:drift/drift.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/db/enums.dart';
-import 'quality/image_quality.dart';
 
 /// Database access for scanned media and the assignment log.
 class IngestionRepository {
@@ -66,6 +65,7 @@ class IngestionRepository {
     required AssignSource source,
     double? confidence,
     required DateTime at,
+    String? signalsJson,
   }) => _db
       .into(_db.assignmentEvents)
       .insert(
@@ -76,6 +76,7 @@ class IngestionRepository {
           source: source,
           confidence: Value(confidence),
           at: at,
+          signalsJson: Value(signalsJson),
         ),
       );
 
@@ -87,42 +88,89 @@ class IngestionRepository {
         _db.mediaItems,
       )..where((m) => m.assetId.isIn(chunk))).go();
     }
+    // The foreign key already cleared duplicate_of of the copies. A copy
+    // without its primary would stay hidden forever, so send it back through
+    // the scan (pipeline_version 0 = "re-evaluate me", status pending).
+    await (_db.update(_db.mediaItems)..where(
+          (m) =>
+              m.status.equals(MediaStatus.duplicate.name) &
+              m.duplicateOf.isNull(),
+        ))
+        .write(
+          const MediaItemsCompanion(
+            status: Value(MediaStatus.pending),
+            pipelineVersion: Value(0),
+          ),
+        );
   }
 
-  /// Asset ids (auto, inbox, pending) that have no blur score yet, oldest
-  /// first. This is what makes the quality pass resumable.
-  Future<List<String>> assetIdsNeedingQuality() async {
+  /// Marks rows as seen by a scan without changing anything else (R-C7 skips
+  /// and R-00 user rows).
+  Future<void> touchSeen(Iterable<String> ids, DateTime at) async {
+    final all = ids.toList();
+    for (var i = 0; i < all.length; i += 500) {
+      final chunk = all.sublist(i, i + 500 > all.length ? all.length : i + 500);
+      await (_db.update(_db.mediaItems)..where((m) => m.assetId.isIn(chunk)))
+          .write(MediaItemsCompanion(lastSeenAt: Value(at)));
+    }
+  }
+
+  /// Partial update of one row (only the fields given in [c] change).
+  Future<void> updateRow(String assetId, MediaItemsCompanion c) =>
+      _updateRow(assetId, c);
+
+  /// Asset ids that still need the R-E quality pass, newest first: rows the
+  /// scan may sort (not excluded, ignored, duplicate or user-owned) that
+  /// have no blur score yet, or were made by older rules. This is what makes
+  /// the pass resumable.
+  Future<List<String>> assetIdsNeedingQuality(int pipelineVersion) async {
     final m = _db.mediaItems;
     final rows =
         await (_db.selectOnly(m)
               ..addColumns([m.assetId])
               ..where(
-                m.blurScore.isNull() &
+                m.userCorrected.equals(false) &
+                    (m.blurScore.isNull() |
+                        m.pipelineVersion.isSmallerThanValue(pipelineVersion)) &
                     m.status.isIn([
                       MediaStatus.auto.name,
                       MediaStatus.inbox.name,
                       MediaStatus.pending.name,
+                      MediaStatus.general.name,
                     ]),
               )
-              ..orderBy([OrderingTerm.asc(m.takenAt)]))
+              ..orderBy([OrderingTerm.desc(m.takenAt)]))
             .get();
     return [for (final r in rows) r.read(m.assetId)!];
   }
 
-  /// Stores blur score + dHash for several photos in one transaction.
-  Future<void> saveQuality(Map<String, QualityResult> results) =>
-      _db.transaction(() async {
-        for (final e in results.entries) {
-          await (_db.update(
-            _db.mediaItems,
-          )..where((m) => m.assetId.equals(e.key))).write(
-            MediaItemsCompanion(
-              blurScore: Value(e.value.blurScore),
-              phash: Value(e.value.dhash),
-            ),
-          );
-        }
-      });
+  /// Rows that can take part in duplicate detection (they have a hash and
+  /// are still in play), oldest first.
+  Future<List<MediaItem>> rowsForDuplicates() =>
+      (_db.select(_db.mediaItems)
+            ..where(
+              (m) =>
+                  m.phash.isNotNull() &
+                  m.status.isIn([
+                    MediaStatus.auto.name,
+                    MediaStatus.inbox.name,
+                    MediaStatus.pending.name,
+                    MediaStatus.general.name,
+                    MediaStatus.user.name,
+                  ]),
+            )
+            ..orderBy([(m) => OrderingTerm.asc(m.takenAt)]))
+          .get();
+
+  /// Re-points copies of [oldPrimaries] to [newPrimaryOf] (a chain: A was the
+  /// primary, now B is, so A's own copies follow).
+  Future<void> repointDuplicates(Map<String, String> newPrimaryOf) async {
+    for (final e in newPrimaryOf.entries) {
+      await (_db.update(_db.mediaItems)
+            ..where((m) => m.duplicateOf.equals(e.key)))
+          .write(MediaItemsCompanion(duplicateOf: Value(e.value)));
+    }
+  }
 
   Future<List<String>> allAssetIds() async {
     final rows = await (_db.selectOnly(
@@ -154,28 +202,32 @@ class IngestionRepository {
     return q.map((r) => r.read(count)!).watchSingle();
   }
 
-  /// Auto-filed photos of one class, newest first (live).
+  /// Auto-filed photos of one class, newest first (live). Includes the
+  /// duplicates of those photos (they carry `duplicateOf`).
   Stream<List<MediaItem>> watchMediaForClass(String classId) =>
-      (_db.select(_db.mediaItems)
-            ..where(
-              (m) =>
-                  m.classId.equals(classId) &
-                  m.status.equals(MediaStatus.auto.name),
-            )
-            ..orderBy([(m) => OrderingTerm.desc(m.takenAt)]))
-          .watch();
+      watchMediaForClasses([classId]);
 
   /// Auto-filed photos of several classes (e.g. theory + lab of one course),
-  /// newest first (live).
-  Stream<List<MediaItem>> watchMediaForClasses(Iterable<String> classIds) =>
-      (_db.select(_db.mediaItems)
-            ..where(
-              (m) =>
-                  m.classId.isIn(classIds.toList()) &
-                  m.status.equals(MediaStatus.auto.name),
-            )
-            ..orderBy([(m) => OrderingTerm.desc(m.takenAt)]))
-          .watch();
+  /// newest first (live), plus their `duplicate` copies so the subject page
+  /// can fold them behind the primary ("+N").
+  Stream<List<MediaItem>> watchMediaForClasses(Iterable<String> classIds) {
+    final ids = classIds.toList();
+    final primaries = _db.selectOnly(_db.mediaItems)
+      ..addColumns([_db.mediaItems.assetId])
+      ..where(
+        _db.mediaItems.classId.isIn(ids) &
+            _db.mediaItems.status.equals(MediaStatus.auto.name),
+      );
+    return (_db.select(_db.mediaItems)
+          ..where(
+            (m) =>
+                (m.classId.isIn(ids) & m.status.equals(MediaStatus.auto.name)) |
+                (m.status.equals(MediaStatus.duplicate.name) &
+                    m.duplicateOf.isInQuery(primaries)),
+          )
+          ..orderBy([(m) => OrderingTerm.desc(m.takenAt)]))
+        .watch();
+  }
 
   /// Inbox items, newest first (live).
   Stream<List<MediaItem>> watchInbox() =>

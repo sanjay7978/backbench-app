@@ -124,18 +124,30 @@ class _ProgressCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              known && p.phase == ScanPhase.quality
-                  ? 'Checking photo quality: ${_n(p.processed)} / ${_n(p.total)}'
-                  : known
-                  ? 'Checked ${_n(p.processed)} / ${_n(p.total)} photos · '
-                        '${_n(p.autoFiled)} filed · ${_n(p.inbox)} in Inbox'
-                  : 'Checking your photos…',
-            ),
+            // Phase 2 (R-O1): phase 1 is finished, so "found" is already
+            // known; quality checking continues in the background.
+            if (p != null && p.phase == ScanPhase.quality) ...[
+              Text('Found ${_n(p.inbox)} likely class photos'),
+              Text(
+                'Checking photo quality ${_n(p.processed)}/${_n(p.total)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ] else
+              Text(
+                known
+                    ? 'Reading photo info ${_n(p.processed)}/${_n(p.total)} · '
+                          '${_n(p.inbox)} likely class photos so far'
+                    : 'Checking your photos…',
+              ),
             const SizedBox(height: 8),
             // value: null = indeterminate animation until we know the total.
             LinearProgressIndicator(
-              value: known ? (p.processed / p.total).clamp(0.0, 1.0) : null,
+              value: known || p?.phase == ScanPhase.quality
+                  ? (p!.total == 0 ? 1.0 : p.processed / p.total).clamp(
+                      0.0,
+                      1.0,
+                    )
+                  : null,
             ),
           ],
         ),
@@ -154,8 +166,8 @@ class _SummaryLine extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8, left: 4),
       child: Text(
-        'Scanned ${_n(p.processed)} photos · ${_n(p.autoFiled)} filed · '
-        '${_n(p.inbox)} in Inbox',
+        'Scanned ${_n(p.processed)} photos · '
+        'Found ${_n(p.inbox)} likely class photos',
         style: Theme.of(context).textTheme.bodySmall,
       ),
     );

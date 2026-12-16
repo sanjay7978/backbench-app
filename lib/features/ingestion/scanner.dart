@@ -1,6 +1,12 @@
-// Walks the gallery (metadata only) and files photos using the timetable.
+// Two-phase gallery scan (SORTING_RULES.md R-O1).
+//
+// Phase 1 (metadata only, seconds): A -> B source -> C excludes -> D time
+// candidates for every asset; every asset gets a row, so a rescan can skip
+// unchanged ones (R-C7). Phase 2 (pixels, background): R-E quality on 512 px
+// thumbnails in batches of 25, newest first, then R-E4/R-E5 duplicates.
 // Pure orchestration: all gallery access goes through [GallerySource].
 
+import 'dart:convert';
 import 'dart:isolate';
 import 'dart:typed_data';
 import 'dart:ui' show Size;
@@ -20,7 +26,9 @@ import 'ingestion_config.dart';
 import 'ingestion_repository.dart';
 import 'model/gallery_asset.dart';
 import 'quality/image_quality.dart';
+import 'rules/duplicate_rules.dart';
 import 'rules/exclude_rules.dart';
+import 'rules/quality_rules.dart';
 import 'rules/source_rules.dart';
 import 'rules/time_rules.dart';
 
@@ -29,14 +37,28 @@ const kvLastScanAt = 'last_scan_at'; // newest photo date seen (data cursor)
 const kvLastScanRunAt = 'last_scan_run_at'; // wall-clock time of the last scan
 const kvPipelineVersion = 'pipeline_version';
 
+/// Fingerprint of everything phase 1 reads besides the asset itself
+/// (timetable, periods, overrides, cancelled sessions, never-scan list). When
+/// it changes, unchanged assets are re-evaluated too (section N).
+const kvScanContextHash = 'scan_context_hash';
+
+/// '1' while phase 2 has saved quality results whose duplicate pass has not
+/// finished (app killed mid-way): the next run then re-checks everything.
+const kvDupCheckPending = 'dup_check_pending';
+
 /// Key used before M2.5 (value 2). Still read, so a phone that scanned with
 /// the old rules is seen as stale (2 != IngestionConfig.pipelineVersion).
 const kvLegacySortingRulesVersion = 'sorting_rules_version';
 
+/// `scanning` = phase 1 (metadata), `quality` = phase 2 (pixels).
 enum ScanPhase { counting, scanning, cleaning, quality, done }
 
-/// Thumbnails fetched per isolate round trip in the quality pass.
-const qualityBatchSize = 32;
+/// Thumbnails fetched and analysed per isolate round trip (R-O1: 25).
+const qualityBatchSize = 25;
+
+/// Tags the quality pass puts on a row; phase 1 never carries them over
+/// except `blurry` (the others come with a status that is kept as is).
+const _qualityIgnoreTags = {'R-E1', 'R-E3'};
 
 class ScanProgress {
   const ScanProgress({
@@ -49,9 +71,15 @@ class ScanProgress {
   });
 
   final ScanPhase phase;
+
+  /// Phase 1: assets read. Phase 2: photos checked.
   final int processed;
+
+  /// Phase 1: assets in range. Phase 2: photos to check.
   final int total;
   final int autoFiled;
+
+  /// Likely class photos found by phase 1 ("Found N likely class photos").
   final int inbox;
   final int pending;
 
@@ -96,7 +124,8 @@ class Scanner {
   }
 
   /// Only photos newer than the last scan. Falls back to a full scan the
-  /// first time.
+  /// first time, and when the timetable/periods changed since the last scan
+  /// (old photos then need re-evaluating, section N).
   Stream<ScanProgress> incrementalScan() async* {
     final last = await _kv.getDateTime(kvLastScanAt);
     if (last == null) {
@@ -108,7 +137,8 @@ class Scanner {
       yield const ScanProgress(phase: ScanPhase.done);
       return;
     }
-    yield* _scan(ctx, last);
+    final changed = ctx.hash != await _kv.getString(kvScanContextHash);
+    yield* _scan(ctx, changed ? ctx.fullAfter : last);
   }
 
   /// True when rows were sorted by older rules and need a full re-evaluation.
@@ -122,7 +152,8 @@ class Scanner {
   Future<void> markSortingRulesCurrent() =>
       _kv.setString(kvPipelineVersion, '${IngestionConfig.pipelineVersion}');
 
-  /// Removes our rows for photos deleted from the gallery. Returns how many.
+  /// Removes our rows for photos deleted from the gallery (R-C8). Returns how
+  /// many.
   Future<int> cleanup() async {
     // With "selected photos only" access, unselected photos look deleted.
     // Never delete rows on that guess.
@@ -165,27 +196,48 @@ class Scanner {
       db.slotOverrides,
     )..where((o) => o.semesterId.equals(t.semester.id))).get();
     final exceptions = await db.select(db.sessionExceptions).get();
+    final slots = t.classSlots();
+    final periodSpans = [
+      for (final p in periods)
+        PeriodSpan(
+          DateRange(p.startDate, p.endDate),
+          kind: p.kind,
+          scope: p.scope,
+        ),
+    ];
+    final overrideSpecs = [
+      for (final o in overrides)
+        SlotOverrideSpec(o.weekday, o.startMin, o.classId),
+    ];
+    final cancelled = [
+      for (final e in exceptions)
+        if (e.kind == 'cancelled') CancelledSession(e.classId, e.date),
+    ];
+    const neverScan = IngestionConfig.defaultNeverScanFolders;
+    final parts = <String>[
+      'sem=${t.semester.id}|${start?.toIso8601String()}|'
+          '${t.semester.endDate?.toIso8601String()}',
+      for (final s in slots)
+        'slot=${s.classId}|${s.weekday}|${s.startMin}|${s.endMin}|${s.kind}',
+      for (final p in periodSpans)
+        'period=${p.kind.name}|${p.scope.name}|'
+            '${p.range.start.toIso8601String()}|${p.range.end.toIso8601String()}',
+      for (final o in overrideSpecs)
+        'override=${o.weekday}|${o.startMin}|${o.classId}',
+      for (final c in cancelled)
+        'cancel=${c.classId}|${c.date.toIso8601String()}',
+      'never=${neverScan.join(',')}',
+    ]..sort();
     return _Context(
-      slots: t.classSlots(),
+      slots: slots,
       semesterStart: start,
       semesterEnd: t.semester.endDate,
-      periods: [
-        for (final p in periods)
-          PeriodSpan(
-            DateRange(p.startDate, p.endDate),
-            kind: p.kind,
-            scope: p.scope,
-          ),
-      ],
-      overrides: [
-        for (final o in overrides)
-          SlotOverrideSpec(o.weekday, o.startMin, o.classId),
-      ],
-      exceptions: [
-        for (final e in exceptions)
-          if (e.kind == 'cancelled') CancelledSession(e.classId, e.date),
-      ],
+      periods: periodSpans,
+      overrides: overrideSpecs,
+      exceptions: cancelled,
+      neverScan: neverScan,
       fullAfter: fullAfter,
+      hash: _fnv1a(parts.join('\n')),
     );
   }
 
@@ -195,6 +247,8 @@ class Scanner {
     final device = deviceSize == null
         ? null
         : (deviceSize!.width.round(), deviceSize!.height.round());
+    // Timetable/periods changed since the last scan: unchanged assets too.
+    final reevaluate = ctx.hash != await _kv.getString(kvScanContextHash);
 
     var processed = 0, auto = 0, inbox = 0, pending = 0;
     DateTime? newest;
@@ -209,6 +263,8 @@ class Scanner {
         );
     yield progress();
 
+    // ---- Phase 1: metadata only (R-O1) ----
+    final sw1 = Stopwatch()..start();
     for (var page = 0; ; page++) {
       final assets = await gallery.page(
         page: page,
@@ -219,11 +275,22 @@ class Scanner {
       // One transaction per page: fast, and a crash never leaves half a page.
       await repo.inTransaction(() async {
         final prev = await repo.mediaByIds(assets.map((a) => a.id));
+        final touched = <String>[];
         for (final a in assets) {
-          if (newest == null || a.createdAt.isAfter(newest!)) {
+          // A wrong phone clock (R-D6) must not push the cursor into the
+          // future, or later photos would never be scanned.
+          if (!a.createdAt.isAfter(_now().add(const Duration(days: 1))) &&
+              (newest == null || a.createdAt.isAfter(newest!))) {
             newest = a.createdAt;
           }
-          final status = await _process(a, prev[a.id], ctx, device);
+          final status = await _process(
+            a,
+            prev[a.id],
+            ctx,
+            device,
+            reevaluate,
+            touched,
+          );
           switch (status) {
             case MediaStatus.auto:
               auto++;
@@ -235,12 +302,20 @@ class Scanner {
               break;
           }
         }
+        await repo.touchSeen(touched, _now().toUtc());
       });
       processed += assets.length;
       yield progress();
       if (assets.length < pageSize) break;
       // Give the UI a turn to draw between pages.
       await Future<void>.delayed(Duration.zero);
+    }
+    if (kDebugMode) {
+      final secs = sw1.elapsedMicroseconds / 1e6;
+      debugPrint(
+        'Scan phase 1: $processed assets in ${sw1.elapsedMilliseconds} ms '
+        '(${secs > 0 ? (processed / secs).toStringAsFixed(0) : '-'} assets/s)',
+      );
     }
 
     // Move the cursor only now: an interrupted scan is simply redone.
@@ -253,10 +328,12 @@ class Scanner {
         old != null && old.isAfter(newest!) ? old : newest!,
       );
     }
+    await _kv.setString(kvScanContextHash, ctx.hash);
     await _kv.setDateTime(kvLastScanRunAt, _now());
 
-    // Quality pass last: it is slow and resumable, so an interrupted app
-    // simply continues from the rows still lacking a score next time.
+    // ---- Phase 2: quality + duplicates (slow, resumable) ----
+    // "Found N likely class photos" is already known (inbox); the UI shows
+    // it next to the quality progress.
     await for (final q in _qualityPass()) {
       yield ScanProgress(
         phase: ScanPhase.quality,
@@ -267,204 +344,559 @@ class Scanner {
         pending: pending,
       );
     }
-    yield ScanProgress(
-      phase: ScanPhase.done,
-      processed: processed,
-      total: total,
-      autoFiled: auto,
-      inbox: inbox,
-      pending: pending,
-    );
+    yield progress(ScanPhase.done);
   }
 
-  /// Computes blur score + dHash for stored rows that lack them. Yields
-  /// (done, total) after each batch; cancelling the stream stops between
-  /// batches and loses nothing (each batch is saved before the next).
+  /// R-E for stored rows that lack a score, newest first, [qualityBatchSize]
+  /// at a time. Yields (done, total) after each batch; cancelling the stream
+  /// stops between batches and loses nothing (each batch is saved before the
+  /// next). Ends with the duplicate pass (R-E4/R-E5).
   Stream<(int, int)> _qualityPass() async* {
-    final ids = await repo.assetIdsNeedingQuality();
-    if (ids.isEmpty) return;
+    final pendingDup = await _kv.getString(kvDupCheckPending) == '1';
+    final ids = await repo.assetIdsNeedingQuality(
+      IngestionConfig.pipelineVersion,
+    );
+    if (ids.isEmpty && !pendingDup) return;
     final sw = Stopwatch()..start();
+    var fetchMs = 0, analyseMs = 0;
     var done = 0;
+    final analysed = <String>{};
     yield (0, ids.length);
     for (var i = 0; i < ids.length; i += qualityBatchSize) {
       final batch = ids.skip(i).take(qualityBatchSize).toList();
       // Thumbnails come from the platform plugin, so fetch on this isolate.
-      final thumbs = <String, Uint8List>{};
-      for (final id in batch) {
-        final t = await gallery.thumbnail(
-          id,
-          size: IngestionConfig.analysisLongSide,
-        );
-        if (t != null) thumbs[id] = t;
-      }
+      final t0 = sw.elapsedMilliseconds;
+      final thumbs = await gallery.thumbnails(
+        batch,
+        size: IngestionConfig.analysisLongSide,
+      );
+      final t1 = sw.elapsedMilliseconds;
       // ONE isolate per batch (spawning one per image would cost more than
       // the work). Only plain bytes cross the boundary.
       final keys = thumbs.keys.toList();
       final blobs = [for (final k in keys) thumbs[k]!];
-      final res = await Isolate.run(
-        () => [for (final b in blobs) analyzeBytes(b)],
-      );
+      final res = await _analyseInIsolate(blobs);
+      fetchMs += t1 - t0;
+      analyseMs += sw.elapsedMilliseconds - t1;
       final out = <String, QualityResult>{};
       for (var j = 0; j < keys.length; j++) {
         final r = res[j];
         if (r != null) out[keys[j]] = r;
       }
-      await repo.saveQuality(out);
+      if (out.isNotEmpty) await _kv.setString(kvDupCheckPending, '1');
+      await _applyQuality(out);
+      analysed.addAll(out.keys);
       done += batch.length;
       yield (done, ids.length);
     }
-    if (kDebugMode) {
+    if (kDebugMode && ids.isNotEmpty) {
       final per100 = sw.elapsedMilliseconds * 100 / ids.length;
       debugPrint(
-        'Quality pass: ${ids.length} photos in ${sw.elapsedMilliseconds} ms '
-        '(${per100.toStringAsFixed(0)} ms per 100)',
+        'Scan phase 2 (quality): ${ids.length} photos in '
+        '${sw.elapsedMilliseconds} ms (${per100.toStringAsFixed(0)} ms per 100; '
+        'thumbnail fetch $fetchMs ms, analysis $analyseMs ms)',
       );
+    }
+    if (analysed.isNotEmpty || pendingDup) {
+      final sw2 = Stopwatch()..start();
+      // After an interrupted run we cannot tell which rows are new: check all.
+      final n = await _markDuplicates(pendingDup ? null : analysed);
+      await _kv.setString(kvDupCheckPending, '0');
+      if (kDebugMode) {
+        debugPrint(
+          'Scan phase 2 (duplicates): $n copies in ${sw2.elapsedMilliseconds} ms',
+        );
+      }
     }
   }
 
-  /// Handles one asset; returns the status it ends up with (null if not stored).
+  /// Stores blur score + hash for each analysed row and applies the R-E1..E3
+  /// verdict: ignored (R-E1/R-E3, TODO(M3): keep when OCR finds >= 30 chars)
+  /// or tag `blurry` (R-E2). The numbers also go into `assign_debug`.
+  Future<void> _applyQuality(Map<String, QualityResult> results) async {
+    if (results.isEmpty) return;
+    await repo.inTransaction(() async {
+      final rows = await repo.mediaByIds(results.keys);
+      for (final e in results.entries) {
+        final row = rows[e.key];
+        if (row == null) continue; // deleted meanwhile
+        final q = e.value;
+        final base = MediaItemsCompanion(
+          blurScore: Value(q.blurScore),
+          phash: Value(q.dhash),
+        );
+        // The user may have moved it while we were reading pixels.
+        if (row.userCorrected || row.status == MediaStatus.user) {
+          await repo.updateRow(e.key, base);
+          continue;
+        }
+        final v = qualityVerdict(q.blurScore, q.brightness);
+        final tags = [
+          for (final t in row.tags)
+            if (t != 'blurry' && !_qualityIgnoreTags.contains(t)) t,
+          if (v.isBlurry) 'blurry',
+          if (v.isIgnored) v.rule!,
+        ];
+        final debug = _decodeMap(row.assignDebug)
+          ..['quality'] = {
+            'blur': q.blurScore,
+            'brightness': q.brightness,
+            'rule': v.rule,
+          };
+        final wasBlurry = row.tags.contains('blurry');
+        await repo.updateRow(
+          e.key,
+          base.copyWith(
+            tags: Value(tags),
+            assignDebug: Value(jsonEncode(debug)),
+            status: v.isIgnored ? const Value(MediaStatus.ignored) : null,
+            classId: v.isIgnored ? const Value(null) : null,
+            // Keep the guess so Settings -> Ignored photos can rescue it.
+            suggestedClassId: v.isIgnored
+                ? Value(row.classId ?? row.suggestedClassId)
+                : null,
+            secondSuggestedClassId: v.isIgnored ? const Value(null) : null,
+          ),
+        );
+        if (v.isIgnored || (v.isBlurry && !wasBlurry)) {
+          await repo.logEvent(
+            assetId: e.key,
+            fromClassId: row.classId,
+            source: AssignSource.rule,
+            at: _now(),
+            signalsJson: jsonEncode({
+              'stage': 'quality',
+              'pipeline': IngestionConfig.pipelineVersion,
+              'source': row.source.name,
+              'rule': v.rule,
+              'blur': q.blurScore,
+              'brightness': q.brightness,
+              'outcome': v.outcome.name,
+            }),
+          );
+        }
+      }
+    });
+  }
+
+  /// R-E4/R-E5 over [affected] rows (null = all) and whatever they could
+  /// match: same-day neighbours within the R-E4 gap, plus the other source
+  /// for camera vs WhatsApp (any gap). Non-primaries become `duplicate` with
+  /// `duplicate_of`; the primary keeps its status. User-owned rows are never
+  /// made duplicates (R-00): they win the primary slot instead. Returns the
+  /// number of copies marked.
+  Future<int> _markDuplicates(Set<String>? affected) async {
+    final rows = await repo.rowsForDuplicates();
+    final byId = {for (final r in rows) r.assetId: r};
+    final hit = affected == null
+        ? rows
+        : [
+            for (final r in rows)
+              if (affected.contains(r.assetId)) r,
+          ];
+    if (hit.isEmpty || rows.length < 2) return 0;
+
+    bool isCam(MediaItem r) =>
+        r.source == MediaSource.camera || r.source == MediaSource.inApp;
+    final pool = <String>{for (final r in hit) r.assetId};
+    if (affected == null) {
+      pool.addAll(byId.keys);
+    } else {
+      // R-E4 neighbours: rows are sorted by takenAt, so use a sliding scan.
+      final timed = [
+        for (final r in rows)
+          if (r.takenAt != null) r,
+      ];
+      var lo = 0;
+      for (final r in hit.where((r) => r.takenAt != null)) {
+        final gap = IngestionConfig.dupMaxGap;
+        while (lo < timed.length &&
+            timed[lo].takenAt!.isBefore(r.takenAt!.subtract(gap))) {
+          lo++;
+        }
+        // `hit` is in takenAt order too, so `lo` only moves forward.
+        for (
+          var k = lo;
+          k < timed.length && !timed[k].takenAt!.isAfter(r.takenAt!.add(gap));
+          k++
+        ) {
+          pool.add(timed[k].assetId);
+        }
+      }
+      // R-E5: camera originals vs WhatsApp copies, any time gap.
+      final hitWa = hit.any((r) => r.source == MediaSource.whatsapp);
+      final hitCam = hit.any(isCam);
+      for (final r in rows) {
+        if ((hitWa && isCam(r)) ||
+            (hitCam && r.source == MediaSource.whatsapp)) {
+          pool.add(r.assetId);
+        }
+      }
+    }
+    final items = [
+      for (final id in pool)
+        DupItem(
+          id: id,
+          source: IngestSource.fromMediaSource(byId[id]!.source),
+          takenAt: byId[id]!.takenAt,
+          phash: byId[id]!.phash,
+          blurScore: byId[id]!.blurScore,
+        ),
+    ];
+    if (items.length < 2) return 0;
+    final groups = await _findDuplicatesInIsolate(items);
+    if (groups.isEmpty) return 0;
+
+    var marked = 0;
+    await repo.inTransaction(() async {
+      final repoint = <String, String>{};
+      for (final g in groups) {
+        final members = [g.primaryId, ...g.duplicateIds];
+        bool owned(String id) =>
+            byId[id]!.userCorrected || byId[id]!.status == MediaStatus.user;
+        final mine = members.where(owned).toList();
+        // R-00: a user-filed photo is never demoted.
+        final primary = mine.isNotEmpty && !mine.contains(g.primaryId)
+            ? mine.first
+            : g.primaryId;
+        final rules = g.rules.toList()..sort();
+        for (final id in members) {
+          if (id == primary || owned(id)) continue;
+          final row = byId[id]!;
+          final tags = {...row.tags, ...rules}.toList();
+          await repo.updateRow(
+            id,
+            MediaItemsCompanion(
+              status: const Value(MediaStatus.duplicate),
+              duplicateOf: Value(primary),
+              tags: Value(tags),
+            ),
+          );
+          await repo.logEvent(
+            assetId: id,
+            fromClassId: row.classId,
+            source: AssignSource.rule,
+            at: _now(),
+            signalsJson: jsonEncode({
+              'stage': 'duplicate',
+              'pipeline': IngestionConfig.pipelineVersion,
+              'source': row.source.name,
+              'rules': rules,
+              'primary': primary,
+              'previousStatus': row.status.name,
+            }),
+          );
+          repoint[id] = primary;
+          marked++;
+        }
+      }
+      // Copies of a demoted primary follow it to the new primary.
+      await repo.repointDuplicates(repoint);
+    });
+    return marked;
+  }
+
+  /// Phase 1 for one asset (A-D). Returns the status the row ends up with
+  /// (null if not stored). [touched] collects ids that only need `lastSeenAt`.
   Future<MediaStatus?> _process(
     GalleryAsset a,
     MediaItem? prev,
     _Context ctx,
     (int, int)? device,
+    bool reevaluate,
+    List<String> touched,
   ) async {
-    // Rows the user touched are theirs: scans never re-assign them.
-    if (prev != null &&
-        (prev.userCorrected ||
-            prev.status == MediaStatus.ignored ||
-            // Shared / in-app items are not gallery-scan rows.
-            prev.source == MediaSource.shared ||
-            prev.source == MediaSource.inApp)) {
-      return prev.status;
+    const version = IngestionConfig.pipelineVersion;
+    if (prev != null) {
+      // R-00: rows the user touched are theirs; scans never re-assign them.
+      if (prev.userCorrected ||
+          prev.status == MediaStatus.user ||
+          // Shared / in-app items are not gallery-scan rows.
+          prev.source == MediaSource.shared ||
+          prev.source == MediaSource.inApp) {
+        touched.add(a.id);
+        return prev.status;
+      }
+      // R-C7: same asset, same edit time, same rules, same timetable.
+      if (!reevaluate &&
+          prev.pipelineVersion == version &&
+          isUnchanged(prev.modifiedAt, a.modifiedAt)) {
+        touched.add(a.id);
+        return prev.status;
+      }
+    }
+    // The pixels are the same when the rules and the edit time are (an
+    // unknown edit time counts as "same"): quality results stay valid.
+    final pixelSame =
+        prev != null &&
+        prev.pipelineVersion == version &&
+        (a.modifiedAt == null ||
+            prev.modifiedAt == null ||
+            isUnchanged(prev.modifiedAt, a.modifiedAt));
+    if (pixelSame) {
+      // Quality verdicts of an unchanged image stand (R-E).
+      if (prev.status == MediaStatus.duplicate ||
+          (prev.status == MediaStatus.ignored &&
+              prev.tags.any(_qualityIgnoreTags.contains))) {
+        touched.add(a.id);
+        return prev.status;
+      }
     }
 
+    final d = _decide(a, prev, ctx, device, reevaluate, pixelSame);
+    await repo.upsertMedia(
+      MediaItemsCompanion.insert(
+        assetId: a.id,
+        source: d.source.toMediaSource(),
+        takenAt: Value(a.createdAt),
+        relativePath: Value(a.relativePath),
+        isScreenshot: Value(d.source == IngestSource.screenshot),
+        width: Value(a.width),
+        height: Value(a.height),
+        classId: Value(d.classId),
+        suggestedClassId: Value(d.suggested),
+        secondSuggestedClassId: Value(d.second),
+        assignConfidence: Value(d.confidence),
+        assignSource: Value(d.assignSource),
+        status: Value(d.status),
+        lastSeenAt: Value(_now().toUtc()),
+        modifiedAt: Value(a.modifiedAt),
+        pipelineVersion: const Value(version),
+        assignDebug: Value(jsonEncode(d.debug)),
+        tags: Value(d.tags),
+        // An edited image needs a fresh quality pass (phase 2).
+        blurScore: pixelSame
+            ? const Value<double?>.absent()
+            : const Value<double?>(null),
+        phash: pixelSame
+            ? const Value<String?>.absent()
+            : const Value<String?>(null),
+        duplicateOf: pixelSame
+            ? const Value<String?>.absent()
+            : const Value<String?>(null),
+      ),
+    );
+    // Log new rows and changed decisions only (a rescan stays silent).
+    final changed =
+        prev == null ||
+        prev.status != d.status ||
+        prev.classId != d.classId ||
+        prev.suggestedClassId != d.suggested ||
+        prev.secondSuggestedClassId != d.second ||
+        prev.source != d.source.toMediaSource() ||
+        !_sameTags(prev.tags, d.tags);
+    if (changed) {
+      await repo.logEvent(
+        assetId: a.id,
+        fromClassId: prev?.classId,
+        // An inbox item has no class yet; its guess is in signals_json.
+        toClassId: d.classId,
+        source: d.assignSource ?? AssignSource.rule,
+        confidence: d.confidence,
+        at: _now(),
+        signalsJson: jsonEncode({
+          'stage': 'metadata',
+          'previousStatus': prev?.status.name,
+          'status': d.status.name,
+          'tags': d.tags,
+          ...d.debug,
+        }),
+      );
+    }
+    return d.status;
+  }
+
+  /// A -> D: source (R-B), excludes (R-C), time candidates (R-D).
+  _Decision _decide(
+    GalleryAsset a,
+    MediaItem? prev,
+    _Context ctx,
+    (int, int)? device,
+    bool reevaluate,
+    bool pixelSame,
+  ) {
     final det = detectSource(a, deviceSize: device);
+    final rules = <String>[det.rule];
+    final debug = <String, Object?>{
+      'pipeline': IngestionConfig.pipelineVersion,
+      'source': det.source.name,
+      'sourceReason': det.reason,
+    };
+    // Quality numbers of an unchanged image survive a re-evaluation.
+    final q = pixelSame ? _decodeMap(prev?.assignDebug)['quality'] : null;
+    if (q != null) debug['quality'] = q;
+    final carried = [
+      if (pixelSame && (prev?.tags.contains('blurry') ?? false)) 'blurry',
+    ];
+
     final ex = evaluateExcludes(
       a,
       det.source,
       semesterStart: ctx.semesterStart,
       semesterEnd: ctx.semesterEnd,
       periods: ctx.periods,
+      neverScanFolders: ctx.neverScan,
     );
-    // M2.5a: excluded rows are simply not stored (as before). M2.5b stores
-    // them with status `excluded` for R-C7 and evals. Sources outside
-    // camera/screenshot/WhatsApp are not sorted yet (M2.5b widens this).
-    final sorted = const {
-      IngestSource.camera,
-      IngestSource.screenshot,
-      IngestSource.whatsapp,
-    };
-    if (ex.excluded || !sorted.contains(det.source)) {
-      await _dropDerived(prev);
-      return null;
-    }
-
-    if (det.source != IngestSource.camera) {
-      // Screenshot / WhatsApp: pending until OCR sorting (M3).
-      final source = det.source.toMediaSource();
-      // A row of the same source may carry OCR results, so leave it alone.
-      // A row filed under another source (old rules) is parked again.
-      if (prev != null && prev.source == source) return prev.status;
-      await repo.upsertMedia(
-        _companion(a, source: source, status: MediaStatus.pending),
+    if (ex.excluded) {
+      // R-C: stored (cheap) so R-C7 can skip it next time; tag = rule id.
+      rules.add(ex.rule!);
+      debug['rules'] = rules;
+      debug['excludeReason'] = ex.reason;
+      return _Decision(
+        status: MediaStatus.excluded,
+        source: det.source,
+        tags: [ex.rule!],
+        debug: debug,
       );
-      return MediaStatus.pending;
     }
 
-    final cands = timeCandidates(
-      a.createdAt,
-      ctx.slots,
-      source: IngestSource.camera,
-      cancelled: ctx.exceptions,
-      slotOverrides: ctx.overrides,
-      now: _now(),
-    ).where((c) => c.score > 0).toList();
-    if (cands.isEmpty) {
-      await _dropDerived(prev);
-      return null;
-    }
-    final best = cands.first;
-    // TODO(M3): auto-file when the R-I4 presence gate passes. Until then a
-    // time match is only a suggestion (see IngestionConfig.autoFileByTimeOnly).
-    final isAuto =
-        IngestionConfig.autoFileByTimeOnly &&
-        cands.length == 1 &&
-        best.zone == TimeZoneKind.core;
-    final status = isAuto ? MediaStatus.auto : MediaStatus.inbox;
-    final classId = isAuto ? best.classId : null;
-    final suggested = isAuto ? null : best.classId;
-    final unchanged =
-        prev != null &&
-        prev.status == status &&
-        prev.classId == classId &&
-        prev.suggestedClassId == suggested;
-    if (unchanged) return status;
+    // R-B9: only camera photos use time on its own. Screenshots keep the
+    // weak R-D7 bonus in the debug data for M3's scorer.
+    final trust = timeTrustOf(det.source);
+    final cands = trust == TimeTrust.none
+        ? const <TimeCandidate>[]
+        : timeCandidates(
+            a.createdAt,
+            ctx.slots,
+            source: det.source,
+            cancelled: ctx.exceptions,
+            slotOverrides: ctx.overrides,
+            now: _now(),
+          );
+    final live = cands.where((c) => c.score > 0).toList();
+    debug['time'] = [
+      for (final c in cands)
+        {
+          'classId': c.classId,
+          'course': c.slot.courseCode,
+          'zone': c.zone.name,
+          'score': c.score,
+          'overlap': c.overlap,
+        },
+    ];
+    final tags = [
+      ...carried,
+      if (cands.any((c) => c.clockSuspect)) 'clock_suspect', // R-D6
+    ];
 
-    await repo.upsertMedia(
-      _companion(
-        a,
-        source: MediaSource.camera,
-        status: status,
-        classId: classId,
-        suggestedClassId: suggested,
+    if (det.source == IngestSource.camera && live.isNotEmpty) {
+      rules.add('R-D1');
+      if (live.length > 1) rules.add('R-D3');
+      final best = live.first;
+      final second = live.length > 1 ? live[1] : null;
+      // R-I4: time alone may file only after the presence gate (M3).
+      final isAuto =
+          IngestionConfig.autoFileByTimeOnly &&
+          live.length == 1 &&
+          best.zone == TimeZoneKind.core;
+      if (isAuto) rules.add('R-I4');
+      debug['rules'] = rules;
+      return _Decision(
+        status: isAuto ? MediaStatus.auto : MediaStatus.inbox,
+        source: det.source,
+        classId: isAuto ? best.classId : null,
+        suggested: isAuto ? null : best.classId,
+        second: isAuto ? null : second?.classId,
         confidence: best.score,
         assignSource: AssignSource.time,
-      ),
-    );
-    await repo.logEvent(
-      assetId: a.id,
-      fromClassId: prev?.classId,
-      // An inbox item has no class yet; its guess lives on the media row.
-      toClassId: classId,
-      source: AssignSource.time,
-      confidence: best.score,
-      at: _now(),
-    );
-    return status;
-  }
-
-  /// A scan-made row that no longer qualifies (timetable or pause period
-  /// changed) is removed, and the change logged.
-  Future<void> _dropDerived(MediaItem? prev) async {
-    if (prev == null) return;
-    await repo.deleteByIds([prev.assetId]);
-    if (prev.classId != null || prev.suggestedClassId != null) {
-      await repo.logEvent(
-        assetId: prev.assetId,
-        fromClassId: prev.classId,
-        source: AssignSource.time,
-        at: _now(),
+        tags: tags,
+        debug: debug,
       );
     }
-  }
 
-  MediaItemsCompanion _companion(
-    GalleryAsset a, {
-    required MediaSource source,
-    required MediaStatus status,
-    String? classId,
-    String? suggestedClassId,
-    double? confidence,
-    AssignSource? assignSource,
-  }) => MediaItemsCompanion.insert(
-    assetId: a.id,
-    source: source,
-    takenAt: Value(a.createdAt),
-    relativePath: Value(a.relativePath),
-    isScreenshot: Value(source == MediaSource.screenshot),
-    width: Value(a.width),
-    height: Value(a.height),
-    classId: Value(classId),
-    suggestedClassId: Value(suggestedClassId),
-    assignConfidence: Value(confidence),
-    assignSource: Value(assignSource),
-    status: Value(status),
-    lastSeenAt: Value(_now().toUtc()),
-    modifiedAt: Value(a.modifiedAt),
-    pipelineVersion: const Value(IngestionConfig.pipelineVersion),
-  );
+    // Content-only from here (M3 decides): screenshot, WhatsApp, download,
+    // other chats, other folders, and camera photos outside any class window.
+    if (det.source == IngestSource.camera) {
+      rules.add('R-D4');
+      // Section N: a photo that used to point at a class, whose class or
+      // time slot is gone after a timetable change, goes to the Inbox for
+      // the user to decide (it is not deleted and not silently demoted).
+      // (The foreign key has already cleared the class ids of a class that
+      // was removed, so the old status is the evidence.)
+      if (reevaluate &&
+          prev != null &&
+          (prev.status == MediaStatus.auto ||
+              prev.status == MediaStatus.inbox)) {
+        rules.add('N-reimport');
+        debug['rules'] = rules;
+        return _Decision(
+          status: MediaStatus.inbox,
+          source: det.source,
+          tags: tags,
+          debug: debug,
+        );
+      }
+    }
+    debug['rules'] = rules;
+    return _Decision(
+      status: MediaStatus.pending,
+      source: det.source,
+      tags: tags,
+      debug: debug,
+    );
+  }
 }
+
+/// What phase 1 decided for one asset.
+class _Decision {
+  _Decision({
+    required this.status,
+    required this.source,
+    this.classId,
+    this.suggested,
+    this.second,
+    this.confidence,
+    this.assignSource,
+    this.tags = const [],
+    required this.debug,
+  });
+  final MediaStatus status;
+  final IngestSource source;
+  final String? classId;
+  final String? suggested;
+  final String? second;
+  final double? confidence;
+  final AssignSource? assignSource;
+  final List<String> tags;
+
+  /// Becomes `assign_debug` and the event's `signals_json`.
+  final Map<String, Object?> debug;
+}
+
+bool _sameTags(List<String> a, List<String> b) =>
+    a.length == b.length && a.toSet().containsAll(b);
+
+Map<String, Object?> _decodeMap(String? json) {
+  if (json == null) return {};
+  try {
+    final v = jsonDecode(json);
+    if (v is Map) return v.cast<String, Object?>();
+  } catch (_) {}
+  return {};
+}
+
+/// 32-bit FNV-1a: a small, stable fingerprint (String.hashCode may change
+/// between Dart versions).
+String _fnv1a(String s) {
+  var h = 0x811c9dc5;
+  for (final u in s.codeUnits) {
+    h ^= u;
+    h = (h * 0x01000193) & 0xFFFFFFFF;
+  }
+  return h.toRadixString(16);
+}
+
+// Top-level so the Isolate.run closures capture nothing but their argument
+// (a closure inside a method would drag `this`, i.e. the database, along).
+Future<List<DuplicateGroup>> _findDuplicatesInIsolate(List<DupItem> items) =>
+    Isolate.run(() => findDuplicates(items));
+
+Future<List<QualityResult?>> _analyseInIsolate(List<Uint8List> blobs) =>
+    Isolate.run(() => _analyseAll(blobs));
+
+List<QualityResult?> _analyseAll(List<Uint8List> blobs) => [
+  for (final b in blobs) analyzeBytes(b),
+];
 
 class _Context {
   _Context({
@@ -474,7 +906,9 @@ class _Context {
     required this.periods,
     required this.overrides,
     required this.exceptions,
+    required this.neverScan,
     required this.fullAfter,
+    required this.hash,
   });
   final List<ClassSlot> slots;
   final DateTime? semesterStart;
@@ -482,5 +916,7 @@ class _Context {
   final List<PeriodSpan> periods;
   final List<SlotOverrideSpec> overrides;
   final List<CancelledSession> exceptions;
+  final List<String> neverScan;
   final DateTime fullAfter;
+  final String hash;
 }

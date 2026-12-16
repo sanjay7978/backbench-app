@@ -37,7 +37,16 @@ enum DocType {
   other,
 }
 
-enum AssignSource { time, code, text, user }
+enum AssignSource {
+  time,
+  code,
+  text,
+  user,
+
+  /// A scan rule decided without a class signal (excluded, pending, quality,
+  /// duplicate). Text enum: no migration needed.
+  rule,
+}
 
 // pending = screenshot/WhatsApp image waiting for OCR sorting (M3).
 // user, general, duplicate, excluded: see SORTING_RULES.md section 0 (v3).

@@ -4,9 +4,10 @@
 
 abstract final class IngestionConfig {
   /// Bump when any rule changes: rows with an older `pipeline_version` are
-  /// re-scored on the next scan (section N). v3 = M2.5 rules. Replaces the
+  /// re-scored on the next scan (section N). v3 = M2.5a rules, v4 = M2.5b
+  /// two-phase scanner (excluded/duplicate rows, assign_debug). Replaces the
   /// old `kSortingRulesVersion` (which was 2).
-  static const pipelineVersion = 3;
+  static const pipelineVersion = 4;
 
   /// R-I4: a time-only match may be filed automatically only when the
   /// class-presence gate (R-D2.1, needs OCR + image labels) passes. That

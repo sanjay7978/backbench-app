@@ -117,6 +117,39 @@ class PhotoManagerSource implements GallerySource {
     return e?.thumbnailDataWithSize(ThumbnailSize.square(size));
   }
 
+  /// How many assets are looked up / decoded at the same time. Each call is a
+  /// platform-channel round trip, so a few in flight hide the latency without
+  /// flooding the native side.
+  static const _thumbConcurrency = 6;
+
+  @override
+  Future<Map<String, Uint8List>> thumbnails(
+    List<String> ids, {
+    int size = 256,
+  }) async {
+    final out = <String, Uint8List>{};
+    var next = 0;
+    // A tiny worker pool: each worker takes the next id until none is left.
+    // (Dart is single-threaded, so `next++` needs no lock.)
+    Future<void> worker() async {
+      while (next < ids.length) {
+        final id = ids[next++];
+        try {
+          final e = await AssetEntity.fromId(id);
+          final bytes = await e?.thumbnailDataWithSize(
+            ThumbnailSize.square(size),
+          );
+          if (bytes != null) out[id] = bytes;
+        } catch (err) {
+          debugPrint('thumbnail($id) failed: $err');
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < _thumbConcurrency; i++) worker()]);
+    return out;
+  }
+
   @override
   Future<Uint8List?> fullImage(String id) async {
     final e = await AssetEntity.fromId(id);

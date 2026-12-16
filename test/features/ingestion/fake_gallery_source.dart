@@ -1,7 +1,9 @@
+import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:backbench/features/ingestion/gallery/gallery_source.dart';
 import 'package:backbench/features/ingestion/model/gallery_asset.dart';
+import 'package:image/image.dart' as img;
 
 /// A valid 1x1 PNG.
 final tinyPng = Uint8List.fromList(const [
@@ -77,6 +79,38 @@ final tinyPng = Uint8List.fromList(const [
   0x82,
 ]);
 
+/// A sharp, unique-looking 128 px image: random 8 px black/white blocks. Two
+/// different seeds are never near-duplicates (dHash distance ~32 of 64).
+Uint8List sharpPng(int seed) {
+  final rnd = Random(seed);
+  final im = img.Image(width: 128, height: 128);
+  final cells = List.generate(256, (_) => rnd.nextBool() ? 15 : 240);
+  for (final p in im) {
+    final c = cells[(p.y ~/ 8) * 16 + p.x ~/ 8];
+    p.setRgb(c, c, c);
+  }
+  return Uint8List.fromList(img.encodePng(im));
+}
+
+/// Uniform grey image: blur score 0 (R-E1).
+Uint8List flatPng(int v) {
+  final im = img.Image(width: 128, height: 128);
+  for (final p in im) {
+    p.setRgb(v, v, v);
+  }
+  return Uint8List.fromList(img.encodePng(im));
+}
+
+/// 512 px pixel checkerboard of [a]/[b] (analysed at native size).
+Uint8List checkerPng(int a, int b) {
+  final im = img.Image(width: 512, height: 512);
+  for (final p in im) {
+    final c = (p.x + p.y) % 2 == 0 ? a : b;
+    p.setRgb(c, c, c);
+  }
+  return Uint8List.fromList(img.encodePng(im));
+}
+
 /// In-memory gallery for tests.
 class FakeGallerySource implements GallerySource {
   FakeGallerySource(
@@ -88,7 +122,8 @@ class FakeGallerySource implements GallerySource {
   GalleryPermission perm;
   int requestCalls = 0;
 
-  /// Per-asset thumbnail bytes; assets not listed get [tinyPng].
+  /// Per-asset thumbnail bytes; assets not listed get [tinyPng] from
+  /// [thumbnail] and a unique sharp image from [thumbnails].
   final Map<String, Uint8List> thumbs = {};
 
   /// Ids returned by [page] since the last [resetSeen] (what a scan touched).
@@ -140,6 +175,44 @@ class FakeGallerySource implements GallerySource {
   @override
   Future<Uint8List?> thumbnail(String id, {int size = 256}) async =>
       assets.any((a) => a.id == id) ? (thumbs[id] ?? tinyPng) : null;
+
+  /// Number of [thumbnails] calls (one per quality batch).
+  int thumbnailsCalls = 0;
+
+  /// Ids asked for in each [thumbnails] call, in order.
+  final List<List<String>> thumbBatches = [];
+
+  @override
+  Future<Map<String, Uint8List>> thumbnails(
+    List<String> ids, {
+    int size = 256,
+  }) async {
+    thumbnailsCalls++;
+    thumbBatches.add([...ids]);
+    final have = {for (final a in assets) a.id};
+    return {
+      for (final id in ids)
+        if (have.contains(id)) id: thumbs[id] ?? sharpPng(id.hashCode),
+    };
+  }
+
+  /// Replaces an asset with a copy whose [GalleryAsset.modifiedAt] changed
+  /// (an edit in the gallery app).
+  void touch(String id, DateTime modifiedAt) {
+    final i = assets.indexWhere((a) => a.id == id);
+    final a = assets[i];
+    assets[i] = GalleryAsset(
+      id: a.id,
+      createdAt: a.createdAt,
+      width: a.width,
+      height: a.height,
+      relativePath: a.relativePath,
+      title: a.title,
+      mimeType: a.mimeType,
+      isVideo: a.isVideo,
+      modifiedAt: modifiedAt,
+    );
+  }
 
   @override
   Future<Uint8List?> fullImage(String id) => thumbnail(id);
