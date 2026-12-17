@@ -1,10 +1,12 @@
 // M5b: portion selector, R-K6 card and Home exam banner.
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:backbench/app/app.dart';
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/core/db/db_provider.dart';
 import 'package:backbench/core/db/enums.dart';
+import 'package:backbench/features/export/export_providers.dart';
 import 'package:backbench/features/ingestion/gallery/photo_manager_source.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/scan_controller.dart';
@@ -21,6 +23,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
+import '../../export/export_test_utils.dart' show jpeg;
 import '../../ingestion/fake_gallery_source.dart';
 import 'gallery_flow_test.dart' show settle;
 
@@ -29,12 +32,28 @@ class _FakeScan extends ScanController {
   Future<void> rescanSoon() async {}
 }
 
+/// Serves a real (tiny) JPEG for every photo, as the PDF export needs.
+class _JpegGallery extends FakeGallerySource {
+  _JpegGallery() : super(const []);
+  @override
+  Future<Uint8List?> fullImage(String id) async => jpeg(64, 48);
+}
+
+class _FakeSharer implements PdfSharer {
+  final shared = <String>[];
+  @override
+  Future<void> sharePdf(String path, {required String subject}) async =>
+      shared.add(path);
+}
+
 void main() {
   setUpAll(tzdata.initializeTimeZones);
 
   // "Today" is Mon 14 Dec 2026 (IST). CAT-1 is 28-30 Dec: 14 days away.
   late AppDatabase db;
   late String bcse305l;
+  late _FakeSharer sharer;
+  late Directory exportDir;
 
   // Photos: two before CAT-1 (CAT-1 portion), one after (CAT-2 portion), and
   // a syllabus screenshot dated after CAT-1 (pinned to every view, R-K5).
@@ -80,11 +99,15 @@ void main() {
         );
       }
     });
+    sharer = _FakeSharer();
+    exportDir = Directory.systemTemp.createTempSync('bb_ui_export_');
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
           dbProvider.overrideWithValue(db),
-          gallerySourceProvider.overrideWithValue(FakeGallerySource(const [])),
+          gallerySourceProvider.overrideWithValue(_JpegGallery()),
+          pdfSharerProvider.overrideWithValue(sharer),
+          exportDirectoryProvider.overrideWithValue(() async => exportDir),
           clockProvider.overrideWithValue(
             () => now ?? DateTime.utc(2026, 12, 14, 2),
           ),
@@ -102,6 +125,7 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 1));
     await tester.runAsync(db.close);
+    exportDir.deleteSync(recursive: true);
   }
 
   Future<void> openSubject(WidgetTester tester) async {
@@ -194,6 +218,44 @@ void main() {
   testWidgets('Home banner hidden without exam dates', (tester) async {
     await pumpApp(tester, withExamDates: false);
     expect(find.textContaining('CAT-1'), findsNothing);
+    await teardown(tester);
+  });
+
+  testWidgets('Export PDF exports the current view and opens the share sheet', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await openSubject(tester); // CAT-1 view: a, b and the pinned syllabus
+    expect(find.byTooltip('Export PDF'), findsOneWidget);
+    await tester.tap(find.byTooltip('Export PDF'));
+    // Real isolates need real time: keep settling until the sheet opens.
+    for (var i = 0; i < 40 && sharer.shared.isEmpty; i++) {
+      await settle(tester);
+    }
+    expect(sharer.shared, hasLength(1));
+    expect(sharer.shared.single, endsWith('Backbench_BCSE305_CAT1.pdf'));
+    expect(File(sharer.shared.single).existsSync(), isTrue);
+    await settle(tester);
+    expect(find.text('Creating PDF'), findsNothing); // dialog closed
+    await teardown(tester);
+  });
+
+  testWidgets('Export PDF is disabled, with a tooltip, for an empty view', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.tap(find.text('Subjects'));
+    await settle(tester);
+    await tester.tap(find.text('Data Privacy')); // no photos at all
+    await settle(tester);
+    expect(find.byTooltip('Nothing to export in this view'), findsOneWidget);
+    final button = tester.widget<IconButton>(
+      find.ancestor(
+        of: find.byIcon(Icons.picture_as_pdf_outlined),
+        matching: find.byType(IconButton),
+      ),
+    );
+    expect(button.onPressed, isNull);
     await teardown(tester);
   });
 }

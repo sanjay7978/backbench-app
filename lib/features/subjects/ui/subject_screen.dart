@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../deadlines/deadlines_providers.dart';
+import '../../export/ui/export_flow.dart';
 import '../../deadlines/ui/deadline_list.dart';
 import '../../deadlines/ui/quick_add_sheet.dart';
 import '../../deadlines/ui/suggestion_card.dart';
@@ -54,6 +55,9 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
         ? ExamView.all
         : _picked ??
               (today == null ? ExamView.all : defaultView(schedule, today));
+    final count = ref.watch(
+      _viewCountProvider((courseKey: courseKey, view: view)),
+    );
     // DefaultTabController wires the TabBar and TabBarView together.
     return DefaultTabController(
       length: 3,
@@ -61,6 +65,23 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
         floatingActionButton: _DatesFab(courseKey: courseKey),
         appBar: AppBar(
           title: Text(group?.title ?? courseKey),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              // A null onPressed disables the button; the tooltip says why.
+              tooltip: count == 0
+                  ? 'Nothing to export in this view'
+                  : 'Export PDF',
+              onPressed: count == 0
+                  ? null
+                  : () => exportSubjectPdf(
+                      context,
+                      ref,
+                      courseKey: courseKey,
+                      view: view,
+                    ),
+            ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Class Photos'),
@@ -74,9 +95,7 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
             if (schedule.hasPortions)
               ExamViewSelector(
                 view: view,
-                count: ref.watch(
-                  _viewCountProvider((courseKey: courseKey, view: view)),
-                ),
+                count: count,
                 onChanged: (v) => setState(() => _picked = v),
               )
             else if (loaded)
