@@ -7,6 +7,7 @@ import '../../ingestion/never_scan.dart';
 import '../../timetable/data/timetable_providers.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
 import '../../deadlines/domain/nl_deadline_parser.dart' show ExamDates;
+import '../../subjects/domain/exam_portion.dart';
 import 'schedule_changes_repository.dart';
 
 final scheduleChangesRepositoryProvider = Provider<ScheduleChangesRepository>(
@@ -78,4 +79,21 @@ ExamDates examDatesFromPeriods(List<Period> periods) {
 final examDatesProvider = Provider<ExamDates>(
   (ref) =>
       examDatesFromPeriods(ref.watch(examPeriodsProvider).value ?? const []),
+);
+
+/// Maps exam periods to start AND end dates, for the portion logic (R-K1..K3).
+ExamSchedule examScheduleFromPeriods(List<Period> periods) {
+  ExamSpan? span(String name) {
+    for (final p in periods) {
+      if (p.name == name) return ExamSpan(p.startDate, p.endDate);
+    }
+    return null;
+  }
+
+  return ExamSchedule(cat1: span('CAT1'), cat2: span('CAT2'), fat: span('FAT'));
+}
+
+final examScheduleProvider = Provider<ExamSchedule>(
+  (ref) =>
+      examScheduleFromPeriods(ref.watch(examPeriodsProvider).value ?? const []),
 );
