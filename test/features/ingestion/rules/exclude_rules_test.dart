@@ -137,10 +137,26 @@ void main() {
       );
       expect(ex(asset(at: istTime(20, 23, 30)), periods: pause).rule, 'R-C5');
     });
-    test('R-C5 exam periods do not pause sorting', () {
+    test('R-K8 camera photos inside an exam period are excluded', () {
+      expect(
+        ex(asset(), periods: [PeriodSpan(week, kind: PeriodKind.exam)]).rule,
+        'R-K8',
+      );
+    });
+    test('R-K8 screenshots inside an exam period are still processed', () {
       expect(
         ex(
-          asset(),
+          asset(path: 'Pictures/Screenshots/'),
+          source: IngestSource.screenshot,
+          periods: [PeriodSpan(week, kind: PeriodKind.exam)],
+        ).excluded,
+        isFalse,
+      );
+    });
+    test('R-K8 outside the exam period the photo is kept', () {
+      expect(
+        ex(
+          asset(at: istTime(21, 8, 20)),
           periods: [PeriodSpan(week, kind: PeriodKind.exam)],
         ).excluded,
         isFalse,
