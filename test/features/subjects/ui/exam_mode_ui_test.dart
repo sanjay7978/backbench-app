@@ -37,6 +37,22 @@ class _JpegGallery extends FakeGallerySource {
   _JpegGallery() : super(const []);
   @override
   Future<Uint8List?> fullImage(String id) async => jpeg(64, 48);
+
+  // The export reads natively shrunk copies; serve one real tiny JPEG file.
+  late final File _small = () {
+    final f = File(
+      '${Directory.systemTemp.createTempSync('bb_gal').path}/p.jpg',
+    );
+    f.writeAsBytesSync(jpeg(64, 48));
+    return f;
+  }();
+
+  @override
+  Future<String?> analysisImagePath(
+    String id, {
+    int maxSide = 1600,
+    int slot = 0,
+  }) async => _small.path;
 }
 
 class _FakeSharer implements PdfSharer {

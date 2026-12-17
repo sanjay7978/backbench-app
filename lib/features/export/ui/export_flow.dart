@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -8,6 +10,7 @@ import '../../subjects/subjects_providers.dart';
 import '../export_plan.dart';
 import '../export_providers.dart';
 import '../export_service.dart';
+import '../image_prep.dart' show exportMaxSide;
 
 String _portionLabel(ExamView v) => switch (v) {
   ExamView.all => 'All photos',
@@ -72,7 +75,17 @@ Future<void> exportSubjectPdf(
       portionLabel: _portionLabel(view),
       dir: dir,
       fileName: 'Backbench_${courseKey}_${_portionToken(view)}.pdf',
-      load: gallery.fullImage,
+      // Android shrinks each photo to ~1600 px natively first, so we never
+      // decode a full 50 MP original in Dart (that can run a phone out of
+      // memory). Slot 99 keeps this temp file apart from the scanner's.
+      load: (id) async {
+        final path = await gallery.analysisImagePath(
+          id,
+          maxSide: exportMaxSide,
+          slot: 99,
+        );
+        return path == null ? null : File(path).readAsBytes();
+      },
       cancel: cancel,
       onProgress: (d, t) => progress.value = (d, t),
     );
