@@ -165,14 +165,16 @@ void main() {
     expect(sig['pipeline'], IngestionConfig.pipelineVersion);
   });
 
-  test('with no study signal the same photo waits in the Inbox with the time suggestion', () async {
-    gallery.assets.add(camera('blank', istAt(12, 14, 8, 20)));
-    read('blank', content(''));
-    await scan();
-    final r = (await byId())['blank']!;
-    expect(r.status, MediaStatus.inbox);
-    expect(r.suggestedClassId, idOf['BCSE305L']);
-  });
+  test(
+    'with no study signal the same photo is ignored (v13 slot guard)',
+    () async {
+      gallery.assets.add(camera('blank', istAt(12, 14, 8, 20)));
+      read('blank', content(''));
+      await scan();
+      final r = (await byId())['blank']!;
+      expect(r.status, MediaStatus.ignored);
+    },
+  );
 
   test('selfie, food and a meme are ignored (rescuable), a code screenshot is filed', () async {
     gallery.assets.addAll([

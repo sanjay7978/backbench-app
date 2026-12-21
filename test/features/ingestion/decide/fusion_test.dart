@@ -81,6 +81,67 @@ void main() {
     });
   });
 
+  group('guard-rails (v13)', () {
+    PhotoFeatures feat(Map<String, Object?> over) =>
+        PhotoFeatures.fromJson({'tau': 1.0, 'camera': true, ...over});
+
+    test(
+      'a: long text without academic scene or course match adds nothing',
+      () {
+        final long = feat({'ocr_chars': 1500});
+        final none = feat({'ocr_chars': 0});
+        expect(long.guards.ocrTermOn, isFalse);
+        expect(studyLogit(long), closeTo(studyLogit(none), 1e-9));
+        // Academic scene or a course match turns the term on.
+        expect(
+          feat({'ocr_chars': 1500, 'scene_academic': 0.6}).guards.ocrTermOn,
+          isTrue,
+        );
+        expect(
+          feat({'ocr_chars': 1500, 'user_code_hits': 1}).guards.ocrTermOn,
+          isTrue,
+        );
+        expect(
+          feat({'ocr_chars': 1500, 'academic_evidence': true}).guards.ocrTermOn,
+          isTrue,
+        );
+      },
+    );
+
+    test('b: no slot term for screenshots or personal-looking photos', () {
+      final base = {'in_slot': 1.0, 'ocr_chars': 10};
+      final shotF = feat({...base, 'camera': false, 'ocr_chars': 200});
+      expect(shotF.guards.slotTermOn, isFalse);
+      final personalF = feat({
+        ...base,
+        'ocr_chars': 100,
+        'scene_personal': 0.4,
+      });
+      expect(personalF.guards.slotTermOn, isFalse);
+      expect(feat(base).guards.slotTermOn, isFalse); // no board, < 40 chars
+      expect(feat({...base, 'ocr_chars': 40}).guards.slotTermOn, isTrue);
+      expect(feat({...base, 'scene_academic': 0.6}).guards.slotTermOn, isTrue);
+    });
+
+    test('c: board present ignores personal labels, no board counts them', () {
+      final board = feat({'scene_academic': 0.6, 'scene_personal': 0.8});
+      final boardClean = feat({'scene_academic': 0.6});
+      expect(board.guards.personalTermOn, isFalse);
+      expect(studyLogit(board), closeTo(studyLogit(boardClean), 1e-9));
+      final noBoard = feat({'scene_personal': 0.8});
+      expect(noBoard.guards.personalTermOn, isTrue);
+      expect(studyLogit(noBoard), lessThan(studyLogit(feat({}))));
+    });
+
+    test('guard flags are in the features JSON', () {
+      final j = feat({}).toJson();
+      expect(
+        j.keys,
+        containsAll(['ocr_term_on', 'slot_term_on', 'personal_term_on']),
+      );
+    });
+  });
+
   group('features', () {
     test('tau by source, clock_suspect and holidays', () {
       expect(tauOf(IngestSource.camera, clockSuspect: false, hasTime: true), 1);
@@ -234,7 +295,7 @@ void main() {
     });
 
     test('review_keep: P(study) between the thresholds', () {
-      final o = one(cam('a', istTime(14, 8, 20)));
+      final o = one(cam('a', istTime(14, 8, 20), text: 'x' * 45));
       expect(o.fusion.bucket, PhotoBucket.reviewKeep);
       expect(o.fusion.pStudy, inInclusiveRange(0.35, 0.85));
       expect(o.decision.suggested, f.id('BCSE305L'));

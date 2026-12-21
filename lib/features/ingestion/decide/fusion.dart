@@ -30,12 +30,15 @@ double _cap(double v) => v < 0 ? 0 : (v > 1 ? 1 : v);
 
 /// logit P(study) (docs/pipeline.md "Is it study material?").
 double studyLogit(PhotoFeatures f) {
-  // Heads in front of a board are not a personal photo.
-  final personal = f.sceneAcademic >= PipelineConfig.sceneAcademicOverride
-      ? 0.0
-      : f.scenePersonal;
-  final ocr =
-      math.log(1 + f.ocrChars) / math.log(1 + PipelineConfig.ocrCharsRef);
+  final g = StudyGuards.of(f);
+  // Heads in front of a board are not a personal photo; with no board the
+  // personal labels and the face share count in full.
+  final personal = g.personalTermOn ? f.scenePersonal : 0.0;
+  final selfie = g.personalTermOn ? f.faceRatio : f.selfie;
+  // Raw text length alone does not lift a photo (guard-rail a).
+  final ocr = g.ocrTermOn
+      ? math.log(1 + f.ocrChars) / math.log(1 + PipelineConfig.ocrCharsRef)
+      : 0.0;
   final kwFactor = f.camera ? 1.0 : PipelineConfig.keywordNonCameraFactor;
   // Chat / social cues only count against a photo with no academic evidence.
   final noEvidence = !f.hasEvidence && f.userCodeHits == 0 && !f.classIdHit;
@@ -51,11 +54,10 @@ double studyLogit(PhotoFeatures f) {
       PipelineConfig.wSpecific * _cap(f.specificTitleHits.toDouble()) +
       PipelineConfig.wCode *
           _cap((f.userCodeHits + (f.classIdHit ? 1 : 0)).toDouble()) +
-      PipelineConfig.wSlot * f.tau * f.inSlot +
+      PipelineConfig.wSlot * (g.slotTermOn ? f.tau * f.inSlot : 0.0) +
       PipelineConfig.wPresence * (f.clusterConfirmed ? 1 : 0) -
       PipelineConfig.wAbsent * (f.dayLikelyAbsent ? 1 : 0) -
-      PipelineConfig.wSelfie *
-          _cap(f.selfie / PipelineConfig.selfieSaturation) -
+      PipelineConfig.wSelfie * _cap(selfie / PipelineConfig.selfieSaturation) -
       PipelineConfig.wChat * (f.chatCue && noEvidence ? 1 : 0) -
       PipelineConfig.wMeme * (f.memeCue ? 1 : 0) -
       PipelineConfig.wSocial * (f.socialCue && noEvidence ? 1 : 0) -

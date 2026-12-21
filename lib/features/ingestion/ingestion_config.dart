@@ -13,7 +13,8 @@ abstract final class IngestionConfig {
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
   static const pipelineVersion =
-      12; // v12: soft gates + fusion buckets (schema 7)
+      13; // v13: structural guard-rails on P(study) terms (v12: soft gates
+  // + fusion buckets, schema 7)
 
   /// With no semester start date a full scan only looks this far back.
   static const fallbackScanDays = 120;

@@ -120,6 +120,7 @@ class PhotoFeatures {
     required this.dayLikelyAbsent,
     required this.clusterConfirmed,
     required this.textMatch,
+    this.unread = false,
   });
 
   final String source;
@@ -149,6 +150,9 @@ class PhotoFeatures {
   /// Best class content score (R-H signals that read the image, not time).
   final double textMatch;
 
+  /// Never read (no OCR text, no labels): nothing to judge a time match by.
+  final bool unread;
+
   /// Every value the two models read, for `photo_evidence.features`.
   Map<String, Object?> toJson() => {
     'tau': _r(tau),
@@ -174,7 +178,93 @@ class PhotoFeatures {
     'day_likely_absent': dayLikelyAbsent,
     'cluster_confirmed': clusterConfirmed,
     'camera': camera,
+    'unread': unread,
+    'ocr_term_on': guards.ocrTermOn,
+    'slot_term_on': guards.slotTermOn,
+    'personal_term_on': guards.personalTermOn,
   };
+
+  /// Structural guard-rails of P(study) (v13), see [StudyGuards].
+  StudyGuards get guards => StudyGuards.of(this);
+
+  /// Rebuilds the model input from a stored `features` map (toJson output).
+  /// Fields the models do not read (blur value, slot candidates...) default.
+  factory PhotoFeatures.fromJson(Map<String, Object?> j) {
+    double d(String k) => (j[k] as num?)?.toDouble() ?? 0;
+    int i(String k) => (j[k] as num?)?.toInt() ?? 0;
+    bool b(String k) => j[k] as bool? ?? false;
+    return PhotoFeatures(
+      source: j['source'] as String? ?? '',
+      tau: d('tau'),
+      onHoliday: false,
+      inSlot: d('in_slot'),
+      slotClassId: null,
+      slotCandidates: const [],
+      sceneAcademic: d('scene_academic'),
+      scenePersonal: d('scene_personal'),
+      visualType: '',
+      blur: null,
+      brightness: null,
+      blurLow: b('blur_low'),
+      dark: b('dark'),
+      ocrChars: i('ocr_chars'),
+      ocrLines: 0,
+      ocrConf: null,
+      faceRatio: d('face_ratio'),
+      selfie: d('selfie'),
+      academicKwHits: i('academic_kw_hits'),
+      specificTitleHits: i('specific_title_hits'),
+      userCodeHits: i('user_code_hits'),
+      foreignCodeHits: i('foreign_code_hits'),
+      classIdHit: b('class_id_hit'),
+      chatCue: b('chat_cue'),
+      memeCue: b('meme_cue'),
+      socialCue: b('social_cue'),
+      registrationCue: b('registration_cue'),
+      hasEvidence: b('academic_evidence'),
+      camera: b('camera'),
+      dayLikelyAbsent: b('day_likely_absent'),
+      clusterConfirmed: b('cluster_confirmed'),
+      textMatch: d('text_match'),
+      unread: b('unread'),
+    );
+  }
+}
+
+/// Which P(study) terms apply to a photo. Rules from docs/pipeline.md
+/// ("Is it study material?"), not tuned numbers: they only gate terms.
+class StudyGuards {
+  const StudyGuards({
+    required this.boardPresent,
+    required this.ocrTermOn,
+    required this.slotTermOn,
+    required this.personalTermOn,
+  });
+
+  factory StudyGuards.of(PhotoFeatures f) {
+    final board = f.sceneAcademic >= PipelineConfig.sceneAcademicOverride;
+    // (a) text length counts for an academic scene or a course match.
+    final courseMatch =
+        f.hasEvidence ||
+        f.userCodeHits > 0 ||
+        f.classIdHit ||
+        f.specificTitleHits > 0;
+    // (c) a personal-looking photo: no board and personal beats academic.
+    final personalLooking = !board && f.scenePersonal > f.sceneAcademic;
+    // (b) the old presence rule as a condition on the time bonus.
+    final slot =
+        f.camera &&
+        (f.unread || board || f.ocrChars >= IngestionConfig.studyMinChars) &&
+        !personalLooking;
+    return StudyGuards(
+      boardPresent: board,
+      ocrTermOn: board || courseMatch,
+      slotTermOn: slot,
+      personalTermOn: !board,
+    );
+  }
+
+  final bool boardPresent, ocrTermOn, slotTermOn, personalTermOn;
 }
 
 double _r(double v) => double.parse(v.toStringAsFixed(3));
@@ -268,6 +358,7 @@ PhotoFeatures buildFeatures(
     clusterConfirmed:
         p.windowKey != null && day.confirmedWindows.contains(p.windowKey),
     textMatch: textMatch,
+    unread: it.ocrText == null && it.labels.isEmpty,
   );
 }
 

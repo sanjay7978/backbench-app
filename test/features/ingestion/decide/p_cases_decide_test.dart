@@ -59,12 +59,10 @@ void main() {
       },
     );
 
-    test('no study signal at all (no text, no label): Inbox with the time suggestion', () {
-      final o = one(cam('a', istTime(14, 8, 20)));
-      expect(o.status, MediaStatus.inbox);
-      expect(o.decision.suggested, f.id('BCSE305L'));
-      expect(o.decision.rule, 'review_keep');
-      expect(o.debug['p_study'] as double, closeTo(0.5, 0.05));
+    test('no study signal at all (read, no text, no label): ignored (v13 slot guard)', () {
+      final o = one(cam('a', istTime(14, 8, 20), text: ''));
+      expect(o.status, MediaStatus.ignored);
+      expect(o.decision.rule, 'ignore');
     });
 
     test(
@@ -106,21 +104,23 @@ void main() {
       expect(o.decision.classId, f.id('BCSE309P'));
     });
 
-    test('the spec text alone is only 30 chars: 1 keyword in a window is evidence, gate fails -> Inbox suggests BCSE309P', () {
+    test('the spec text alone is only 30 chars: 1 keyword in a window is evidence, gate fails -> ignored (v13: < 40 chars, no board, no slot bonus)', () {
       final o = one(
         cam('a', istTime(15, 14, 30), text: 'Experiment 4 AES key expansion'),
       );
-      expect(o.status, MediaStatus.inbox);
-      expect(o.decision.suggested, f.id('BCSE309P'));
+      expect(o.status, MediaStatus.ignored);
     });
 
-    test('short text without evidence in a window: no longer dropped, review (keep?)', () {
-      final o = one(
-        cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
-      );
-      expect(o.status, MediaStatus.inbox);
-      expect(o.decision.rule, 'review_keep');
-    });
+    test(
+      'short text without evidence in a window: ignored (v13 slot guard)',
+      () {
+        final o = one(
+          cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
+        );
+        expect(o.status, MediaStatus.ignored);
+        expect(o.decision.rule, 'ignore');
+      },
+    );
   });
 
   test(
@@ -329,12 +329,12 @@ void main() {
   });
 
   test(
-    'P16b an unknown code on a camera photo in a window stays in the Inbox',
+    'P16b an unknown code on a short camera photo in a window is ignored (v13)',
     () {
       final o = one(
         cam('a', istTime(14, 8, 20), text: 'BCSE302L quiz question'),
       );
-      expect(o.status, MediaStatus.inbox);
+      expect(o.status, MediaStatus.ignored);
     },
   );
 
@@ -499,13 +499,13 @@ void main() {
       expect(o.status, MediaStatus.ignored);
     });
     test(
-      'camera in window, no label, 30 chars non-academic: review (keep?)',
+      'camera in window, no label, 30 chars non-academic: ignored (v13)',
       () {
         final o = one(
           cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
         );
-        expect(o.status, MediaStatus.inbox);
-        expect(o.decision.rule, 'review_keep');
+        expect(o.status, MediaStatus.ignored);
+        expect(o.decision.rule, 'ignore');
       },
     );
   });
