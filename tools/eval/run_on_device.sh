@@ -27,11 +27,10 @@ echo "eval: $(wc -l < build/eval/eval_ids.txt | tr -d ' ') photo ids"
 
 # Syllabus text per course (git-ignored, from the VIT syllabus PDFs). The
 # test loads them into its scratch DB. NO_SYLLABUS=1 runs without them.
-"$ADB" -s "$DEVICE" shell rm -rf "/sdcard/Android/data/$PKG/files/eval_syllabus"
+"$ADB" -s "$DEVICE" shell 'rm -rf /sdcard/Android/data/'"$PKG"'/files/eval_syllabus /sdcard/Android/data/'"$PKG"'/files/eval_syllabus_*'
 if [ -z "${NO_SYLLABUS:-}" ] && ls test/fixtures/syllabus_text/*.txt >/dev/null 2>&1; then
-  "$ADB" -s "$DEVICE" shell mkdir -p "/sdcard/Android/data/$PKG/files/eval_syllabus"
   for f in test/fixtures/syllabus_text/*.txt; do
-    "$ADB" -s "$DEVICE" push "$f" "/sdcard/Android/data/$PKG/files/eval_syllabus/" >/dev/null
+    "$ADB" -s "$DEVICE" push "$f" "/sdcard/Android/data/$PKG/files/eval_syllabus_$(basename "$f")" >/dev/null
   done
   echo "eval: $(ls test/fixtures/syllabus_text/*.txt | wc -l | tr -d ' ') syllabi pushed"
 fi

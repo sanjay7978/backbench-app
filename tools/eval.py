@@ -269,6 +269,7 @@ def main() -> int:
     ap.add_argument("--labels", type=pathlib.Path, default=ROOT / "test/fixtures/photos/labels.csv")
     ap.add_argument("--history", type=pathlib.Path, default=ROOT / "eval_history")
     ap.add_argument("--no-save", action="store_true", help="do not write to eval_history/")
+    ap.add_argument("--tag", default="", help="short label saved with the run, e.g. no-syllabus")
     a = ap.parse_args()
 
     run = json.loads(a.run.read_text(encoding="utf-8"))
@@ -282,9 +283,15 @@ def main() -> int:
     if not a.no_save:
         a.history.mkdir(parents=True, exist_ok=True)
         stamp = dt.datetime.now(dt.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path = a.history / f"{stamp}.json"
+        suffix = f"_{a.tag}" if a.tag else ""
+        path = a.history / f"{stamp}{suffix}.json"
+        n = 2
+        while path.exists():  # never overwrite a saved run
+            path = a.history / f"{stamp}{suffix}_{n}.json"
+            n += 1
         path.write_text(json.dumps({
             "saved_at": stamp,
+            "tag": a.tag,
             "git_commit": git_commit(),
             "pipeline_version": run.get("pipeline_version"),
             "run_at": run.get("run_at"),

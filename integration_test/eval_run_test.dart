@@ -35,9 +35,9 @@ import 'eval/eval_gallery_source.dart';
 /// Pushed by run_on_device.sh: one gallery asset id per line.
 const _idsFile = 'eval_ids.txt';
 
-/// Pushed by run_on_device.sh: `<COURSE CODE>.txt` syllabus text per course
+/// Pushed by run_on_device.sh: `eval_syllabus_<COURSE CODE>.txt` per course
 /// (absent = run without syllabi, e.g. NO_SYLLABUS=1 for an ablation).
-const _syllabusDir = 'eval_syllabus';
+const _syllabusPrefix = 'eval_syllabus_';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -58,10 +58,7 @@ void main() {
     };
 
     final db = await _scratchCopyOfAppDb();
-    final syllabi = await _loadSyllabi(
-      db,
-      Directory(p.join(ext.path, _syllabusDir)),
-    );
+    final syllabi = await _loadSyllabi(db, ext);
     final gallery = EvalGallerySource(ids);
     final analyzer = MlKitContentAnalyzer();
     final views = PlatformDispatcher.instance.views;
@@ -195,24 +192,18 @@ class _JsonSafe extends ValueSerializer {
 
 /// Stores each pushed syllabus on the scratch copy (the same parser and
 /// store the Course topics screen uses), so eval runs use the real syllabi
-/// without pasting them on the phone. Returns the course codes loaded.
-Future<List<String>> _loadSyllabi(AppDatabase db, Directory dir) async {
-  if (!dir.existsSync()) return const [];
+/// without pasting them on the phone. Files are looked up by course code
+/// (`eval_syllabus_<CODE>.txt`): the app may read files adb pushed, but may
+/// not list a folder adb created. Returns the course codes loaded.
+Future<List<String>> _loadSyllabi(AppDatabase db, Directory ext) async {
   final now = DateTime.now();
   final loaded = <String>[];
-  final files = dir.listSync().whereType<File>().where(
-    (f) => f.path.endsWith('.txt'),
-  );
-  for (final f in files) {
-    final code = p.basenameWithoutExtension(f.path).toUpperCase();
-    final sections = await (db.select(
-      db.classSections,
-    )..where((c) => c.courseCode.equals(code))).get();
-    for (final s in sections) {
-      await ensureCourseProfiles(db, s.semesterId, now: now);
-      await saveSyllabus(db, s.classId, f.readAsStringSync(), now: now);
-      loaded.add(code);
-    }
+  for (final s in await db.select(db.classSections).get()) {
+    final f = File(p.join(ext.path, '$_syllabusPrefix${s.courseCode}.txt'));
+    if (!f.existsSync()) continue;
+    await ensureCourseProfiles(db, s.semesterId, now: now);
+    await saveSyllabus(db, s.classId, f.readAsStringSync(), now: now);
+    loaded.add(s.courseCode);
   }
   return loaded..sort();
 }
