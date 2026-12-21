@@ -11,6 +11,7 @@ import '../features/subjects/ui/general_screen.dart';
 import '../features/subjects/ui/subject_screen.dart';
 import '../features/subjects/ui/subjects_screen.dart';
 import '../features/onboarding/ui/consent_screen.dart';
+import '../features/calendar/ui/calendar_updates_screen.dart';
 import '../features/settings/ui/folders_screen.dart';
 import '../features/deadlines/ui/deadline_detail_screen.dart';
 import '../features/deadlines/ui/deadlines_screen.dart';
@@ -135,6 +136,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: 'folders', builder: (_, _) => const FoldersScreen()),
           GoRoute(path: 'holidays', builder: (_, _) => const HolidaysScreen()),
+          GoRoute(
+            path: 'calendar',
+            builder: (_, _) => const CalendarUpdatesScreen(),
+          ),
           GoRoute(path: 'exams', builder: (_, _) => const ExamDatesScreen()),
           GoRoute(
             path: 'reminders',

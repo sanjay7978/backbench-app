@@ -72,6 +72,12 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => context.push('/settings/exams'),
           ),
           ListTile(
+            leading: const Icon(Icons.calendar_month_outlined),
+            title: const Text('Academic calendar'),
+            subtitle: const Text('Holidays and exam weeks from VIT'),
+            onTap: () => context.push('/settings/calendar'),
+          ),
+          ListTile(
             leading: const Icon(Icons.notifications_outlined),
             title: const Text('Reminders'),
             subtitle: const Text('When to be reminded about deadlines'),
