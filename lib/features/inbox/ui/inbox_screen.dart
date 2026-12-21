@@ -8,8 +8,11 @@ import '../../media/ui/asset_thumbnail.dart';
 import '../../media/ui/move_followups.dart';
 import '../../media/ui/subject_picker.dart';
 import '../../media/ui/undo_snackbar.dart';
+import '../../ingestion/ingestion_repository.dart';
 import '../../subjects/subjects_providers.dart';
-import '../domain/inbox_grouping.dart';
+import '../../timetable/ui/timetable_view_providers.dart';
+import '../../../core/time/ist.dart';
+import '../domain/review_inbox.dart';
 import 'inbox_controller.dart';
 
 class InboxScreen extends ConsumerWidget {
@@ -18,6 +21,7 @@ class InboxScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(inboxItemsProvider);
+    final entries = ref.watch(inboxEntriesProvider).value ?? const [];
     final selected = ref.watch(inboxSelectionProvider);
     final selection = ref.read(inboxSelectionProvider.notifier);
     final selecting = selected.isNotEmpty;
@@ -90,6 +94,71 @@ class InboxScreen extends ConsumerWidget {
         message: '${ids.length} photos filed',
         action: (repo) => repo.acceptSuggestions(ids),
       );
+    }
+
+    // One user answer on a review card. [classId] null = "Not class
+    // material" (ignored). Both go through the same repository methods the
+    // batch actions use, so they are logged as user corrections and the photo
+    // becomes user-owned.
+    Future<void> answer(ReviewEntry e, {String? classId}) async {
+      Future<UndoSnapshot> apply(IngestionRepository repo, Set<String> ids) =>
+          classId == null ? repo.ignore(ids) : repo.assignToClass(ids, classId);
+      final label = classId == null
+          ? 'Marked as not class material'
+          : 'Assigned to ${ref.read(classInfosProvider)[classId]?.label ?? 'subject'}';
+      final snapshot = await runUndoable(
+        context,
+        ref,
+        message: label,
+        action: (repo) => apply(repo, {e.assetId}),
+      );
+      if (snapshot == null || !context.mounted) return;
+
+      final similar = similarTo(e, entries);
+      if (similar.isEmpty) {
+        if (classId != null) {
+          await afterUserMove(
+            context,
+            ref,
+            moved: [e.item],
+            toClassId: classId,
+            moveSnapshot: snapshot,
+            moveMessage: label,
+          );
+        }
+        return;
+      }
+      // Offer the same answer for photos from the same lecture. This replaces
+      // the Undo snackbar (a SnackBar can carry only one action).
+      final messenger = ScaffoldMessenger.of(context);
+      messenger
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(label),
+            duration: const Duration(seconds: 8),
+            action: SnackBarAction(
+              label:
+                  'Apply to ${similar.length} similar '
+                  '${similar.length == 1 ? 'photo' : 'photos'}',
+              onPressed: () {
+                if (!context.mounted) return;
+                // Re-read: some of them may have been answered meanwhile.
+                final now = ref.read(inboxEntriesProvider).value ?? const [];
+                final ids = {for (final s in similarTo(e, now)) s.assetId};
+                if (ids.isEmpty) return;
+                runUndoable(
+                  context,
+                  ref,
+                  message: ids.length == 1
+                      ? '1 photo updated'
+                      : '${ids.length} photos updated',
+                  action: (repo) => apply(repo, ids),
+                );
+              },
+            ),
+          ),
+        );
     }
 
     final suggested = {
@@ -170,38 +239,19 @@ class InboxScreen extends ConsumerWidget {
                     ),
                   ),
                 )
-              : _Grid(
-                  items: list,
+              : _ReviewList(
+                  entries: entries,
                   selected: selected,
-                  onAcceptGroup: (ids) => runUndoable(
-                    context,
-                    ref,
-                    message: ids.length == 1
-                        ? '1 photo filed'
-                        : '${ids.length} photos filed',
-                    action: (repo) => repo.acceptSuggestions(ids),
-                  ),
-                  onAssignOne: (id, classId) async {
-                    final row = list.where((m) => m.assetId == id).firstOrNull;
-                    final msg =
-                        'Assigned to ${ref.read(classInfosProvider)[classId]?.label ?? 'subject'}';
-                    final snapshot = await runUndoable(
+                  onFile: (e, classId) => answer(e, classId: classId),
+                  onNotClassMaterial: (e) => answer(e),
+                  onOther: (e) async {
+                    final to = await pickClass(
                       context,
-                      ref,
-                      message: msg,
-                      action: (repo) => repo.assignToClass([id], classId),
+                      title: 'Assign to subject',
                     );
-                    if (snapshot == null || row == null || !context.mounted) {
-                      return;
+                    if (to != null && context.mounted) {
+                      await answer(e, classId: to);
                     }
-                    await afterUserMove(
-                      context,
-                      ref,
-                      moved: [row],
-                      toClassId: classId,
-                      moveSnapshot: snapshot,
-                      moveMessage: msg,
-                    );
                   },
                 ),
         ),
@@ -210,151 +260,227 @@ class InboxScreen extends ConsumerWidget {
   }
 }
 
-class _Grid extends ConsumerWidget {
-  const _Grid({
-    required this.items,
+/// The day-sectioned list of review cards.
+class _ReviewList extends ConsumerWidget {
+  const _ReviewList({
+    required this.entries,
     required this.selected,
-    required this.onAssignOne,
-    required this.onAcceptGroup,
+    required this.onFile,
+    required this.onNotClassMaterial,
+    required this.onOther,
   });
-  final List<MediaItem> items;
+  final List<ReviewEntry> entries;
   final Set<String> selected;
-  final void Function(String assetId, String classId) onAssignOne;
-  final void Function(Set<String> assetIds) onAcceptGroup;
+  final void Function(ReviewEntry e, String classId) onFile;
+  final void Function(ReviewEntry e) onNotClassMaterial;
+  final void Function(ReviewEntry e) onOther;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final infos = ref.watch(classInfosProvider);
+    final days = groupByDay(entries);
+    final order = [
+      for (final d in days)
+        for (final e in d.entries) e.assetId,
+    ];
+    final now = nowIst(clock: ref.watch(clockProvider));
     final selection = ref.read(inboxSelectionProvider.notifier);
     final selecting = selected.isNotEmpty;
-    final groups = groupInbox(items);
-    final order = [
-      for (final g in groups)
-        for (final m in g.items) m.assetId,
-    ];
-    final text = Theme.of(context).textTheme;
+    // CustomScrollView + SliverList.builder builds only the visible cards,
+    // which keeps a long Inbox fast.
     return CustomScrollView(
       slivers: [
-        for (final g in groups) ...[
+        for (final d in days) ...[
           SliverToBoxAdapter(
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 8, 4),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      g.isOther
-                          ? 'Other (${g.items.length})'
-                          : '${groupWhenLabel(g)} · '
-                                '${infos[g.classId]?.label ?? 'Subject'}',
-                      style: text.titleSmall,
-                    ),
-                  ),
-                  if (!g.isOther && !selecting)
-                    TextButton(
-                      onPressed: () =>
-                          onAcceptGroup({for (final m in g.items) m.assetId}),
-                      child: Text('Accept (${g.items.length})'),
-                    ),
-                ],
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
+              child: Text(
+                dayHeader(d, now),
+                style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
           ),
-          SliverPadding(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            sliver: SliverGrid.builder(
-              gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                maxCrossAxisExtent: 130,
-                mainAxisSpacing: 4,
-                crossAxisSpacing: 4,
-              ),
-              itemCount: g.items.length,
-              itemBuilder: (context, i) => _tile(
-                context,
-                g.items[i],
-                infos,
-                order,
-                selection,
-                selecting,
-              ),
-            ),
+          SliverList.builder(
+            itemCount: d.entries.length,
+            itemBuilder: (context, i) {
+              final e = d.entries[i];
+              return _ReviewCard(
+                // Key by asset so a card keeps its "kept" state when the
+                // list reorders.
+                key: ValueKey(e.assetId),
+                entry: e,
+                selected: selected.contains(e.assetId),
+                selecting: selecting,
+                onToggle: () => selection.toggle(e.assetId),
+                onOpen: () => context.push('/photo/${e.assetId}', extra: order),
+                onFile: (c) => onFile(e, c),
+                onNotClassMaterial: () => onNotClassMaterial(e),
+                onOther: () => onOther(e),
+              );
+            },
           ),
         ],
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
       ],
     );
   }
+}
 
-  Widget _tile(
-    BuildContext context,
-    MediaItem m,
-    Map<String, ClassInfo> infos,
-    List<String> order,
-    InboxSelection selection,
-    bool selecting,
-  ) {
-    final isSel = selected.contains(m.assetId);
-    // R-I5: up to two one-tap guesses, best first.
-    final suggestions = [
-      for (final id in {m.suggestedClassId, m.secondSuggestedClassId})
-        if (id != null && infos[id] != null) infos[id]!,
+class _ReviewCard extends ConsumerStatefulWidget {
+  const _ReviewCard({
+    super.key,
+    required this.entry,
+    required this.selected,
+    required this.selecting,
+    required this.onToggle,
+    required this.onOpen,
+    required this.onFile,
+    required this.onNotClassMaterial,
+    required this.onOther,
+  });
+  final ReviewEntry entry;
+  final bool selected;
+  final bool selecting;
+  final VoidCallback onToggle;
+  final VoidCallback onOpen;
+  final void Function(String classId) onFile;
+  final VoidCallback onNotClassMaterial;
+  final VoidCallback onOther;
+
+  @override
+  ConsumerState<_ReviewCard> createState() => _ReviewCardState();
+}
+
+class _ReviewCardState extends ConsumerState<_ReviewCard> {
+  // review_keep cards first ask "Is this class material?"; after Keep they
+  // show the course chips like a review_course card.
+  bool _kept = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final e = widget.entry;
+    final infos = ref.watch(classInfosProvider);
+    final scheme = Theme.of(context).colorScheme;
+    final chips = [
+      for (final id in e.chips)
+        if (infos[id] != null) infos[id]!,
     ];
-    return GestureDetector(
-      onTap: () => selecting
-          ? selection.toggle(m.assetId)
-          : context.push('/photo/${m.assetId}', extra: order),
-      onLongPress: () => selection.toggle(m.assetId),
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          AssetThumbnail(m.assetId),
-          if (isSel)
-            ColoredBox(
-              color: Theme.of(context).colorScheme.primary.withAlpha(90),
-            ),
-          if (selecting)
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Icon(
-                isSel ? Icons.check_circle : Icons.circle_outlined,
-                color: Colors.white,
-                shadows: const [Shadow(blurRadius: 4)],
-              ),
-            ),
-          if (suggestions.isNotEmpty && !selecting)
-            Positioned(
-              left: 2,
-              right: 2,
-              bottom: 2,
-              child: Align(
-                alignment: Alignment.bottomLeft,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      for (final (i, c) in suggestions.indexed)
-                        ActionChip(
-                          visualDensity: VisualDensity.compact,
-                          materialTapTargetSize:
-                              MaterialTapTargetSize.shrinkWrap,
-                          // The first guess is filled, the second is plain.
-                          backgroundColor: i == 0
-                              ? Theme.of(context).colorScheme.primaryContainer
-                              : null,
-                          label: Text(c.label),
-                          labelStyle: Theme.of(context).textTheme.labelSmall,
-                          onPressed: () => onAssignOne(m.assetId, c.classId),
+    final asking = e.kind == ReviewKind.keep && !_kept;
+    return Card(
+      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+      color: widget.selected ? scheme.primaryContainer : null,
+      child: Padding(
+        padding: const EdgeInsets.all(8),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Tap opens the photo (or toggles in selection mode); long-press
+            // starts multi-select, as in the old grid.
+            GestureDetector(
+              onTap: widget.selecting ? widget.onToggle : widget.onOpen,
+              onLongPress: widget.onToggle,
+              child: SizedBox(
+                width: 96,
+                height: 96,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: AssetThumbnail(e.assetId),
+                    ),
+                    if (widget.selecting)
+                      Positioned(
+                        top: 4,
+                        right: 4,
+                        child: Icon(
+                          widget.selected
+                              ? Icons.check_circle
+                              : Icons.circle_outlined,
+                          color: Colors.white,
+                          shadows: const [Shadow(blurRadius: 4)],
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
               ),
             ),
-        ],
+            const SizedBox(width: 12),
+            Expanded(
+              child: widget.selecting
+                  ? const SizedBox(height: 96)
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          asking
+                              ? 'Is this class material?'
+                              : 'Which course is this?',
+                          style: Theme.of(context).textTheme.titleSmall,
+                        ),
+                        const SizedBox(height: 8),
+                        // Wrap flows the chips onto a second line on narrow
+                        // screens instead of overflowing.
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 4,
+                          children: asking
+                              ? [
+                                  FilledButton(
+                                    onPressed: () =>
+                                        setState(() => _kept = true),
+                                    child: const Text('Keep'),
+                                  ),
+                                  OutlinedButton(
+                                    onPressed: widget.onNotClassMaterial,
+                                    child: const Text('Not class material'),
+                                  ),
+                                ]
+                              : [
+                                  for (final (i, c) in chips.indexed)
+                                    ActionChip(
+                                      // The best guess is filled.
+                                      backgroundColor: i == 0
+                                          ? scheme.primaryContainer
+                                          : null,
+                                      label: _ChipLabel(c),
+                                      onPressed: () => widget.onFile(c.classId),
+                                    ),
+                                  ActionChip(
+                                    label: const Text('Other…'),
+                                    onPressed: widget.onOther,
+                                  ),
+                                ],
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
       ),
+    );
+  }
+}
+
+/// Two lines: short course title over "CODE · Theory".
+class _ChipLabel extends StatelessWidget {
+  const _ChipLabel(this.info);
+  final ClassInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          info.title,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis, // long titles are cut, not wrapped
+          style: text.labelSmall,
+        ),
+        Text(info.label, style: text.labelLarge),
+      ],
     );
   }
 }
