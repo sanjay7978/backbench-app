@@ -152,5 +152,17 @@ String describeNext(NextSlot next, DateTime now) {
     return mm == 0 ? 'in $h h' : 'in $h h $mm min';
   }
   if (next.daysAhead == 1) return 'Tomorrow $start';
-  return '${weekdayShort(next.slot.weekday)} $start';
+  final day = weekdayShort(next.slot.weekday);
+  // A week or more away (e.g. after a vacation), "Mon" alone would read as
+  // this coming Monday: add the date.
+  if (next.daysAhead >= 7) {
+    final d = DateTime(now.year, now.month, now.day + next.daysAhead);
+    return '$day ${d.day} ${_monthShort[d.month - 1]} · $start';
+  }
+  return '$day $start';
 }
+
+const _monthShort = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];

@@ -132,4 +132,17 @@ void main() {
     final s = Schedule([sat]);
     expect(s.nextSlot(at(14, 7, 0)), isNull);
   });
+
+  test('after a long break the label carries the date', () {
+    // Winter vacation: no classes until Monday 4 Jan 2027.
+    final now = DateTime(2026, 12, 21, 15, 0); // Monday
+    final n = schedule.nextSlot(
+      now,
+      isInstructional: (d) =>
+          d.weekday < 6 && !d.isBefore(DateTime(2027, 1, 4)),
+    )!;
+    expect(n.daysAhead, 14);
+    expect(n.slot.weekday, 1);
+    expect(describeNext(n, now), 'Mon 4 Jan · 08:00');
+  });
 }
