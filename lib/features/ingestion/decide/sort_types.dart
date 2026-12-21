@@ -10,7 +10,7 @@ import '../rules/time_rules.dart';
 import '../../timetable/domain/schedule.dart';
 import 'academic_keywords.dart';
 import 'class_scoring.dart';
-import 'keyword_profile.dart';
+import 'course_match.dart';
 
 /// One photo as the pipeline sees it.
 class SortItem {
@@ -32,6 +32,8 @@ class SortItem {
     this.lockedByUser = false,
     this.blur,
     this.brightness,
+    this.headerText,
+    this.footerText,
   });
 
   final String id;
@@ -61,6 +63,10 @@ class SortItem {
   /// Phase 2 quality numbers (Laplacian variance, mean luminance 0..255);
   /// null = not measured yet.
   final double? blur, brightness;
+
+  /// OCR text of the top / bottom strip of the image (S5 zones); a course
+  /// code there is the strongest code signal.
+  final String? headerText, footerText;
 }
 
 /// Everything the pipeline needs besides the photos.
@@ -78,23 +84,40 @@ class SortContext {
          codes: {for (final c in classes) c.courseCode},
          classIds: {for (final c in classes) c.classId},
        ),
-       model = KeywordModel.build(profiles, {
-         for (final c in classes) c.classId: c.title,
-       }),
+       matcher = CourseMatcher.build([
+         for (final c in classes)
+           CourseDoc(
+             classId: c.classId,
+             courseCode: c.courseCode,
+             title: c.title,
+             venue: c.venue,
+             moduleTitles: [
+               for (final m in profiles[c.classId]?.modules ?? const [])
+                 if (m.title.isNotEmpty) m.title,
+             ],
+             topics: [
+               for (final m in profiles[c.classId]?.modules ?? const [])
+                 ...m.topics,
+             ],
+             learned: profiles[c.classId]?.learned ?? const {},
+           ),
+       ]),
        now = now ?? DateTime.now();
 
   final List<ClassInfo> classes;
   final List<ClassSlot> slots;
   final List<CancelledSession> cancelled;
   final List<SlotOverrideSpec> overrides;
-  final Map<String, KeywordProfile> profiles;
+
+  /// Syllabus modules and learned words per class id (`course_profiles`).
+  final Map<String, CourseProfileData> profiles;
 
   /// Academic-calendar holidays (IST dates). On these days the timetable
   /// prior is switched off; photos are still read and sorted by content.
   final List<DateRange> holidays;
   final DateTime now;
   final AcademicKeywords keywords;
-  final KeywordModel model;
+  final CourseMatcher matcher;
 
   Set<String> get userCodes => {for (final c in classes) c.courseCode};
   Set<String> get classIds => {for (final c in classes) c.classId};

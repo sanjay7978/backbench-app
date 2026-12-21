@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/db/enums.dart';
+import '../subjects/syllabus/course_profile_store.dart';
 import 'decide/keyword_profile.dart';
 import 'ingestion_config.dart';
 import 'rules/learning_rules.dart';
@@ -907,6 +908,8 @@ class IngestionRepository {
               ))
               .get();
       final p = buildProfile([for (final r in rows) r.textNorm!]);
+      // The sorter reads the learned words from the class's course profile.
+      await writeLearnedTerms(_db, id, p, now: _now());
       await (_db.delete(
         _db.classKeywords,
       )..where((k) => k.classId.equals(id))).go();

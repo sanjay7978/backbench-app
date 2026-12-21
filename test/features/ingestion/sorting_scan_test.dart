@@ -11,6 +11,7 @@ import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/model/gallery_asset.dart';
 import 'package:backbench/features/ingestion/scanner.dart';
+import 'package:backbench/features/subjects/syllabus/course_profile_store.dart';
 import 'package:backbench/features/timetable/data/timetable_repository.dart';
 import 'package:backbench/features/timetable/domain/timetable_draft.dart';
 import 'package:backbench/features/timetable/parser/vtop_parser.dart';
@@ -375,5 +376,39 @@ void main() {
     read('c', content('blah'));
     await scan();
     expect((await byId())['c']!.status, MediaStatus.ignored); // R-F4
+  });
+
+  test('P3 saving a syllabus re-sorts old photos on the next scan', () async {
+    gallery.assets.add(screenshot('notes', istAt(12, 15, 21, 0)));
+    read(
+      'notes',
+      content(
+        'Flange sizing, washer selection, gasket types, bolt torque and '
+        'tolerance limits, pressure valves, flow valves and ball valve '
+        'actuation for the exam',
+      ),
+    );
+    await scan();
+    expect((await byId())['notes']!.status, MediaStatus.ignored);
+
+    final text = File('test/fixtures/syllabus_synthetic/sample_theory.txt')
+        .readAsStringSync();
+    await saveSyllabus(
+      db,
+      idOf['BCSE305L']!,
+      text,
+      now: DateTime.utc(2026, 12, 16, 7),
+    );
+    await scanner.incrementalScan().last;
+    final r = (await byId())['notes']!;
+    // Study material now (it was ignored), and the class is the suggestion;
+    // syllabus words alone keep P(study) just under the auto bar.
+    expect(r.status, MediaStatus.inbox);
+    expect(r.suggestedClassId, idOf['BCSE305L']);
+    final e = (await repo.evidenceOf('notes'))!;
+    expect(jsonDecode(e.features!)['phrase_hits'], greaterThanOrEqualTo(2));
+    expect(e.topP, greaterThan(0.8));
+    final probs = jsonDecode(e.courseProbs!) as List;
+    expect((probs.first as Map)['text']['bm25'], greaterThan(0.5));
   });
 }

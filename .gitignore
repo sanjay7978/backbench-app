@@ -60,3 +60,5 @@ config/backend.json
 !/test/fixtures/photos/labels.csv
 !/test/fixtures/photos/README.md
 /eval_history/
+/test/fixtures/Syllabus/
+/test/fixtures/syllabus_text/

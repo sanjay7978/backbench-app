@@ -59,7 +59,10 @@ abstract final class PipelineConfig {
   static const aFaculty = 1.5;
   static const aTitle = 2.0;
   static const aSlot = 0.8; // slot id (F1, TF1...) written in the text
-  static const aKeyword = 2.0; // learned keywords of the class
+  static const aBm25 = 3.0; // BM25 of the text against the class profile
+  static const aPhrase = 1.5; // whole syllabus topic phrases found
+  static const aVenue = 1.0; // the class venue (SJT505) written in the text
+  static const aCodeZone = 2.0; // code / class id in the header or footer
   static const aNeighbor = 1.0; // a filed photo taken nearby
   static const aRecentUser = 1.5; // the user filed a photo nearby
   static const aOther = 0.5; // constant for "study, but none of my classes"
@@ -68,6 +71,34 @@ abstract final class PipelineConfig {
   /// A class never gets a prior below this, so strong text can still win
   /// against the timetable (log(0) would be minus infinity).
   static const priorFloor = 0.01;
+
+  // ---- course match (BM25, phrases, zones; course_match.dart) --------------
+  // Rule constants of Okapi BM25.
+  static const bm25K1 = 1.2;
+  static const bm25B = 0.75;
+
+  /// bm25(c) = raw score / max(best raw score, this floor), so a class never
+  /// reaches 1 on one stray word: about three class-specific words are needed.
+  /// Hand-set.
+  static const bm25Floor = 6.0;
+
+  /// A learned term counts at most this many times in a class document.
+  static const learnedTfCap = 3.0;
+
+  /// Learned terms kept per class in `course_profiles`.
+  static const learnedTermsMax = 60;
+
+  /// phrase(c) / this (capped at 1) is the phrase signal.
+  static const phraseRef = 2;
+
+  /// bm25 at or above this counts as a course match for guard-rail (a).
+  static const bm25CourseMatch = 0.5;
+
+  /// Zones (S5): a text block whose top is at or below [footerFrom] of the
+  /// image height is the footer; one whose bottom is at or above [headerTo]
+  /// is the header.
+  static const headerTo = 0.15;
+  static const footerFrom = 0.88;
 
   // ---- buckets -------------------------------------------------------------
   static const studyHigh = 0.85; // P(study) at or above: study material

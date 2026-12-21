@@ -396,3 +396,37 @@ class ClassKeywords extends Table {
   @override
   Set<Column> get primaryKey => {classId, term};
 }
+
+/// One row per class of the semester: what the sorter knows about the course
+/// besides its timetable row (schema v8). Rebuilt on every timetable import;
+/// the syllabus part survives a re-import of the same course code.
+class CourseProfiles extends Table {
+  TextColumn get classId =>
+      text().references(ClassSections, #classId, onDelete: KeyAction.cascade)();
+  TextColumn get courseCode => text()();
+  TextColumn get title => text()();
+
+  /// 'theory', 'lab', 'soft_skill' or 'other' (from the course type).
+  TextColumn get component => text()();
+  TextColumn get faculty => text().nullable()();
+  TextColumn get venue => text().nullable()();
+
+  /// The faculty teaches 2+ of the user's courses (a name then narrows less).
+  BoolColumn get facultyShared =>
+      boolean().withDefault(const Constant(false))();
+
+  /// The pasted syllabus text, kept so it can be re-parsed later.
+  TextColumn get syllabusRaw => text().nullable()();
+
+  /// JSON `[{n, title, topics: [phrase...]}]`; a lab's experiments are the
+  /// topics of one module "Experiments".
+  TextColumn get modules => text().withDefault(const Constant('[]'))();
+
+  /// JSON `{term: weight}`, at most 60 terms, copied from `class_keywords`.
+  TextColumn get learnedTerms => text().withDefault(const Constant('{}'))();
+  DateTimeColumn get updatedAt => dateTime()();
+  IntColumn get version => integer().withDefault(const Constant(1))();
+
+  @override
+  Set<Column> get primaryKey => {classId};
+}

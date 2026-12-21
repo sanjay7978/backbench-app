@@ -71,16 +71,21 @@ double studyLogit(PhotoFeatures f) {
 double pStudyOf(PhotoFeatures f) => sigmoid(studyLogit(f));
 
 class CourseProb {
-  const CourseProb(this.classId, this.score, this.p);
+  const CourseProb(this.classId, this.score, this.p, [this.text]);
 
   /// A class id, or [otherStudy].
   final String classId;
   final double score, p;
 
+  /// The text signals behind the score: bm25, phrase (hit count),
+  /// venue_hit, id_hit_zone. Null for [otherStudy].
+  final Map<String, num>? text;
+
   Map<String, Object?> toJson() => {
     'classId': classId,
     'score': double.parse(score.toStringAsFixed(3)),
     'p': double.parse(p.toStringAsFixed(4)),
+    'text': ?text,
   };
 }
 
@@ -104,6 +109,15 @@ List<CourseProb> pCourse(
     return math.max(v, PipelineConfig.priorFloor);
   }
 
+  final textOf = {
+    for (final s in scores)
+      s.classId: <String, num>{
+        'bm25': double.parse(s.signal('s_bm25').toStringAsFixed(3)),
+        'phrase': s.phraseHits,
+        'venue_hit': s.signal('s_venue').round(),
+        'id_hit_zone': s.signal('s_zone').round(),
+      },
+  };
   final raw = <(String, double)>[
     for (final s in scores)
       (
@@ -114,7 +128,10 @@ List<CourseProb> pCourse(
             PipelineConfig.aFaculty * s.signal('s_faculty') +
             PipelineConfig.aTitle * s.signal('s_title') +
             PipelineConfig.aSlot * s.signal('s_slot') +
-            PipelineConfig.aKeyword * s.signal('s_kw') +
+            PipelineConfig.aBm25 * s.signal('s_bm25') +
+            PipelineConfig.aPhrase * s.signal('s_phrase') +
+            PipelineConfig.aVenue * s.signal('s_venue') +
+            PipelineConfig.aCodeZone * s.signal('s_zone') +
             PipelineConfig.aNeighbor * s.signal('s_neighbor') +
             PipelineConfig.aRecentUser * s.signal('s_recent_user') +
             (sessionBonus[s.classId] ?? 0),
@@ -126,7 +143,7 @@ List<CourseProb> pCourse(
   final sum = exps.fold(0.0, (a, b) => a + b);
   final out = [
     for (var i = 0; i < raw.length; i++)
-      CourseProb(raw[i].$1, raw[i].$2, exps[i] / sum),
+      CourseProb(raw[i].$1, raw[i].$2, exps[i] / sum, textOf[raw[i].$1]),
   ]..sort((a, b) => b.p.compareTo(a.p));
   return out;
 }

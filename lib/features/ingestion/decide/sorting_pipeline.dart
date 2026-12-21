@@ -116,7 +116,7 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
       takenAt: it.takenAt,
       time: p.live.isEmpty ? const [] : p.cands,
       neighbors: neighbors,
-      keywordScores: ctx.model.scores(p.norm.upper),
+      matches: ctx.matcher.match(p.norm, zones: p.zones),
       specificTokens: ctx.keywords.titleWords,
     );
     final f = buildFeatures(p, ctx, day, sr.scores);

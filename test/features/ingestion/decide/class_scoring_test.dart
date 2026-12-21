@@ -1,5 +1,6 @@
 import 'package:backbench/features/ingestion/content/text_normalizer.dart';
 import 'package:backbench/features/ingestion/decide/class_scoring.dart';
+import 'package:backbench/features/ingestion/decide/course_match.dart';
 import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/rules/source_rules.dart';
 import 'package:backbench/features/ingestion/rules/time_rules.dart';
@@ -22,7 +23,7 @@ void main() {
     DateTime? at,
     List<TimeCandidate> time = const [],
     List<NeighborRef> neighbors = const [],
-    Map<String, double> kw = const {},
+    Map<String, CourseMatch> matches = const {},
   }) => scoreClasses(
     classes: f.classes,
     text: normalizeText(text),
@@ -30,7 +31,7 @@ void main() {
     takenAt: at,
     time: time,
     neighbors: neighbors,
-    keywordScores: kw,
+    matches: matches,
   );
 
   ClassScore of(ScoreResult r, String code) =>
@@ -146,10 +147,58 @@ void main() {
     },
   );
 
-  test('R-H7 keyword score is passed through (clamped)', () {
-    final r = score('x', kw: {f.id('BCSE305L'): 0.4, f.id('BCSE301L'): 7});
-    expect(of(r, 'BCSE305L').signal('s_kw'), 0.4);
-    expect(of(r, 'BCSE301L').signal('s_kw'), 1);
+  test('R-H7 (v14) bm25, phrase, venue and zone come from the matcher', () {
+    final r = score(
+      'x',
+      matches: {
+        f.id('BCSE305L'): const CourseMatch(bm25: 0.4, phraseHits: 1),
+        f.id('BCSE301L'): const CourseMatch(
+          bm25: 7, // clamped
+          phraseHits: 5,
+          venueHit: 1,
+          zoneHit: 1,
+        ),
+      },
+    );
+    expect(of(r, 'BCSE305L').signal('s_bm25'), 0.4);
+    expect(of(r, 'BCSE305L').signal('s_phrase'), 0.5); // 1 of 2 phrases
+    expect(of(r, 'BCSE305L').phraseHits, 1);
+    expect(of(r, 'BCSE301L').signal('s_bm25'), 1);
+    expect(of(r, 'BCSE301L').signal('s_phrase'), 1);
+    expect(of(r, 'BCSE301L').signal('s_venue'), 1);
+    expect(of(r, 'BCSE301L').signal('s_zone'), 1);
+    // Venue and zone steer P(course) only: they do not add to the text score.
+    expect(
+      of(r, 'BCSE301L').contentPart,
+      closeTo(
+        of(r, 'BCSE301L').part('s_bm25') + of(r, 'BCSE301L').part('s_phrase'),
+        1e-9,
+      ),
+    );
+  });
+
+  test('R-H4 a faculty shared by 2+ courses counts 0.5', () {
+    final base = f.classes.firstWhere((c) => (c.faculty ?? '').isNotEmpty);
+    final shared = ClassInfo(
+      classId: base.classId,
+      courseCode: base.courseCode,
+      title: base.title,
+      faculty: base.faculty,
+      slots: base.slots,
+      facultyShared: true,
+    );
+    ScoreResult run(ClassInfo c, String name) => scoreClasses(
+      classes: [c],
+      text: normalizeText(name),
+      source: IngestSource.screenshot,
+      takenAt: null,
+      time: const [],
+      neighbors: const [],
+      matches: const {},
+    );
+    final name = base.faculty!.split(' ').firstWhere((w) => w.length >= 4);
+    expect(run(base, name).scores.single.signal('s_faculty'), 1);
+    expect(run(shared, name).scores.single.signal('s_faculty'), 0.5);
   });
 
   test(
@@ -182,13 +231,16 @@ void main() {
   );
 
   test('R-H11 weighted sum', () {
-    final r = score('BCSE305L Embedded Systems', kw: {f.id('BCSE305L'): 0.5});
+    final r = score(
+      'BCSE305L Embedded Systems',
+      matches: {f.id('BCSE305L'): const CourseMatch(bm25: 0.5)},
+    );
     final s = of(r, 'BCSE305L');
     expect(
       s.total,
       IngestionConfig.wCode * 1 +
           IngestionConfig.wTitle * 1 +
-          IngestionConfig.wKw * 0.5,
+          IngestionConfig.wBm25 * 0.5,
     );
     expect(s.strongest, 's_code');
     expect(r.scores.first, s);

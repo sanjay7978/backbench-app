@@ -10352,6 +10352,740 @@ class PhotoEvidenceCompanion extends UpdateCompanion<PhotoEvidenceRow> {
   }
 }
 
+class $CourseProfilesTable extends CourseProfiles
+    with TableInfo<$CourseProfilesTable, CourseProfile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CourseProfilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _classIdMeta = const VerificationMeta(
+    'classId',
+  );
+  @override
+  late final GeneratedColumn<String> classId = GeneratedColumn<String>(
+    'class_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES class_sections (class_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _courseCodeMeta = const VerificationMeta(
+    'courseCode',
+  );
+  @override
+  late final GeneratedColumn<String> courseCode = GeneratedColumn<String>(
+    'course_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _componentMeta = const VerificationMeta(
+    'component',
+  );
+  @override
+  late final GeneratedColumn<String> component = GeneratedColumn<String>(
+    'component',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _facultyMeta = const VerificationMeta(
+    'faculty',
+  );
+  @override
+  late final GeneratedColumn<String> faculty = GeneratedColumn<String>(
+    'faculty',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _venueMeta = const VerificationMeta('venue');
+  @override
+  late final GeneratedColumn<String> venue = GeneratedColumn<String>(
+    'venue',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _facultySharedMeta = const VerificationMeta(
+    'facultyShared',
+  );
+  @override
+  late final GeneratedColumn<bool> facultyShared = GeneratedColumn<bool>(
+    'faculty_shared',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("faculty_shared" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _syllabusRawMeta = const VerificationMeta(
+    'syllabusRaw',
+  );
+  @override
+  late final GeneratedColumn<String> syllabusRaw = GeneratedColumn<String>(
+    'syllabus_raw',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modulesMeta = const VerificationMeta(
+    'modules',
+  );
+  @override
+  late final GeneratedColumn<String> modules = GeneratedColumn<String>(
+    'modules',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _learnedTermsMeta = const VerificationMeta(
+    'learnedTerms',
+  );
+  @override
+  late final GeneratedColumn<String> learnedTerms = GeneratedColumn<String>(
+    'learned_terms',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    classId,
+    courseCode,
+    title,
+    component,
+    faculty,
+    venue,
+    facultyShared,
+    syllabusRaw,
+    modules,
+    learnedTerms,
+    updatedAt,
+    version,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'course_profiles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CourseProfile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('class_id')) {
+      context.handle(
+        _classIdMeta,
+        classId.isAcceptableOrUnknown(data['class_id']!, _classIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_classIdMeta);
+    }
+    if (data.containsKey('course_code')) {
+      context.handle(
+        _courseCodeMeta,
+        courseCode.isAcceptableOrUnknown(data['course_code']!, _courseCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courseCodeMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('component')) {
+      context.handle(
+        _componentMeta,
+        component.isAcceptableOrUnknown(data['component']!, _componentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_componentMeta);
+    }
+    if (data.containsKey('faculty')) {
+      context.handle(
+        _facultyMeta,
+        faculty.isAcceptableOrUnknown(data['faculty']!, _facultyMeta),
+      );
+    }
+    if (data.containsKey('venue')) {
+      context.handle(
+        _venueMeta,
+        venue.isAcceptableOrUnknown(data['venue']!, _venueMeta),
+      );
+    }
+    if (data.containsKey('faculty_shared')) {
+      context.handle(
+        _facultySharedMeta,
+        facultyShared.isAcceptableOrUnknown(
+          data['faculty_shared']!,
+          _facultySharedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('syllabus_raw')) {
+      context.handle(
+        _syllabusRawMeta,
+        syllabusRaw.isAcceptableOrUnknown(
+          data['syllabus_raw']!,
+          _syllabusRawMeta,
+        ),
+      );
+    }
+    if (data.containsKey('modules')) {
+      context.handle(
+        _modulesMeta,
+        modules.isAcceptableOrUnknown(data['modules']!, _modulesMeta),
+      );
+    }
+    if (data.containsKey('learned_terms')) {
+      context.handle(
+        _learnedTermsMeta,
+        learnedTerms.isAcceptableOrUnknown(
+          data['learned_terms']!,
+          _learnedTermsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {classId};
+  @override
+  CourseProfile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CourseProfile(
+      classId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}class_id'],
+      )!,
+      courseCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}course_code'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      component: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}component'],
+      )!,
+      faculty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}faculty'],
+      ),
+      venue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}venue'],
+      ),
+      facultyShared: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}faculty_shared'],
+      )!,
+      syllabusRaw: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}syllabus_raw'],
+      ),
+      modules: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}modules'],
+      )!,
+      learnedTerms: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}learned_terms'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+    );
+  }
+
+  @override
+  $CourseProfilesTable createAlias(String alias) {
+    return $CourseProfilesTable(attachedDatabase, alias);
+  }
+}
+
+class CourseProfile extends DataClass implements Insertable<CourseProfile> {
+  final String classId;
+  final String courseCode;
+  final String title;
+
+  /// 'theory', 'lab', 'soft_skill' or 'other' (from the course type).
+  final String component;
+  final String? faculty;
+  final String? venue;
+
+  /// The faculty teaches 2+ of the user's courses (a name then narrows less).
+  final bool facultyShared;
+
+  /// The pasted syllabus text, kept so it can be re-parsed later.
+  final String? syllabusRaw;
+
+  /// JSON `[{n, title, topics: [phrase...]}]`; a lab's experiments are the
+  /// topics of one module "Experiments".
+  final String modules;
+
+  /// JSON `{term: weight}`, at most 60 terms, copied from `class_keywords`.
+  final String learnedTerms;
+  final DateTime updatedAt;
+  final int version;
+  const CourseProfile({
+    required this.classId,
+    required this.courseCode,
+    required this.title,
+    required this.component,
+    this.faculty,
+    this.venue,
+    required this.facultyShared,
+    this.syllabusRaw,
+    required this.modules,
+    required this.learnedTerms,
+    required this.updatedAt,
+    required this.version,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['class_id'] = Variable<String>(classId);
+    map['course_code'] = Variable<String>(courseCode);
+    map['title'] = Variable<String>(title);
+    map['component'] = Variable<String>(component);
+    if (!nullToAbsent || faculty != null) {
+      map['faculty'] = Variable<String>(faculty);
+    }
+    if (!nullToAbsent || venue != null) {
+      map['venue'] = Variable<String>(venue);
+    }
+    map['faculty_shared'] = Variable<bool>(facultyShared);
+    if (!nullToAbsent || syllabusRaw != null) {
+      map['syllabus_raw'] = Variable<String>(syllabusRaw);
+    }
+    map['modules'] = Variable<String>(modules);
+    map['learned_terms'] = Variable<String>(learnedTerms);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['version'] = Variable<int>(version);
+    return map;
+  }
+
+  CourseProfilesCompanion toCompanion(bool nullToAbsent) {
+    return CourseProfilesCompanion(
+      classId: Value(classId),
+      courseCode: Value(courseCode),
+      title: Value(title),
+      component: Value(component),
+      faculty: faculty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(faculty),
+      venue: venue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(venue),
+      facultyShared: Value(facultyShared),
+      syllabusRaw: syllabusRaw == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syllabusRaw),
+      modules: Value(modules),
+      learnedTerms: Value(learnedTerms),
+      updatedAt: Value(updatedAt),
+      version: Value(version),
+    );
+  }
+
+  factory CourseProfile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CourseProfile(
+      classId: serializer.fromJson<String>(json['classId']),
+      courseCode: serializer.fromJson<String>(json['courseCode']),
+      title: serializer.fromJson<String>(json['title']),
+      component: serializer.fromJson<String>(json['component']),
+      faculty: serializer.fromJson<String?>(json['faculty']),
+      venue: serializer.fromJson<String?>(json['venue']),
+      facultyShared: serializer.fromJson<bool>(json['facultyShared']),
+      syllabusRaw: serializer.fromJson<String?>(json['syllabusRaw']),
+      modules: serializer.fromJson<String>(json['modules']),
+      learnedTerms: serializer.fromJson<String>(json['learnedTerms']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      version: serializer.fromJson<int>(json['version']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'classId': serializer.toJson<String>(classId),
+      'courseCode': serializer.toJson<String>(courseCode),
+      'title': serializer.toJson<String>(title),
+      'component': serializer.toJson<String>(component),
+      'faculty': serializer.toJson<String?>(faculty),
+      'venue': serializer.toJson<String?>(venue),
+      'facultyShared': serializer.toJson<bool>(facultyShared),
+      'syllabusRaw': serializer.toJson<String?>(syllabusRaw),
+      'modules': serializer.toJson<String>(modules),
+      'learnedTerms': serializer.toJson<String>(learnedTerms),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'version': serializer.toJson<int>(version),
+    };
+  }
+
+  CourseProfile copyWith({
+    String? classId,
+    String? courseCode,
+    String? title,
+    String? component,
+    Value<String?> faculty = const Value.absent(),
+    Value<String?> venue = const Value.absent(),
+    bool? facultyShared,
+    Value<String?> syllabusRaw = const Value.absent(),
+    String? modules,
+    String? learnedTerms,
+    DateTime? updatedAt,
+    int? version,
+  }) => CourseProfile(
+    classId: classId ?? this.classId,
+    courseCode: courseCode ?? this.courseCode,
+    title: title ?? this.title,
+    component: component ?? this.component,
+    faculty: faculty.present ? faculty.value : this.faculty,
+    venue: venue.present ? venue.value : this.venue,
+    facultyShared: facultyShared ?? this.facultyShared,
+    syllabusRaw: syllabusRaw.present ? syllabusRaw.value : this.syllabusRaw,
+    modules: modules ?? this.modules,
+    learnedTerms: learnedTerms ?? this.learnedTerms,
+    updatedAt: updatedAt ?? this.updatedAt,
+    version: version ?? this.version,
+  );
+  CourseProfile copyWithCompanion(CourseProfilesCompanion data) {
+    return CourseProfile(
+      classId: data.classId.present ? data.classId.value : this.classId,
+      courseCode: data.courseCode.present
+          ? data.courseCode.value
+          : this.courseCode,
+      title: data.title.present ? data.title.value : this.title,
+      component: data.component.present ? data.component.value : this.component,
+      faculty: data.faculty.present ? data.faculty.value : this.faculty,
+      venue: data.venue.present ? data.venue.value : this.venue,
+      facultyShared: data.facultyShared.present
+          ? data.facultyShared.value
+          : this.facultyShared,
+      syllabusRaw: data.syllabusRaw.present
+          ? data.syllabusRaw.value
+          : this.syllabusRaw,
+      modules: data.modules.present ? data.modules.value : this.modules,
+      learnedTerms: data.learnedTerms.present
+          ? data.learnedTerms.value
+          : this.learnedTerms,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      version: data.version.present ? data.version.value : this.version,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CourseProfile(')
+          ..write('classId: $classId, ')
+          ..write('courseCode: $courseCode, ')
+          ..write('title: $title, ')
+          ..write('component: $component, ')
+          ..write('faculty: $faculty, ')
+          ..write('venue: $venue, ')
+          ..write('facultyShared: $facultyShared, ')
+          ..write('syllabusRaw: $syllabusRaw, ')
+          ..write('modules: $modules, ')
+          ..write('learnedTerms: $learnedTerms, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    classId,
+    courseCode,
+    title,
+    component,
+    faculty,
+    venue,
+    facultyShared,
+    syllabusRaw,
+    modules,
+    learnedTerms,
+    updatedAt,
+    version,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CourseProfile &&
+          other.classId == this.classId &&
+          other.courseCode == this.courseCode &&
+          other.title == this.title &&
+          other.component == this.component &&
+          other.faculty == this.faculty &&
+          other.venue == this.venue &&
+          other.facultyShared == this.facultyShared &&
+          other.syllabusRaw == this.syllabusRaw &&
+          other.modules == this.modules &&
+          other.learnedTerms == this.learnedTerms &&
+          other.updatedAt == this.updatedAt &&
+          other.version == this.version);
+}
+
+class CourseProfilesCompanion extends UpdateCompanion<CourseProfile> {
+  final Value<String> classId;
+  final Value<String> courseCode;
+  final Value<String> title;
+  final Value<String> component;
+  final Value<String?> faculty;
+  final Value<String?> venue;
+  final Value<bool> facultyShared;
+  final Value<String?> syllabusRaw;
+  final Value<String> modules;
+  final Value<String> learnedTerms;
+  final Value<DateTime> updatedAt;
+  final Value<int> version;
+  final Value<int> rowid;
+  const CourseProfilesCompanion({
+    this.classId = const Value.absent(),
+    this.courseCode = const Value.absent(),
+    this.title = const Value.absent(),
+    this.component = const Value.absent(),
+    this.faculty = const Value.absent(),
+    this.venue = const Value.absent(),
+    this.facultyShared = const Value.absent(),
+    this.syllabusRaw = const Value.absent(),
+    this.modules = const Value.absent(),
+    this.learnedTerms = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CourseProfilesCompanion.insert({
+    required String classId,
+    required String courseCode,
+    required String title,
+    required String component,
+    this.faculty = const Value.absent(),
+    this.venue = const Value.absent(),
+    this.facultyShared = const Value.absent(),
+    this.syllabusRaw = const Value.absent(),
+    this.modules = const Value.absent(),
+    this.learnedTerms = const Value.absent(),
+    required DateTime updatedAt,
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : classId = Value(classId),
+       courseCode = Value(courseCode),
+       title = Value(title),
+       component = Value(component),
+       updatedAt = Value(updatedAt);
+  static Insertable<CourseProfile> custom({
+    Expression<String>? classId,
+    Expression<String>? courseCode,
+    Expression<String>? title,
+    Expression<String>? component,
+    Expression<String>? faculty,
+    Expression<String>? venue,
+    Expression<bool>? facultyShared,
+    Expression<String>? syllabusRaw,
+    Expression<String>? modules,
+    Expression<String>? learnedTerms,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? version,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (classId != null) 'class_id': classId,
+      if (courseCode != null) 'course_code': courseCode,
+      if (title != null) 'title': title,
+      if (component != null) 'component': component,
+      if (faculty != null) 'faculty': faculty,
+      if (venue != null) 'venue': venue,
+      if (facultyShared != null) 'faculty_shared': facultyShared,
+      if (syllabusRaw != null) 'syllabus_raw': syllabusRaw,
+      if (modules != null) 'modules': modules,
+      if (learnedTerms != null) 'learned_terms': learnedTerms,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (version != null) 'version': version,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CourseProfilesCompanion copyWith({
+    Value<String>? classId,
+    Value<String>? courseCode,
+    Value<String>? title,
+    Value<String>? component,
+    Value<String?>? faculty,
+    Value<String?>? venue,
+    Value<bool>? facultyShared,
+    Value<String?>? syllabusRaw,
+    Value<String>? modules,
+    Value<String>? learnedTerms,
+    Value<DateTime>? updatedAt,
+    Value<int>? version,
+    Value<int>? rowid,
+  }) {
+    return CourseProfilesCompanion(
+      classId: classId ?? this.classId,
+      courseCode: courseCode ?? this.courseCode,
+      title: title ?? this.title,
+      component: component ?? this.component,
+      faculty: faculty ?? this.faculty,
+      venue: venue ?? this.venue,
+      facultyShared: facultyShared ?? this.facultyShared,
+      syllabusRaw: syllabusRaw ?? this.syllabusRaw,
+      modules: modules ?? this.modules,
+      learnedTerms: learnedTerms ?? this.learnedTerms,
+      updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (classId.present) {
+      map['class_id'] = Variable<String>(classId.value);
+    }
+    if (courseCode.present) {
+      map['course_code'] = Variable<String>(courseCode.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (component.present) {
+      map['component'] = Variable<String>(component.value);
+    }
+    if (faculty.present) {
+      map['faculty'] = Variable<String>(faculty.value);
+    }
+    if (venue.present) {
+      map['venue'] = Variable<String>(venue.value);
+    }
+    if (facultyShared.present) {
+      map['faculty_shared'] = Variable<bool>(facultyShared.value);
+    }
+    if (syllabusRaw.present) {
+      map['syllabus_raw'] = Variable<String>(syllabusRaw.value);
+    }
+    if (modules.present) {
+      map['modules'] = Variable<String>(modules.value);
+    }
+    if (learnedTerms.present) {
+      map['learned_terms'] = Variable<String>(learnedTerms.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CourseProfilesCompanion(')
+          ..write('classId: $classId, ')
+          ..write('courseCode: $courseCode, ')
+          ..write('title: $title, ')
+          ..write('component: $component, ')
+          ..write('faculty: $faculty, ')
+          ..write('venue: $venue, ')
+          ..write('facultyShared: $facultyShared, ')
+          ..write('syllabusRaw: $syllabusRaw, ')
+          ..write('modules: $modules, ')
+          ..write('learnedTerms: $learnedTerms, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -10377,6 +11111,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $ClassKeywordsTable classKeywords = $ClassKeywordsTable(this);
   late final $AcademicDaysTable academicDays = $AcademicDaysTable(this);
   late final $PhotoEvidenceTable photoEvidence = $PhotoEvidenceTable(this);
+  late final $CourseProfilesTable courseProfiles = $CourseProfilesTable(this);
   late final Index mediaItemsStatus = Index(
     'media_items_status',
     'CREATE INDEX media_items_status ON media_items (status)',
@@ -10408,6 +11143,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     classKeywords,
     academicDays,
     photoEvidence,
+    courseProfiles,
     mediaItemsStatus,
     mediaItemsClassTaken,
   ];
@@ -10566,6 +11302,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('photo_evidence', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('course_profiles', kind: UpdateKind.delete)],
     ),
   ]);
   @override
@@ -11990,6 +12733,24 @@ final class $$ClassSectionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$CourseProfilesTable, List<CourseProfile>>
+  _courseProfilesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.courseProfiles,
+    aliasName: 'class_sections__class_id__course_profiles__class_id',
+  );
+
+  $$CourseProfilesTableProcessedTableManager get courseProfilesRefs {
+    final manager = $$CourseProfilesTableTableManager($_db, $_db.courseProfiles)
+        .filter(
+          (f) => f.classId.classId.sqlEquals($_itemColumn<String>('class_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_courseProfilesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ClassSectionsTableFilterComposer
@@ -12196,6 +12957,31 @@ class $$ClassSectionsTableFilterComposer
           }) => $$ClassKeywordsTableFilterComposer(
             $db: $db,
             $table: $db.classKeywords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> courseProfilesRefs(
+    Expression<bool> Function($$CourseProfilesTableFilterComposer f) f,
+  ) {
+    final $$CourseProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.courseProfiles,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CourseProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.courseProfiles,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -12471,6 +13257,31 @@ class $$ClassSectionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> courseProfilesRefs<T extends Object>(
+    Expression<T> Function($$CourseProfilesTableAnnotationComposer a) f,
+  ) {
+    final $$CourseProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.courseProfiles,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CourseProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.courseProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ClassSectionsTableTableManager
@@ -12494,6 +13305,7 @@ class $$ClassSectionsTableTableManager
             bool slotOverridesRefs,
             bool sessionExceptionsRefs,
             bool classKeywordsRefs,
+            bool courseProfilesRefs,
           })
         > {
   $$ClassSectionsTableTableManager(_$AppDatabase db, $ClassSectionsTable table)
@@ -12564,6 +13376,7 @@ class $$ClassSectionsTableTableManager
                 slotOverridesRefs = false,
                 sessionExceptionsRefs = false,
                 classKeywordsRefs = false,
+                courseProfilesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -12574,6 +13387,7 @@ class $$ClassSectionsTableTableManager
                     if (slotOverridesRefs) db.slotOverrides,
                     if (sessionExceptionsRefs) db.sessionExceptions,
                     if (classKeywordsRefs) db.classKeywords,
+                    if (courseProfilesRefs) db.courseProfiles,
                   ],
                   addJoins:
                       <
@@ -12727,6 +13541,26 @@ class $$ClassSectionsTableTableManager
                           referencedColumn: 'class_id',
                           typedResults: items,
                         ),
+                      if (courseProfilesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ClassSection,
+                          $ClassSectionsTable,
+                          CourseProfile,
+                          $CourseProfilesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClassSectionsTableReferences
+                              ._courseProfilesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClassSectionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).courseProfilesRefs,
+                          currentColumn: 'class_id',
+                          referencedColumn: 'class_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -12755,6 +13589,7 @@ typedef $$ClassSectionsTableProcessedTableManager =
         bool slotOverridesRefs,
         bool sessionExceptionsRefs,
         bool classKeywordsRefs,
+        bool courseProfilesRefs,
       })
     >;
 typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
@@ -19641,6 +20476,468 @@ typedef $$PhotoEvidenceTableProcessedTableManager =
       PhotoEvidenceRow,
       PrefetchHooks Function({bool assetId})
     >;
+typedef $$CourseProfilesTableCreateCompanionBuilder =
+    CourseProfilesCompanion Function({
+      required String classId,
+      required String courseCode,
+      required String title,
+      required String component,
+      Value<String?> faculty,
+      Value<String?> venue,
+      Value<bool> facultyShared,
+      Value<String?> syllabusRaw,
+      Value<String> modules,
+      Value<String> learnedTerms,
+      required DateTime updatedAt,
+      Value<int> version,
+      Value<int> rowid,
+    });
+typedef $$CourseProfilesTableUpdateCompanionBuilder =
+    CourseProfilesCompanion Function({
+      Value<String> classId,
+      Value<String> courseCode,
+      Value<String> title,
+      Value<String> component,
+      Value<String?> faculty,
+      Value<String?> venue,
+      Value<bool> facultyShared,
+      Value<String?> syllabusRaw,
+      Value<String> modules,
+      Value<String> learnedTerms,
+      Value<DateTime> updatedAt,
+      Value<int> version,
+      Value<int> rowid,
+    });
+
+final class $$CourseProfilesTableReferences
+    extends BaseReferences<_$AppDatabase, $CourseProfilesTable, CourseProfile> {
+  $$CourseProfilesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ClassSectionsTable _classIdTable(_$AppDatabase db) => db.classSections
+      .createAlias('course_profiles__class_id__class_sections__class_id');
+
+  $$ClassSectionsTableProcessedTableManager get classId {
+    final $_column = $_itemColumn<String>('class_id')!;
+
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_classIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CourseProfilesTableFilterComposer
+    extends Composer<_$AppDatabase, $CourseProfilesTable> {
+  $$CourseProfilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get courseCode => $composableBuilder(
+    column: $table.courseCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get component => $composableBuilder(
+    column: $table.component,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get faculty => $composableBuilder(
+    column: $table.faculty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get venue => $composableBuilder(
+    column: $table.venue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get facultyShared => $composableBuilder(
+    column: $table.facultyShared,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syllabusRaw => $composableBuilder(
+    column: $table.syllabusRaw,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get modules => $composableBuilder(
+    column: $table.modules,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get learnedTerms => $composableBuilder(
+    column: $table.learnedTerms,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ClassSectionsTableFilterComposer get classId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CourseProfilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CourseProfilesTable> {
+  $$CourseProfilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get courseCode => $composableBuilder(
+    column: $table.courseCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get component => $composableBuilder(
+    column: $table.component,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get faculty => $composableBuilder(
+    column: $table.faculty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get venue => $composableBuilder(
+    column: $table.venue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get facultyShared => $composableBuilder(
+    column: $table.facultyShared,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syllabusRaw => $composableBuilder(
+    column: $table.syllabusRaw,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get modules => $composableBuilder(
+    column: $table.modules,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get learnedTerms => $composableBuilder(
+    column: $table.learnedTerms,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ClassSectionsTableOrderingComposer get classId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CourseProfilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CourseProfilesTable> {
+  $$CourseProfilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get courseCode => $composableBuilder(
+    column: $table.courseCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get component =>
+      $composableBuilder(column: $table.component, builder: (column) => column);
+
+  GeneratedColumn<String> get faculty =>
+      $composableBuilder(column: $table.faculty, builder: (column) => column);
+
+  GeneratedColumn<String> get venue =>
+      $composableBuilder(column: $table.venue, builder: (column) => column);
+
+  GeneratedColumn<bool> get facultyShared => $composableBuilder(
+    column: $table.facultyShared,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syllabusRaw => $composableBuilder(
+    column: $table.syllabusRaw,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get modules =>
+      $composableBuilder(column: $table.modules, builder: (column) => column);
+
+  GeneratedColumn<String> get learnedTerms => $composableBuilder(
+    column: $table.learnedTerms,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  $$ClassSectionsTableAnnotationComposer get classId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CourseProfilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CourseProfilesTable,
+          CourseProfile,
+          $$CourseProfilesTableFilterComposer,
+          $$CourseProfilesTableOrderingComposer,
+          $$CourseProfilesTableAnnotationComposer,
+          $$CourseProfilesTableCreateCompanionBuilder,
+          $$CourseProfilesTableUpdateCompanionBuilder,
+          (CourseProfile, $$CourseProfilesTableReferences),
+          CourseProfile,
+          PrefetchHooks Function({bool classId})
+        > {
+  $$CourseProfilesTableTableManager(
+    _$AppDatabase db,
+    $CourseProfilesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CourseProfilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CourseProfilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CourseProfilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> classId = const Value.absent(),
+                Value<String> courseCode = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> component = const Value.absent(),
+                Value<String?> faculty = const Value.absent(),
+                Value<String?> venue = const Value.absent(),
+                Value<bool> facultyShared = const Value.absent(),
+                Value<String?> syllabusRaw = const Value.absent(),
+                Value<String> modules = const Value.absent(),
+                Value<String> learnedTerms = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CourseProfilesCompanion(
+                classId: classId,
+                courseCode: courseCode,
+                title: title,
+                component: component,
+                faculty: faculty,
+                venue: venue,
+                facultyShared: facultyShared,
+                syllabusRaw: syllabusRaw,
+                modules: modules,
+                learnedTerms: learnedTerms,
+                updatedAt: updatedAt,
+                version: version,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String classId,
+                required String courseCode,
+                required String title,
+                required String component,
+                Value<String?> faculty = const Value.absent(),
+                Value<String?> venue = const Value.absent(),
+                Value<bool> facultyShared = const Value.absent(),
+                Value<String?> syllabusRaw = const Value.absent(),
+                Value<String> modules = const Value.absent(),
+                Value<String> learnedTerms = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> version = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CourseProfilesCompanion.insert(
+                classId: classId,
+                courseCode: courseCode,
+                title: title,
+                component: component,
+                faculty: faculty,
+                venue: venue,
+                facultyShared: facultyShared,
+                syllabusRaw: syllabusRaw,
+                modules: modules,
+                learnedTerms: learnedTerms,
+                updatedAt: updatedAt,
+                version: version,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CourseProfilesTable, CourseProfile>(table),
+                  $$CourseProfilesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({classId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (classId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.classId,
+                        referencedTable: $$CourseProfilesTableReferences
+                            ._classIdTable(db),
+                        referencedColumn: $$CourseProfilesTableReferences
+                            ._classIdTable(db)
+                            .classId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CourseProfilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CourseProfilesTable,
+      CourseProfile,
+      $$CourseProfilesTableFilterComposer,
+      $$CourseProfilesTableOrderingComposer,
+      $$CourseProfilesTableAnnotationComposer,
+      $$CourseProfilesTableCreateCompanionBuilder,
+      $$CourseProfilesTableUpdateCompanionBuilder,
+      (CourseProfile, $$CourseProfilesTableReferences),
+      CourseProfile,
+      PrefetchHooks Function({bool classId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -19681,4 +20978,6 @@ class $AppDatabaseManager {
       $$AcademicDaysTableTableManager(_db, _db.academicDays);
   $$PhotoEvidenceTableTableManager get photoEvidence =>
       $$PhotoEvidenceTableTableManager(_db, _db.photoEvidence);
+  $$CourseProfilesTableTableManager get courseProfiles =>
+      $$CourseProfilesTableTableManager(_db, _db.courseProfiles);
 }

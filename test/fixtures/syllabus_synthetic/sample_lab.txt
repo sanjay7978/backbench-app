@@ -1,0 +1,38 @@
+Agenda Item 1/1 - Annexure - 2
+
+BXYZ101P
+Pre-requisite
+
+Sample Topics In Computing Lab
+NIL
+
+L T P C
+0 0 2 1
+Syllabus version
+1.0
+
+Course Objectives
+1. To practise the sample subject.
+Course Outcome
+On completion of this course, students should be able to:
+1. Build sample things.
+Indicative Experiments
+1. Assemble a widget using the standard kit and record the
+steps taken
+2. Measure flange sizes of 12 samples
+using a caliper with a 64 bit display
+3
+Tune a sprocket by hand
+4. Compare gasket types
+5
+Test valve actuation under load
+Record the pressure readings for both valves.
+Proceedings of the 1st Academic Council (01.01.2020)
+
+992
+
+Agenda Item 1/1 - Annexure - 2
+
+6) Write a short report on the results
+Total Laboratory Hours 30 hours
+Mode of assessment: Continuous assessments, FAT.

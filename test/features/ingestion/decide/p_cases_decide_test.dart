@@ -152,9 +152,11 @@ void main() {
         conf: 0.4,
       ),
     );
-    // s_title only (specific "penetration", min 0.6 * 1.2 = 0.72 < 1.5): R-I6 Inbox, no suggestion.
+    // v14: the title words now also score through BM25, so the text match is
+    // strong enough for "study material" (P(study) >= 0.85), but the theory
+    // and lab are still tied, so no class is sure: Inbox with a suggestion.
     expect(o.status, MediaStatus.inbox);
-    expect(o.decision.rule, 'review_keep');
+    expect(o.decision.rule, 'review_course');
     expect(topClasses(o).first, f.id('BCSE319L')); // not the lab (R-H9 step 4)
     expect(o.tags, contains('ambiguous_lp'));
     expect(
@@ -239,12 +241,12 @@ void main() {
       expect(o.decision.classId ?? o.decision.suggested, f.id('BCSE305L'));
       expect(
         ((o.debug['scores'] as List).first as Map)['signals'],
-        contains('s_kw'),
+        contains('s_bm25'),
       );
     });
   });
 
-  test('P12 camera Fri 10:10 (BCSE305L) with text BCSE320L: review course [320L, 305L]', () {
+  test('P12 camera Fri 10:10 (BCSE305L) with text BCSE320L: the text wins (v14)', () {
     final o = one(
       cam(
         'a',
@@ -253,12 +255,10 @@ void main() {
         conf: 0.5,
       ),
     );
-    expect(o.status, MediaStatus.inbox);
-    expect(o.decision.rule, 'review_course'); // time says 305L, text says 320L
-    // Strong text (the code and the title words of BCSE320L) now outweighs
-    // the timetable: the text's class leads, the time's class is the second.
-    expect(o.decision.suggested, f.id('BCSE320L'));
-    expect(o.decision.second, f.id('BCSE305L'));
+    // v14: the code and the title words (also through BM25) outweigh the
+    // timetable, so the text's class wins outright instead of asking.
+    expect(o.status, MediaStatus.auto);
+    expect(o.decision.classId, f.id('BCSE320L'));
   });
 
   test('P12b the same conflict on a screenshot: the code wins', () {

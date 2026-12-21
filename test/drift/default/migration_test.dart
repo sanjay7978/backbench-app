@@ -14,6 +14,7 @@ import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
 import 'generated/schema_v6.dart' as v6;
 import 'generated/schema_v7.dart' as v7;
+import 'generated/schema_v8.dart' as v8;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -429,6 +430,60 @@ void main() {
         await newDb.customStatement('PRAGMA foreign_keys = ON');
         await newDb.delete(newDb.mediaItems).go();
         expect(await newDb.select(newDb.photoEvidence).get(), isEmpty);
+      },
+    );
+  });
+
+  test('migration from v7 to v8 adds an empty course_profiles table', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 7,
+      newVersion: 8,
+      createOld: v7.DatabaseAtV7.new,
+      createNew: v8.DatabaseAtV8.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.semesters,
+          const v7.SemestersData(
+            id: 1,
+            name: 'Winter 2026',
+            importedAt: '2026-11-01T10:00:00.000',
+            isActive: 1,
+          ),
+        );
+        batch.insert(
+          oldDb.classSections,
+          const v7.ClassSectionsData(
+            classId: 'VL1',
+            semesterId: 1,
+            courseCode: 'BCSE301L',
+            slots: '["A1"]',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        expect(await newDb.select(newDb.classSections).get(), hasLength(1));
+        expect(await newDb.select(newDb.courseProfiles).get(), isEmpty);
+        // The new table works, and deleting the class cascades.
+        await newDb
+            .into(newDb.courseProfiles)
+            .insert(
+              const v8.CourseProfilesData(
+                classId: 'VL1',
+                courseCode: 'BCSE301L',
+                title: 'Software Engineering',
+                component: 'theory',
+                facultyShared: 0,
+                modules: '[]',
+                learnedTerms: '{}',
+                updatedAt: '2026-11-01T10:00:00.000',
+                version: 1,
+              ),
+            );
+        expect(await newDb.select(newDb.courseProfiles).get(), hasLength(1));
+        await newDb.customStatement('PRAGMA foreign_keys = ON');
+        await newDb.delete(newDb.classSections).go();
+        expect(await newDb.select(newDb.courseProfiles).get(), isEmpty);
       },
     );
   });

@@ -6,7 +6,9 @@ import '../content/text_normalizer.dart';
 import '../ingestion_config.dart';
 import '../rules/source_rules.dart';
 import '../rules/time_rules.dart';
+import '../pipeline_config.dart';
 import 'academic_keywords.dart';
+import 'course_match.dart';
 
 /// One class of the active semester (what scoring needs to know).
 class ClassInfo {
@@ -16,6 +18,8 @@ class ClassInfo {
     required this.title,
     this.faculty,
     this.slots = const [],
+    this.venue,
+    this.facultyShared = false,
   });
 
   final String classId;
@@ -23,6 +27,10 @@ class ClassInfo {
   final String title;
   final String? faculty;
   final List<String> slots;
+  final String? venue;
+
+  /// The faculty teaches 2+ of the user's courses: the name only narrows.
+  final bool facultyShared;
 
   /// `BCSE301` of `BCSE301L`: theory and lab share it (R-H9).
   String get baseCode => courseCode.length > 1
@@ -59,7 +67,10 @@ const signalNames = [
   's_faculty',
   's_title',
   's_time',
-  's_kw',
+  's_bm25',
+  's_phrase',
+  's_venue',
+  's_zone',
   's_neighbor',
   's_recent_user',
 ];
@@ -71,7 +82,12 @@ const _weights = {
   's_faculty': IngestionConfig.wFaculty,
   's_title': IngestionConfig.wTitle,
   's_time': IngestionConfig.wTime,
-  's_kw': IngestionConfig.wKw,
+  's_bm25': IngestionConfig.wBm25,
+  's_phrase': IngestionConfig.wPhrase,
+  // Venue and zone only steer P(course) (a_venue, a_code_zone); they are not
+  // "the text matches a class" evidence for P(study).
+  's_venue': 0.0,
+  's_zone': 0.0,
   's_neighbor': IngestionConfig.wNeighbor,
   's_recent_user': IngestionConfig.wRecentUser,
 };
@@ -86,6 +102,9 @@ class ClassScore {
   /// Signal values in [0, 1].
   final Map<String, double> signals;
   late double total;
+
+  /// Distinct syllabus phrases of this class found whole in the text.
+  int phraseHits = 0;
 
   /// R-H9 resolved against a sibling: this class lost the shared text signals.
   bool lostToSibling = false;
@@ -120,7 +139,14 @@ class ClassScore {
   }
 
   void zeroTextSignals() {
-    for (final n in const ['s_code', 's_title', 's_faculty', 's_kw']) {
+    for (final n in const [
+      's_code',
+      's_title',
+      's_faculty',
+      's_bm25',
+      's_phrase',
+      's_zone',
+    ]) {
       signals[n] = 0;
     }
     lostToSibling = true;
@@ -131,6 +157,7 @@ class ClassScore {
     'classId': classId,
     'course': cls.courseCode,
     'total': double.parse(total.toStringAsFixed(3)),
+    if (phraseHits > 0) 'phrase_hits': phraseHits,
     'signals': {
       for (final e in signals.entries)
         if (e.value != 0) e.key: double.parse(e.value.toStringAsFixed(3)),
@@ -243,7 +270,7 @@ ScoreResult scoreClasses({
   required DateTime? takenAt,
   required List<TimeCandidate> time,
   required List<NeighborRef> neighbors,
-  required Map<String, double> keywordScores,
+  required Map<String, CourseMatch> matches,
   Set<String>? specificTokens,
 }) {
   final specific =
@@ -310,7 +337,8 @@ ScoreResult scoreClasses({
                 IngestionConfig.facultyMaxEdits,
       ),
     )) {
-      s['s_faculty'] = 1;
+      // A teacher of 2+ of the user's courses narrows, it does not decide.
+      s['s_faculty'] = c.facultyShared ? IngestionConfig.sharedFacultyScore : 1;
     }
     // R-H5 (amended 2026-12-16): full title phrase 1; specific tokens by
     // share (min 0.6); generic tokens only as an adjacent phrase 0.5.
@@ -332,12 +360,17 @@ ScoreResult scoreClasses({
     }
     // R-H6
     s['s_time'] = timeById[c.classId] ?? 0;
-    // R-H7
-    s['s_kw'] = (keywordScores[c.classId] ?? 0).clamp(0.0, 1.0);
+    // R-H7 (v14): BM25 of the syllabus/title/learned words, whole syllabus
+    // phrases, the venue, and the code in the header/footer zone.
+    final m = matches[c.classId] ?? CourseMatch.none;
+    s['s_bm25'] = m.bm25.clamp(0.0, 1.0);
+    s['s_phrase'] = math.min(1.0, m.phraseHits / PipelineConfig.phraseRef);
+    s['s_venue'] = m.venueHit;
+    s['s_zone'] = m.zoneHit;
     // R-H8, R-H10
     s['s_neighbor'] = neighborScore(c.classId, userOnly: false);
     s['s_recent_user'] = neighborScore(c.classId, userOnly: true);
-    scores.add(ClassScore(c, s));
+    scores.add(ClassScore(c, s)..phraseHits = m.phraseHits);
   }
 
   // R-H9: theory vs lab of the same base code.
@@ -356,7 +389,8 @@ ScoreResult scoreClasses({
           g.signal('s_code') > 0 ||
           g.signal('s_title') > 0 ||
           g.signal('s_faculty') > 0 ||
-          g.signal('s_kw') > 0,
+          g.signal('s_bm25') > 0 ||
+          g.signal('s_phrase') > 0,
     );
     if (!evidence) continue;
     final pick = pickLabOrTheory(group, text.upper);

@@ -21,12 +21,14 @@ import '../../core/db/app_database.dart';
 import '../../core/db/app_kv.dart';
 import '../../core/db/enums.dart';
 import '../../core/time/ist.dart';
+import '../subjects/syllabus/course_profile_store.dart';
 import '../timetable/data/timetable_repository.dart';
 import '../timetable/domain/schedule.dart';
 import 'content/content_analyzer.dart';
 import 'content/text_normalizer.dart';
 import 'content/visual_hint.dart';
 import 'decide/class_scoring.dart';
+import 'decide/course_match.dart';
 import 'decide/doc_type.dart';
 import 'decide/fusion.dart' show PhotoBucket;
 import 'decide/sorting_pipeline.dart';
@@ -211,6 +213,14 @@ class Scanner {
     final exceptions = await db.select(db.sessionExceptions).get();
     final slots = t.classSlots();
     final titleByCode = {for (final c in t.courses) c.code: c.title};
+    await ensureCourseProfiles(db, t.semester.id, now: _now());
+    final profileRows = {
+      for (final p in await db.select(db.courseProfiles).get()) p.classId: p,
+    };
+    final shared = facultyShared([
+      for (final c in t.classSections)
+        (classId: c.classId, courseCode: c.courseCode, faculty: c.faculty),
+    ]);
     final classes = [
       for (final c in t.classSections)
         ClassInfo(
@@ -219,6 +229,10 @@ class Scanner {
           title: titleByCode[c.courseCode] ?? c.courseCode,
           faculty: c.faculty,
           slots: c.slots,
+          venue: c.venue,
+          facultyShared:
+              profileRows[c.classId]?.facultyShared ??
+              shared.contains(c.classId),
         ),
     ];
     final periodSpans = [
@@ -248,6 +262,11 @@ class Scanner {
       for (final c in classes)
         'class=${c.classId}|${c.courseCode}|${c.title}|${c.faculty}|'
             '${c.slots.join('+')}',
+      // Saving or editing a syllabus changes this, so the next scan re-sorts
+      // (learned words are left out: they change with every scan).
+      for (final c in classes)
+        if (profileRows[c.classId] != null)
+          'profile=${profileFingerprint(profileRows[c.classId]!)}',
       for (final s in slots)
         'slot=${s.classId}|${s.weekday}|${s.startMin}|${s.endMin}|${s.kind}',
       for (final p in periodSpans)
@@ -450,7 +469,7 @@ class Scanner {
       cancelled: ctx.exceptions,
       overrides: ctx.overrides,
       holidays: ctx.holidays,
-      profiles: await repo.loadKeywordProfiles(),
+      profiles: await _courseProfiles(ctx.classes),
       now: _now(),
     );
     var done = 0;
@@ -495,6 +514,29 @@ class Scanner {
     }
   }
 
+  /// What the sorter knows about each class besides its timetable row: the
+  /// syllabus modules and learned words of its course profile. A class with
+  /// no profile row yet (timetable not re-imported since schema 8) falls back
+  /// to the words in `class_keywords`.
+  Future<Map<String, CourseProfileData>> _courseProfiles(
+    List<ClassInfo> classes,
+  ) async {
+    final rows = {
+      for (final p in await db.select(db.courseProfiles).get()) p.classId: p,
+    };
+    final kw = await repo.loadKeywordProfiles();
+    return {
+      for (final c in classes)
+        c.classId: rows[c.classId] != null
+            ? profileData(rows[c.classId]!)
+            : CourseProfileData(
+                learned: kw[c.classId] == null
+                    ? const {}
+                    : learnedFrom(kw[c.classId]!),
+              ),
+    };
+  }
+
   SortItem _sortItem(MediaItem r) {
     final locked =
         r.userCorrected ||
@@ -514,13 +556,24 @@ class Scanner {
       } catch (_) {}
     }
     double? tallest;
+    String? header, footer;
     if (r.ocrBlocks != null && (r.height ?? 0) > 0) {
       try {
+        final zoneBlocks = <({String text, double top, double bottom})>[];
         for (final b in jsonDecode(r.ocrBlocks!) as List) {
           final h = ((b as Map)['b'] as num) - (b['tp'] as num);
           final ratio = h.abs() / r.height!;
           if (tallest == null || ratio > tallest) tallest = ratio;
+          zoneBlocks.add((
+            text: '${b['t']}',
+            top: (b['tp'] as num).toDouble(),
+            bottom: (b['b'] as num).toDouble(),
+          ));
         }
+        // Header / footer strips of the image (S5 zones).
+        final z = zoneTexts(zoneBlocks, r.height!.toDouble());
+        header = z.header;
+        footer = z.footer;
       } catch (_) {}
     }
     final rules = _decodeMap(r.assignDebug)['rules'];
@@ -535,6 +588,8 @@ class Scanner {
       width: r.width,
       height: r.height,
       tallestBlockRatio: tallest,
+      headerText: header,
+      footerText: footer,
       tags: r.tags,
       keepInInbox: rules is List && rules.contains('N-reimport'),
       locked: locked,

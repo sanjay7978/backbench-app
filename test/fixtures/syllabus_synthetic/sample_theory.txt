@@ -1,0 +1,58 @@
+Agenda Item 1/1 - Annexure - 1
+
+BXYZ101L
+
+Sample Topics In Computing
+
+Pre-requisite
+
+NIL
+
+L T P C
+3 0 0 3
+Syllabus version
+1.0
+
+Course Objectives
+1. To teach the sample subject.
+2. To show how a syllabus is laid out.
+Course Outcomes
+On completion of this course, student should be able to:
+1. Explain the sample ideas.
+2. Apply the sample methods.
+Module:1 Overview Of Widgets
+6 hours
+Widget basics, Widget life cycle, Gadget assembly - Gizmo
+wiring; Sprocket design
+Module:2
+
+Introduction To Flange Planning
+6 hours
+Management
+Flange sizing, Washer selection: Gasket types, Bolt torque and
+tolerance limits, 42
+Module:3 Contemporary Issues
+2 hours
+
+Proceedings of the 1st Academic Council (01.01.2020)
+
+990
+
+Agenda Item 1/1 - Annexure - 1
+
+Module:4 Valve Control
+5 hours
+Pressure valves, Flow valves, Ball valve actuation
+Total Lecture hours 19 hours
+Text Book
+1. A. Author, Sample Book, 1st Edition, Example Press, 2020.
+Mode of Evaluation: CAT, Quiz, FAT.
+Recommended by Board of Studies 01-01-2020
+Approved by Academic Council
+No. 1
+Date
+01-01-2020
+
+Proceedings of the 1st Academic Council (01.01.2020)
+
+991

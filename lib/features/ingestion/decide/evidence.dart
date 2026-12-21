@@ -24,6 +24,9 @@ import 'study_material.dart';
 class PhotoPrep {
   PhotoPrep(this.item, this.ctx)
     : norm = normalizeText(item.ocrText ?? ''),
+      zones = normalizeText(
+        '${item.headerText ?? ''}\n${item.footerText ?? ''}',
+      ),
       hint = visualHint(item.labels),
       camera = timeTrustOf(item.source) == TimeTrust.strong {
     final t = item.takenAt;
@@ -71,6 +74,9 @@ class PhotoPrep {
   final SortItem item;
   final SortContext ctx;
   final NormalizedText norm;
+
+  /// Header and footer strips together (S5 zones).
+  final NormalizedText zones;
   final VisualHint hint;
   final bool camera;
   late final bool onHoliday;
@@ -120,6 +126,10 @@ class PhotoFeatures {
     required this.dayLikelyAbsent,
     required this.clusterConfirmed,
     required this.textMatch,
+    this.bm25 = 0,
+    this.phraseHits = 0,
+    this.headerChars = 0,
+    this.footerChars = 0,
     this.unread = false,
   });
 
@@ -150,6 +160,13 @@ class PhotoFeatures {
   /// Best class content score (R-H signals that read the image, not time).
   final double textMatch;
 
+  /// Best class bm25 (0..1) and most syllabus phrases found for one class.
+  final double bm25;
+  final int phraseHits;
+
+  /// Characters of OCR text in the header / footer strip of the image.
+  final int headerChars, footerChars;
+
   /// Never read (no OCR text, no labels): nothing to judge a time match by.
   final bool unread;
 
@@ -165,6 +182,10 @@ class PhotoFeatures {
     'face_ratio': _r(faceRatio),
     'selfie': _r(selfie),
     'text_match': _r(textMatch),
+    'bm25': _r(bm25),
+    'phrase_hits': phraseHits,
+    'header_chars': headerChars,
+    'footer_chars': footerChars,
     'academic_kw_hits': academicKwHits,
     'specific_title_hits': specificTitleHits,
     'user_code_hits': userCodeHits,
@@ -226,6 +247,10 @@ class PhotoFeatures {
       dayLikelyAbsent: b('day_likely_absent'),
       clusterConfirmed: b('cluster_confirmed'),
       textMatch: d('text_match'),
+      bm25: d('bm25'),
+      phraseHits: i('phrase_hits'),
+      headerChars: i('header_chars'),
+      footerChars: i('footer_chars'),
       unread: b('unread'),
     );
   }
@@ -248,7 +273,9 @@ class StudyGuards {
         f.hasEvidence ||
         f.userCodeHits > 0 ||
         f.classIdHit ||
-        f.specificTitleHits > 0;
+        f.specificTitleHits > 0 ||
+        f.phraseHits > 0 ||
+        f.bm25 >= PipelineConfig.bm25CourseMatch;
     // (c) a personal-looking photo: no board and personal beats academic.
     final personalLooking = !board && f.scenePersonal > f.sceneAcademic;
     // (b) the old presence rule as a condition on the time bonus.
@@ -358,6 +385,10 @@ PhotoFeatures buildFeatures(
     clusterConfirmed:
         p.windowKey != null && day.confirmedWindows.contains(p.windowKey),
     textMatch: textMatch,
+    bm25: scores.fold<double>(0, (m, s) => math.max(m, s.signal('s_bm25'))),
+    phraseHits: scores.fold<int>(0, (m, s) => math.max(m, s.phraseHits)),
+    headerChars: normalizeText(it.headerText ?? '').upper.length,
+    footerChars: normalizeText(it.footerText ?? '').upper.length,
     unread: it.ocrText == null && it.labels.isEmpty,
   );
 }

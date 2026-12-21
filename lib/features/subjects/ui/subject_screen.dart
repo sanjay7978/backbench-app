@@ -67,6 +67,11 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
           title: Text(group?.title ?? courseKey),
           actions: [
             IconButton(
+              icon: const Icon(Icons.checklist_outlined),
+              tooltip: 'Course topics',
+              onPressed: () => context.push('/subjects/$courseKey/topics'),
+            ),
+            IconButton(
               icon: const Icon(Icons.picture_as_pdf_outlined),
               // A null onPressed disables the button; the tooltip says why.
               tooltip: count == 0

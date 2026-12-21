@@ -7,6 +7,7 @@ import '../features/home/ui/home_screen.dart';
 import '../features/inbox/ui/inbox_screen.dart';
 import '../features/media/ui/photo_viewer.dart';
 import '../features/search/ui/search_screen.dart';
+import '../features/subjects/ui/course_topics_screen.dart';
 import '../features/subjects/ui/general_screen.dart';
 import '../features/subjects/ui/subject_screen.dart';
 import '../features/subjects/ui/subjects_screen.dart';
@@ -66,6 +67,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     builder: (_, state) => SubjectScreen(
                       courseKey: state.pathParameters['courseKey']!,
                     ),
+                    routes: [
+                      GoRoute(
+                        path: 'topics',
+                        builder: (_, state) => CourseTopicsScreen(
+                          courseKey: state.pathParameters['courseKey']!,
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
