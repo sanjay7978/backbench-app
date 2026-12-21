@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
+import '../../calendar/calendar_providers.dart';
+import '../../calendar/domain/calendar_day.dart';
+import '../../calendar/domain/day_kind_rules.dart';
 import '../../deadlines/deadlines_providers.dart';
 import '../../deadlines/ui/deadline_list.dart';
 import '../../deadlines/ui/quick_add_sheet.dart';
@@ -85,8 +88,17 @@ class _HomeBody extends ConsumerWidget {
     final cancelledToday = ref.watch(cancelledTodayProvider).value ?? const {};
     final changes = ref.read(scheduleChangesRepositoryProvider);
     final scan = ref.read(scanControllerProvider.notifier);
-    final next = schedule.nextSlot(now, cancelledToday: cancelledToday);
-    final today = schedule.todaySlots(now);
+    final days = ref.watch(dayResolverProvider);
+    final todayInfo = days.infoOn(now);
+    final next = schedule.nextSlot(
+      now,
+      cancelledToday: cancelledToday,
+      // Holidays, exam days and weekends have no classes.
+      isInstructional: (d) => days.kindOn(d) == DayKind.instructional,
+    );
+    final today = todayInfo.kind == DayKind.instructional
+        ? schedule.todaySlots(now)
+        : const <ClassSlot>[];
     // The next class today (if any) gets an outline in the Today list.
     final nextToday = (next != null && next.daysAhead == 0) ? next.slot : null;
 
@@ -102,7 +114,9 @@ class _HomeBody extends ConsumerWidget {
           style: theme.textTheme.titleMedium,
         ),
         const SizedBox(height: 8),
-        if (today.isEmpty)
+        if (todayInfo.kind != DayKind.instructional)
+          _DayOffCard(info: todayInfo)
+        else if (today.isEmpty)
           const Card(
             child: Padding(
               padding: EdgeInsets.all(16),
@@ -134,6 +148,30 @@ class _HomeBody extends ConsumerWidget {
         const _ComingUp(),
         const SizedBox(height: 72), // keeps the last card clear of the FAB
       ],
+    );
+  }
+}
+
+/// Shown instead of today's class list on a holiday, exam day or weekend.
+class _DayOffCard extends StatelessWidget {
+  const _DayOffCard({required this.info});
+  final DayInfo info;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final (color, icon) = switch (info.kind) {
+      DayKind.exam => (scheme.errorContainer, Icons.edit_note),
+      DayKind.holiday => (scheme.tertiaryContainer, Icons.celebration_outlined),
+      DayKind.noInstruction => (
+        scheme.secondaryContainer,
+        Icons.event_busy_outlined,
+      ),
+      _ => (scheme.surfaceContainerHighest, Icons.weekend_outlined),
+    };
+    return Card(
+      color: color,
+      child: ListTile(leading: Icon(icon), title: Text(describeDay(info))),
     );
   }
 }

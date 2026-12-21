@@ -12,6 +12,7 @@ import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
 import 'generated/schema_v5.dart' as v5;
+import 'generated/schema_v6.dart' as v6;
 
 void main() {
   driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
@@ -352,4 +353,43 @@ void main() {
       );
     },
   );
+
+  test('migration from v5 to v6 keeps periods (origin null)', () async {
+    await verifier.testWithDataIntegrity(
+      oldVersion: 5,
+      newVersion: 6,
+      createOld: v5.DatabaseAtV5.new,
+      createNew: v6.DatabaseAtV6.new,
+      openTestedDatabase: AppDatabase.new,
+      createItems: (batch, oldDb) {
+        batch.insert(
+          oldDb.semesters,
+          const v5.SemestersData(
+            id: 1,
+            name: 'Fall 2026',
+            importedAt: '2026-11-01T10:00:00.000',
+            isActive: 1,
+          ),
+        );
+        batch.insert(
+          oldDb.periods,
+          const v5.PeriodsData(
+            id: 3,
+            semesterId: 1,
+            kind: 'exam',
+            name: 'CAT1',
+            startDate: '2026-09-22T00:00:00.000',
+            endDate: '2026-09-27T00:00:00.000',
+            scope: 'academic',
+          ),
+        );
+      },
+      validateItems: (newDb) async {
+        final p = await newDb.select(newDb.periods).getSingle();
+        expect(p.name, 'CAT1');
+        expect(p.origin, isNull);
+        expect(await newDb.select(newDb.academicDays).get(), isEmpty);
+      },
+    );
+  });
 }
