@@ -33,6 +33,8 @@ void main() {
 
   test('golden: every table row is read with its details', () {
     expect(r.rows, hasLength(22)); // every dated row of the table
+    // The issue date at the top right is not mistaken for a row.
+    expect(r.warnings.any((w) => w.contains('07-09-2026')), isFalse);
     final tamil = r.rows.firstWhere((x) => x.from == d(2027, 4, 14));
     expect(tamil.details, contains('Ambedkar Birthday'));
     expect(tamil.details, contains('(Holiday)')); // wrapped 2nd line joined

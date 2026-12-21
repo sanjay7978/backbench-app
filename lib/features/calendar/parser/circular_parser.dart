@@ -200,6 +200,11 @@ CircularParseResult parseCircular(List<PdfPageText> pages) {
       'No dated rows found: is this an academic calendar circular?',
     ]);
   }
+  // Real rows share the Date column's left edge; a lone date elsewhere
+  // (the circular's issue date, top right) is not a row.
+  final xs = anchors.map((a) => a.$1.x).toList()..sort();
+  final colX = xs[xs.length ~/ 2];
+  anchors.removeWhere((a) => (a.$1.x - colX).abs() > 40);
   anchors.sort((p, q) => p.$1.cy.compareTo(q.$1.cy));
 
   // Rows are ~15 pt apart; a Details line belongs to the nearest anchor if
