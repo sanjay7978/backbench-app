@@ -21,6 +21,7 @@ import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/scanner.dart';
 import 'package:backbench/features/timetable/data/timetable_repository.dart';
+import 'package:drift/drift.dart' show ValueSerializer;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -79,6 +80,13 @@ void main() {
       db.mediaItems,
     )..where((t) => t.assetId.isIn(ids))).get();
     final links = await db.select(db.mediaLinks).get();
+    // Stage outputs + both model results per photo (schema 7, P2.md §1).
+    final evidence = {
+      for (final e in await (db.select(
+        db.photoEvidence,
+      )..where((t) => t.assetId.isIn(ids))).get())
+        e.assetId: e,
+    };
     final classes = await db
         .customSelect(
           'SELECT cs.class_id, cs.course_code, c.title FROM class_sections cs '
@@ -139,6 +147,10 @@ void main() {
               'assign_source': r.assignSource?.name,
               'doc_type': r.docType?.name,
               'tags': r.tags,
+              'bucket': evidence[r.assetId]?.bucket,
+              'evidence': evidence[r.assetId]?.toJson(
+                serializer: const _JsonSafe(),
+              ),
               'links': [
                 for (final l in links)
                   if (l.assetId == r.assetId) l.classId,
@@ -151,6 +163,24 @@ void main() {
     await analyzer.dispose();
     await db.close();
   }, timeout: Timeout.none);
+}
+
+/// drift's default serializer turns DateTime into an int; keep ISO strings
+/// and decode the JSON text columns so run.json stays readable.
+class _JsonSafe extends ValueSerializer {
+  const _JsonSafe();
+
+  @override
+  T fromJson<T>(dynamic json) => json as T;
+
+  @override
+  dynamic toJson<T>(T value) {
+    if (value is DateTime) return value.toUtc().toIso8601String();
+    if (value is String && (value.startsWith('{') || value.startsWith('['))) {
+      return _json(value);
+    }
+    return value;
+  }
 }
 
 Object? _json(String? s) {

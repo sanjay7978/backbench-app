@@ -179,6 +179,9 @@ def compute(labels: list[dict], run: dict) -> dict:
         "n_labelled": n,
         "n_study": sum(1 for l, _ in distinct if l["study"]),
         "status_counts": dict(status),
+        # Phase 2+: the S8 bucket behind each status (absent in older runs).
+        "bucket_counts": dict(Counter(photos[l["asset_id"]].get("bucket") or "-"
+                                      for l in labels if l["asset_id"] in photos)),
         "study_precision_kept": ratio(tp, tp + fp),
         "study_recall": ratio(tp, tp + fn),
         "study_precision_auto": ratio(auto_study, len(auto)),
@@ -237,6 +240,8 @@ def report(res: dict, run: dict) -> str:
     line("Duplicate precision", "duplicate_precision", TARGETS["duplicate_precision"])
     line("Duplicate recall", "duplicate_recall")
     out += ["", "Status counts: " + ", ".join(f"{k} {v}" for k, v in sorted(m["status_counts"].items()))]
+    if set(m.get("bucket_counts", {})) - {"-"}:
+        out.append("Buckets: " + ", ".join(f"{k} {v}" for k, v in sorted(m["bucket_counts"].items())))
     if m["lost_study_by_rule"]:
         out.append("Study photos lost, by rule: " + ", ".join(f"{k} {v}" for k, v in m["lost_study_by_rule"].items()))
     out += ["", f"{'scenario':10} {'n':>4} {'pass':>5} {'review':>7} {'fail':>5} {'pass%':>7}"]
