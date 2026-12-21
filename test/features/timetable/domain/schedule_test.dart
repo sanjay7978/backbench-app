@@ -100,4 +100,49 @@ void main() {
   test('empty schedule has no next class', () {
     expect(Schedule(const []).nextSlot(at(14, 8, 0)), isNull);
   });
+
+  test('next class skips non-instructional days (holiday on Tuesday)', () {
+    final now = at(14, 16, 0); // Monday after the last class
+    final n = schedule.nextSlot(
+      now,
+      isInstructional: (d) => d.weekday < 6 && d.day != 15,
+    )!;
+    expect(n.daysAhead, 2);
+    expect(n.slot.weekday, 3);
+  });
+
+  test('a holiday today hides today\'s remaining classes', () {
+    final n = schedule.nextSlot(
+      at(14, 7, 30),
+      isInstructional: (d) => d.day != 14 && d.weekday < 6,
+    )!;
+    expect(n.daysAhead, 1);
+  });
+
+  test('Saturday timetable rows are never applied by default', () {
+    final sat = ClassSlot(
+      courseCode: 'X',
+      title: 'X',
+      kind: 'TH',
+      weekday: 6,
+      startMin: 480,
+      endMin: 530,
+      slotLabel: 'A1',
+    );
+    final s = Schedule([sat]);
+    expect(s.nextSlot(at(14, 7, 0)), isNull);
+  });
+
+  test('after a long break the label carries the date', () {
+    // Winter vacation: no classes until Monday 4 Jan 2027.
+    final now = DateTime(2026, 12, 21, 15, 0); // Monday
+    final n = schedule.nextSlot(
+      now,
+      isInstructional: (d) =>
+          d.weekday < 6 && !d.isBefore(DateTime(2027, 1, 4)),
+    )!;
+    expect(n.daysAhead, 14);
+    expect(n.slot.weekday, 1);
+    expect(describeNext(n, now), 'Mon 4 Jan · 08:00');
+  });
 }

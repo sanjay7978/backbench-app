@@ -51,3 +51,6 @@ app.*.map.json
 android/local.properties
 *.sqlite
 *.db
+
+# Local backend settings (Supabase URL and key)
+config/backend.json

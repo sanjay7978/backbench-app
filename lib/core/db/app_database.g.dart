@@ -2195,6 +2195,15 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
         requiredDuringInsert: false,
         defaultValue: Constant(PeriodScope.academic.name),
       ).withConverter<PeriodScope>($PeriodsTable.$converterscope);
+  static const VerificationMeta _originMeta = const VerificationMeta('origin');
+  @override
+  late final GeneratedColumn<String> origin = GeneratedColumn<String>(
+    'origin',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -2204,6 +2213,7 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     startDate,
     endDate,
     scope,
+    origin,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -2252,6 +2262,12 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
     } else if (isInserting) {
       context.missing(_endDateMeta);
     }
+    if (data.containsKey('origin')) {
+      context.handle(
+        _originMeta,
+        origin.isAcceptableOrUnknown(data['origin']!, _originMeta),
+      );
+    }
     return context;
   }
 
@@ -2293,6 +2309,10 @@ class $PeriodsTable extends Periods with TableInfo<$PeriodsTable, Period> {
           data['${effectivePrefix}scope'],
         )!,
       ),
+      origin: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}origin'],
+      ),
     );
   }
 
@@ -2317,6 +2337,10 @@ class Period extends DataClass implements Insertable<Period> {
 
   /// 'academic' or 'personal' (R-D2.7); added in schema v3.
   final PeriodScope scope;
+
+  /// 'calendar' when derived from an imported academic calendar; null =
+  /// entered by hand. Added in schema v6.
+  final String? origin;
   const Period({
     required this.id,
     required this.semesterId,
@@ -2325,6 +2349,7 @@ class Period extends DataClass implements Insertable<Period> {
     required this.startDate,
     required this.endDate,
     required this.scope,
+    this.origin,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2342,6 +2367,9 @@ class Period extends DataClass implements Insertable<Period> {
         $PeriodsTable.$converterscope.toSql(scope),
       );
     }
+    if (!nullToAbsent || origin != null) {
+      map['origin'] = Variable<String>(origin);
+    }
     return map;
   }
 
@@ -2354,6 +2382,9 @@ class Period extends DataClass implements Insertable<Period> {
       startDate: Value(startDate),
       endDate: Value(endDate),
       scope: Value(scope),
+      origin: origin == null && nullToAbsent
+          ? const Value.absent()
+          : Value(origin),
     );
   }
 
@@ -2374,6 +2405,7 @@ class Period extends DataClass implements Insertable<Period> {
       scope: $PeriodsTable.$converterscope.fromJson(
         serializer.fromJson<String>(json['scope']),
       ),
+      origin: serializer.fromJson<String?>(json['origin']),
     );
   }
   @override
@@ -2391,6 +2423,7 @@ class Period extends DataClass implements Insertable<Period> {
       'scope': serializer.toJson<String>(
         $PeriodsTable.$converterscope.toJson(scope),
       ),
+      'origin': serializer.toJson<String?>(origin),
     };
   }
 
@@ -2402,6 +2435,7 @@ class Period extends DataClass implements Insertable<Period> {
     DateTime? startDate,
     DateTime? endDate,
     PeriodScope? scope,
+    Value<String?> origin = const Value.absent(),
   }) => Period(
     id: id ?? this.id,
     semesterId: semesterId ?? this.semesterId,
@@ -2410,6 +2444,7 @@ class Period extends DataClass implements Insertable<Period> {
     startDate: startDate ?? this.startDate,
     endDate: endDate ?? this.endDate,
     scope: scope ?? this.scope,
+    origin: origin.present ? origin.value : this.origin,
   );
   Period copyWithCompanion(PeriodsCompanion data) {
     return Period(
@@ -2422,6 +2457,7 @@ class Period extends DataClass implements Insertable<Period> {
       startDate: data.startDate.present ? data.startDate.value : this.startDate,
       endDate: data.endDate.present ? data.endDate.value : this.endDate,
       scope: data.scope.present ? data.scope.value : this.scope,
+      origin: data.origin.present ? data.origin.value : this.origin,
     );
   }
 
@@ -2434,14 +2470,23 @@ class Period extends DataClass implements Insertable<Period> {
           ..write('name: $name, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
-          ..write('scope: $scope')
+          ..write('scope: $scope, ')
+          ..write('origin: $origin')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode =>
-      Object.hash(id, semesterId, kind, name, startDate, endDate, scope);
+  int get hashCode => Object.hash(
+    id,
+    semesterId,
+    kind,
+    name,
+    startDate,
+    endDate,
+    scope,
+    origin,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -2452,7 +2497,8 @@ class Period extends DataClass implements Insertable<Period> {
           other.name == this.name &&
           other.startDate == this.startDate &&
           other.endDate == this.endDate &&
-          other.scope == this.scope);
+          other.scope == this.scope &&
+          other.origin == this.origin);
 }
 
 class PeriodsCompanion extends UpdateCompanion<Period> {
@@ -2463,6 +2509,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
   final Value<DateTime> startDate;
   final Value<DateTime> endDate;
   final Value<PeriodScope> scope;
+  final Value<String?> origin;
   const PeriodsCompanion({
     this.id = const Value.absent(),
     this.semesterId = const Value.absent(),
@@ -2471,6 +2518,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     this.startDate = const Value.absent(),
     this.endDate = const Value.absent(),
     this.scope = const Value.absent(),
+    this.origin = const Value.absent(),
   });
   PeriodsCompanion.insert({
     this.id = const Value.absent(),
@@ -2480,6 +2528,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     required DateTime startDate,
     required DateTime endDate,
     this.scope = const Value.absent(),
+    this.origin = const Value.absent(),
   }) : semesterId = Value(semesterId),
        kind = Value(kind),
        name = Value(name),
@@ -2493,6 +2542,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Expression<DateTime>? startDate,
     Expression<DateTime>? endDate,
     Expression<String>? scope,
+    Expression<String>? origin,
   }) {
     return RawValuesInsertable({
       if (id != null) 'id': id,
@@ -2502,6 +2552,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       if (startDate != null) 'start_date': startDate,
       if (endDate != null) 'end_date': endDate,
       if (scope != null) 'scope': scope,
+      if (origin != null) 'origin': origin,
     });
   }
 
@@ -2513,6 +2564,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
     Value<DateTime>? startDate,
     Value<DateTime>? endDate,
     Value<PeriodScope>? scope,
+    Value<String?>? origin,
   }) {
     return PeriodsCompanion(
       id: id ?? this.id,
@@ -2522,6 +2574,7 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
       startDate: startDate ?? this.startDate,
       endDate: endDate ?? this.endDate,
       scope: scope ?? this.scope,
+      origin: origin ?? this.origin,
     );
   }
 
@@ -2553,6 +2606,9 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
         $PeriodsTable.$converterscope.toSql(scope.value),
       );
     }
+    if (origin.present) {
+      map['origin'] = Variable<String>(origin.value);
+    }
     return map;
   }
 
@@ -2565,7 +2621,8 @@ class PeriodsCompanion extends UpdateCompanion<Period> {
           ..write('name: $name, ')
           ..write('startDate: $startDate, ')
           ..write('endDate: $endDate, ')
-          ..write('scope: $scope')
+          ..write('scope: $scope, ')
+          ..write('origin: $origin')
           ..write(')'))
         .toString();
   }
@@ -7800,6 +7857,385 @@ class ClassKeywordsCompanion extends UpdateCompanion<ClassKeyword> {
   }
 }
 
+class $AcademicDaysTable extends AcademicDays
+    with TableInfo<$AcademicDaysTable, AcademicDay> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $AcademicDaysTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _semesterIdMeta = const VerificationMeta(
+    'semesterId',
+  );
+  @override
+  late final GeneratedColumn<int> semesterId = GeneratedColumn<int>(
+    'semester_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES semesters (id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _dateMeta = const VerificationMeta('date');
+  @override
+  late final GeneratedColumn<DateTime> date = GeneratedColumn<DateTime>(
+    'date',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  @override
+  late final GeneratedColumnWithTypeConverter<DayKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+      ).withConverter<DayKind>($AcademicDaysTable.$converterkind);
+  static const VerificationMeta _labelMeta = const VerificationMeta('label');
+  @override
+  late final GeneratedColumn<String> label = GeneratedColumn<String>(
+    'label',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _examNameMeta = const VerificationMeta(
+    'examName',
+  );
+  @override
+  late final GeneratedColumn<String> examName = GeneratedColumn<String>(
+    'exam_name',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    semesterId,
+    date,
+    kind,
+    label,
+    examName,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'academic_days';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AcademicDay> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('semester_id')) {
+      context.handle(
+        _semesterIdMeta,
+        semesterId.isAcceptableOrUnknown(data['semester_id']!, _semesterIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_semesterIdMeta);
+    }
+    if (data.containsKey('date')) {
+      context.handle(
+        _dateMeta,
+        date.isAcceptableOrUnknown(data['date']!, _dateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dateMeta);
+    }
+    if (data.containsKey('label')) {
+      context.handle(
+        _labelMeta,
+        label.isAcceptableOrUnknown(data['label']!, _labelMeta),
+      );
+    }
+    if (data.containsKey('exam_name')) {
+      context.handle(
+        _examNameMeta,
+        examName.isAcceptableOrUnknown(data['exam_name']!, _examNameMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {semesterId, date};
+  @override
+  AcademicDay map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AcademicDay(
+      semesterId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}semester_id'],
+      )!,
+      date: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}date'],
+      )!,
+      kind: $AcademicDaysTable.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      label: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}label'],
+      ),
+      examName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}exam_name'],
+      ),
+    );
+  }
+
+  @override
+  $AcademicDaysTable createAlias(String alias) {
+    return $AcademicDaysTable(attachedDatabase, alias);
+  }
+
+  static JsonTypeConverter2<DayKind, String, String> $converterkind =
+      const EnumNameConverter<DayKind>(DayKind.values);
+}
+
+class AcademicDay extends DataClass implements Insertable<AcademicDay> {
+  final int semesterId;
+
+  /// Date-only (midnight), like `periods`.
+  final DateTime date;
+  final DayKind kind;
+  final String? label;
+
+  /// CAT1 / CAT2 / FAT on exam days.
+  final String? examName;
+  const AcademicDay({
+    required this.semesterId,
+    required this.date,
+    required this.kind,
+    this.label,
+    this.examName,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['semester_id'] = Variable<int>(semesterId);
+    map['date'] = Variable<DateTime>(date);
+    {
+      map['kind'] = Variable<String>(
+        $AcademicDaysTable.$converterkind.toSql(kind),
+      );
+    }
+    if (!nullToAbsent || label != null) {
+      map['label'] = Variable<String>(label);
+    }
+    if (!nullToAbsent || examName != null) {
+      map['exam_name'] = Variable<String>(examName);
+    }
+    return map;
+  }
+
+  AcademicDaysCompanion toCompanion(bool nullToAbsent) {
+    return AcademicDaysCompanion(
+      semesterId: Value(semesterId),
+      date: Value(date),
+      kind: Value(kind),
+      label: label == null && nullToAbsent
+          ? const Value.absent()
+          : Value(label),
+      examName: examName == null && nullToAbsent
+          ? const Value.absent()
+          : Value(examName),
+    );
+  }
+
+  factory AcademicDay.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AcademicDay(
+      semesterId: serializer.fromJson<int>(json['semesterId']),
+      date: serializer.fromJson<DateTime>(json['date']),
+      kind: $AcademicDaysTable.$converterkind.fromJson(
+        serializer.fromJson<String>(json['kind']),
+      ),
+      label: serializer.fromJson<String?>(json['label']),
+      examName: serializer.fromJson<String?>(json['examName']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'semesterId': serializer.toJson<int>(semesterId),
+      'date': serializer.toJson<DateTime>(date),
+      'kind': serializer.toJson<String>(
+        $AcademicDaysTable.$converterkind.toJson(kind),
+      ),
+      'label': serializer.toJson<String?>(label),
+      'examName': serializer.toJson<String?>(examName),
+    };
+  }
+
+  AcademicDay copyWith({
+    int? semesterId,
+    DateTime? date,
+    DayKind? kind,
+    Value<String?> label = const Value.absent(),
+    Value<String?> examName = const Value.absent(),
+  }) => AcademicDay(
+    semesterId: semesterId ?? this.semesterId,
+    date: date ?? this.date,
+    kind: kind ?? this.kind,
+    label: label.present ? label.value : this.label,
+    examName: examName.present ? examName.value : this.examName,
+  );
+  AcademicDay copyWithCompanion(AcademicDaysCompanion data) {
+    return AcademicDay(
+      semesterId: data.semesterId.present
+          ? data.semesterId.value
+          : this.semesterId,
+      date: data.date.present ? data.date.value : this.date,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      label: data.label.present ? data.label.value : this.label,
+      examName: data.examName.present ? data.examName.value : this.examName,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AcademicDay(')
+          ..write('semesterId: $semesterId, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('label: $label, ')
+          ..write('examName: $examName')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(semesterId, date, kind, label, examName);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AcademicDay &&
+          other.semesterId == this.semesterId &&
+          other.date == this.date &&
+          other.kind == this.kind &&
+          other.label == this.label &&
+          other.examName == this.examName);
+}
+
+class AcademicDaysCompanion extends UpdateCompanion<AcademicDay> {
+  final Value<int> semesterId;
+  final Value<DateTime> date;
+  final Value<DayKind> kind;
+  final Value<String?> label;
+  final Value<String?> examName;
+  final Value<int> rowid;
+  const AcademicDaysCompanion({
+    this.semesterId = const Value.absent(),
+    this.date = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.label = const Value.absent(),
+    this.examName = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AcademicDaysCompanion.insert({
+    required int semesterId,
+    required DateTime date,
+    required DayKind kind,
+    this.label = const Value.absent(),
+    this.examName = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : semesterId = Value(semesterId),
+       date = Value(date),
+       kind = Value(kind);
+  static Insertable<AcademicDay> custom({
+    Expression<int>? semesterId,
+    Expression<DateTime>? date,
+    Expression<String>? kind,
+    Expression<String>? label,
+    Expression<String>? examName,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (semesterId != null) 'semester_id': semesterId,
+      if (date != null) 'date': date,
+      if (kind != null) 'kind': kind,
+      if (label != null) 'label': label,
+      if (examName != null) 'exam_name': examName,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AcademicDaysCompanion copyWith({
+    Value<int>? semesterId,
+    Value<DateTime>? date,
+    Value<DayKind>? kind,
+    Value<String?>? label,
+    Value<String?>? examName,
+    Value<int>? rowid,
+  }) {
+    return AcademicDaysCompanion(
+      semesterId: semesterId ?? this.semesterId,
+      date: date ?? this.date,
+      kind: kind ?? this.kind,
+      label: label ?? this.label,
+      examName: examName ?? this.examName,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (semesterId.present) {
+      map['semester_id'] = Variable<int>(semesterId.value);
+    }
+    if (date.present) {
+      map['date'] = Variable<DateTime>(date.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        $AcademicDaysTable.$converterkind.toSql(kind.value),
+      );
+    }
+    if (label.present) {
+      map['label'] = Variable<String>(label.value);
+    }
+    if (examName.present) {
+      map['exam_name'] = Variable<String>(examName.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AcademicDaysCompanion(')
+          ..write('semesterId: $semesterId, ')
+          ..write('date: $date, ')
+          ..write('kind: $kind, ')
+          ..write('label: $label, ')
+          ..write('examName: $examName, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -7823,6 +8259,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SessionExceptionsTable sessionExceptions =
       $SessionExceptionsTable(this);
   late final $ClassKeywordsTable classKeywords = $ClassKeywordsTable(this);
+  late final $AcademicDaysTable academicDays = $AcademicDaysTable(this);
   late final Index mediaItemsStatus = Index(
     'media_items_status',
     'CREATE INDEX media_items_status ON media_items (status)',
@@ -7852,6 +8289,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     slotOverrides,
     sessionExceptions,
     classKeywords,
+    academicDays,
     mediaItemsStatus,
     mediaItemsClassTaken,
   ];
@@ -7996,6 +8434,13 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('class_keywords', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'semesters',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('academic_days', kind: UpdateKind.delete)],
     ),
   ]);
   @override
@@ -8277,6 +8722,24 @@ final class $$SemestersTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$AcademicDaysTable, List<AcademicDay>>
+  _academicDaysRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.academicDays,
+    aliasName: 'semesters__id__academic_days__semester_id',
+  );
+
+  $$AcademicDaysTableProcessedTableManager get academicDaysRefs {
+    final manager = $$AcademicDaysTableTableManager(
+      $_db,
+      $_db.academicDays,
+    ).filter((f) => f.semesterId.id.sqlEquals($_itemColumn<int>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(_academicDaysRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$SemestersTableFilterComposer
@@ -8439,6 +8902,31 @@ class $$SemestersTableFilterComposer
           }) => $$SlotOverridesTableFilterComposer(
             $db: $db,
             $table: $db.slotOverrides,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> academicDaysRefs(
+    Expression<bool> Function($$AcademicDaysTableFilterComposer f) f,
+  ) {
+    final $$AcademicDaysTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.academicDays,
+      getReferencedColumn: (t) => t.semesterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AcademicDaysTableFilterComposer(
+            $db: $db,
+            $table: $db.academicDays,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8650,6 +9138,31 @@ class $$SemestersTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> academicDaysRefs<T extends Object>(
+    Expression<T> Function($$AcademicDaysTableAnnotationComposer a) f,
+  ) {
+    final $$AcademicDaysTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.academicDays,
+      getReferencedColumn: (t) => t.semesterId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$AcademicDaysTableAnnotationComposer(
+            $db: $db,
+            $table: $db.academicDays,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$SemestersTableTableManager
@@ -8671,6 +9184,7 @@ class $$SemestersTableTableManager
             bool sessionsRefs,
             bool periodsRefs,
             bool slotOverridesRefs,
+            bool academicDaysRefs,
           })
         > {
   $$SemestersTableTableManager(_$AppDatabase db, $SemestersTable table)
@@ -8735,6 +9249,7 @@ class $$SemestersTableTableManager
                 sessionsRefs = false,
                 periodsRefs = false,
                 slotOverridesRefs = false,
+                academicDaysRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -8744,6 +9259,7 @@ class $$SemestersTableTableManager
                     if (sessionsRefs) db.sessions,
                     if (periodsRefs) db.periods,
                     if (slotOverridesRefs) db.slotOverrides,
+                    if (academicDaysRefs) db.academicDays,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -8848,6 +9364,26 @@ class $$SemestersTableTableManager
                           referencedColumn: 'semester_id',
                           typedResults: items,
                         ),
+                      if (academicDaysRefs)
+                        await $_getPrefetchedDataByColumns<
+                          Semester,
+                          $SemestersTable,
+                          AcademicDay,
+                          $AcademicDaysTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$SemestersTableReferences
+                              ._academicDaysRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$SemestersTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).academicDaysRefs,
+                          currentColumn: 'id',
+                          referencedColumn: 'semester_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -8874,6 +9410,7 @@ typedef $$SemestersTableProcessedTableManager =
         bool sessionsRefs,
         bool periodsRefs,
         bool slotOverridesRefs,
+        bool academicDaysRefs,
       })
     >;
 typedef $$CoursesTableCreateCompanionBuilder = CoursesCompanion Function({
@@ -10591,6 +11128,7 @@ typedef $$PeriodsTableCreateCompanionBuilder = PeriodsCompanion Function({
   required DateTime startDate,
   required DateTime endDate,
   Value<PeriodScope> scope,
+  Value<String?> origin,
 });
 typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<int> id,
@@ -10600,6 +11138,7 @@ typedef $$PeriodsTableUpdateCompanionBuilder = PeriodsCompanion Function({
   Value<DateTime> startDate,
   Value<DateTime> endDate,
   Value<PeriodScope> scope,
+  Value<String?> origin,
 });
 
 final class $$PeriodsTableReferences
@@ -10665,6 +11204,11 @@ class $$PeriodsTableFilterComposer
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
 
+  ColumnFilters<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnFilters(column),
+  );
+
   $$SemestersTableFilterComposer get semesterId {
     final $$SemestersTableFilterComposer composer = $composerBuilder(
       composer: this,
@@ -10728,6 +11272,11 @@ class $$PeriodsTableOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
+  ColumnOrderings<String> get origin => $composableBuilder(
+    column: $table.origin,
+    builder: (column) => ColumnOrderings(column),
+  );
+
   $$SemestersTableOrderingComposer get semesterId {
     final $$SemestersTableOrderingComposer composer = $composerBuilder(
       composer: this,
@@ -10778,6 +11327,9 @@ class $$PeriodsTableAnnotationComposer
 
   GeneratedColumnWithTypeConverter<PeriodScope, String> get scope =>
       $composableBuilder(column: $table.scope, builder: (column) => column);
+
+  GeneratedColumn<String> get origin =>
+      $composableBuilder(column: $table.origin, builder: (column) => column);
 
   $$SemestersTableAnnotationComposer get semesterId {
     final $$SemestersTableAnnotationComposer composer = $composerBuilder(
@@ -10838,6 +11390,7 @@ class $$PeriodsTableTableManager
                 Value<DateTime> startDate = const Value.absent(),
                 Value<DateTime> endDate = const Value.absent(),
                 Value<PeriodScope> scope = const Value.absent(),
+                Value<String?> origin = const Value.absent(),
               }) => PeriodsCompanion(
                 id: id,
                 semesterId: semesterId,
@@ -10846,6 +11399,7 @@ class $$PeriodsTableTableManager
                 startDate: startDate,
                 endDate: endDate,
                 scope: scope,
+                origin: origin,
               ),
           createCompanionCallback:
               ({
@@ -10856,6 +11410,7 @@ class $$PeriodsTableTableManager
                 required DateTime startDate,
                 required DateTime endDate,
                 Value<PeriodScope> scope = const Value.absent(),
+                Value<String?> origin = const Value.absent(),
               }) => PeriodsCompanion.insert(
                 id: id,
                 semesterId: semesterId,
@@ -10864,6 +11419,7 @@ class $$PeriodsTableTableManager
                 startDate: startDate,
                 endDate: endDate,
                 scope: scope,
+                origin: origin,
               ),
           withReferenceMapper: (p0) => p0
               .map(
@@ -15567,6 +16123,322 @@ typedef $$ClassKeywordsTableProcessedTableManager =
       ClassKeyword,
       PrefetchHooks Function({bool classId})
     >;
+typedef $$AcademicDaysTableCreateCompanionBuilder =
+    AcademicDaysCompanion Function({
+      required int semesterId,
+      required DateTime date,
+      required DayKind kind,
+      Value<String?> label,
+      Value<String?> examName,
+      Value<int> rowid,
+    });
+typedef $$AcademicDaysTableUpdateCompanionBuilder =
+    AcademicDaysCompanion Function({
+      Value<int> semesterId,
+      Value<DateTime> date,
+      Value<DayKind> kind,
+      Value<String?> label,
+      Value<String?> examName,
+      Value<int> rowid,
+    });
+
+final class $$AcademicDaysTableReferences
+    extends BaseReferences<_$AppDatabase, $AcademicDaysTable, AcademicDay> {
+  $$AcademicDaysTableReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static $SemestersTable _semesterIdTable(_$AppDatabase db) =>
+      db.semesters.createAlias('academic_days__semester_id__semesters__id');
+
+  $$SemestersTableProcessedTableManager get semesterId {
+    final $_column = $_itemColumn<int>('semester_id')!;
+
+    final manager = $$SemestersTableTableManager(
+      $_db,
+      $_db.semesters,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_semesterIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$AcademicDaysTableFilterComposer
+    extends Composer<_$AppDatabase, $AcademicDaysTable> {
+  $$AcademicDaysTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<DayKind, DayKind, String> get kind =>
+      $composableBuilder(
+        column: $table.kind,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get examName => $composableBuilder(
+    column: $table.examName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$SemestersTableFilterComposer get semesterId {
+    final $$SemestersTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.semesterId,
+      referencedTable: $db.semesters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SemestersTableFilterComposer(
+            $db: $db,
+            $table: $db.semesters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AcademicDaysTableOrderingComposer
+    extends Composer<_$AppDatabase, $AcademicDaysTable> {
+  $$AcademicDaysTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<DateTime> get date => $composableBuilder(
+    column: $table.date,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get label => $composableBuilder(
+    column: $table.label,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get examName => $composableBuilder(
+    column: $table.examName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$SemestersTableOrderingComposer get semesterId {
+    final $$SemestersTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.semesterId,
+      referencedTable: $db.semesters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SemestersTableOrderingComposer(
+            $db: $db,
+            $table: $db.semesters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AcademicDaysTableAnnotationComposer
+    extends Composer<_$AppDatabase, $AcademicDaysTable> {
+  $$AcademicDaysTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<DateTime> get date =>
+      $composableBuilder(column: $table.date, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<DayKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get label =>
+      $composableBuilder(column: $table.label, builder: (column) => column);
+
+  GeneratedColumn<String> get examName =>
+      $composableBuilder(column: $table.examName, builder: (column) => column);
+
+  $$SemestersTableAnnotationComposer get semesterId {
+    final $$SemestersTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.semesterId,
+      referencedTable: $db.semesters,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$SemestersTableAnnotationComposer(
+            $db: $db,
+            $table: $db.semesters,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$AcademicDaysTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $AcademicDaysTable,
+          AcademicDay,
+          $$AcademicDaysTableFilterComposer,
+          $$AcademicDaysTableOrderingComposer,
+          $$AcademicDaysTableAnnotationComposer,
+          $$AcademicDaysTableCreateCompanionBuilder,
+          $$AcademicDaysTableUpdateCompanionBuilder,
+          (AcademicDay, $$AcademicDaysTableReferences),
+          AcademicDay,
+          PrefetchHooks Function({bool semesterId})
+        > {
+  $$AcademicDaysTableTableManager(_$AppDatabase db, $AcademicDaysTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$AcademicDaysTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$AcademicDaysTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$AcademicDaysTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> semesterId = const Value.absent(),
+                Value<DateTime> date = const Value.absent(),
+                Value<DayKind> kind = const Value.absent(),
+                Value<String?> label = const Value.absent(),
+                Value<String?> examName = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AcademicDaysCompanion(
+                semesterId: semesterId,
+                date: date,
+                kind: kind,
+                label: label,
+                examName: examName,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required int semesterId,
+                required DateTime date,
+                required DayKind kind,
+                Value<String?> label = const Value.absent(),
+                Value<String?> examName = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AcademicDaysCompanion.insert(
+                semesterId: semesterId,
+                date: date,
+                kind: kind,
+                label: label,
+                examName: examName,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$AcademicDaysTable, AcademicDay>(table),
+                  $$AcademicDaysTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({semesterId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (semesterId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.semesterId,
+                        referencedTable: $$AcademicDaysTableReferences
+                            ._semesterIdTable(db),
+                        referencedColumn: $$AcademicDaysTableReferences
+                            ._semesterIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$AcademicDaysTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $AcademicDaysTable,
+      AcademicDay,
+      $$AcademicDaysTableFilterComposer,
+      $$AcademicDaysTableOrderingComposer,
+      $$AcademicDaysTableAnnotationComposer,
+      $$AcademicDaysTableCreateCompanionBuilder,
+      $$AcademicDaysTableUpdateCompanionBuilder,
+      (AcademicDay, $$AcademicDaysTableReferences),
+      AcademicDay,
+      PrefetchHooks Function({bool semesterId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -15603,4 +16475,6 @@ class $AppDatabaseManager {
       $$SessionExceptionsTableTableManager(_db, _db.sessionExceptions);
   $$ClassKeywordsTableTableManager get classKeywords =>
       $$ClassKeywordsTableTableManager(_db, _db.classKeywords);
+  $$AcademicDaysTableTableManager get academicDays =>
+      $$AcademicDaysTableTableManager(_db, _db.academicDays);
 }

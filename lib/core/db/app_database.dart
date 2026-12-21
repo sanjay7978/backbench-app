@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../../features/calendar/domain/calendar_day.dart' show DayKind;
 import 'converters.dart';
 import 'enums.dart';
 import 'app_database.steps.dart';
@@ -25,6 +26,7 @@ part 'app_database.g.dart';
     SlotOverrides,
     SessionExceptions,
     ClassKeywords,
+    AcademicDays,
   ],
   include: {'media_fts.drift'},
 )
@@ -33,7 +35,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -88,6 +90,10 @@ class AppDatabase extends _$AppDatabase {
         await m.addColumn(d, d.updatedAt);
         await m.createTable(schema.deadlineMedia);
         await m.createTable(schema.dismissedSuggestions);
+      },
+      from5To6: (m, schema) async {
+        await m.addColumn(schema.periods, schema.periods.origin);
+        await m.createTable(schema.academicDays);
       },
     ),
     // SQLite ignores foreign keys unless this is switched on per connection.

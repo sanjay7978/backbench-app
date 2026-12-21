@@ -75,6 +75,10 @@ List<ClassSlot> buildClassSlots({
   ];
 }
 
+/// Default "has classes" rule: Monday to Friday (Saturdays and Sundays are
+/// holidays; no day-order timetable is applied).
+bool isWeekday(DateTime day) => day.weekday < DateTime.saturday;
+
 enum SlotStatus { done, now, upcoming }
 
 /// The next class and which day it is on.
@@ -107,17 +111,28 @@ class Schedule {
     return SlotStatus.upcoming;
   }
 
-  /// First class that has not started yet, looking up to 7 days ahead
-  /// (day 7 is the same weekday next week). Null if there are no classes.
+  /// First class that has not started yet. Null if there are none.
   ///
   /// [cancelledToday] are class ids marked "Cancelled today" (R-D2.6); those
   /// blocks are skipped for today only.
-  NextSlot? nextSlot(DateTime now, {Set<String> cancelledToday = const {}}) {
+  ///
+  /// [isInstructional] says whether a calendar day (date part only) has
+  /// classes; holidays, exam days and weekends are skipped. The default is
+  /// Mon-Fri. Pure on purpose: the caller passes a function built from the
+  /// academic calendar instead of this class reading the database.
+  NextSlot? nextSlot(
+    DateTime now, {
+    Set<String> cancelledToday = const {},
+    bool Function(DateTime day)? isInstructional,
+  }) {
     final m = minutesOfDay(now);
-    for (var ahead = 0; ahead <= 7; ahead++) {
-      final weekday = (now.weekday - 1 + ahead) % 7 + 1;
+    final ok = isInstructional ?? isWeekday;
+    // 60 days covers a long break (e.g. the summer vacation).
+    for (var ahead = 0; ahead <= 60; ahead++) {
+      final day = DateTime(now.year, now.month, now.day + ahead);
+      if (!ok(day)) continue;
       for (final s in slots) {
-        if (s.weekday != weekday) continue;
+        if (s.weekday != day.weekday) continue;
         if (ahead == 0 && s.startMin <= m) continue;
         if (ahead == 0 && cancelledToday.contains(s.classId)) continue;
         return NextSlot(s, ahead);
@@ -137,5 +152,17 @@ String describeNext(NextSlot next, DateTime now) {
     return mm == 0 ? 'in $h h' : 'in $h h $mm min';
   }
   if (next.daysAhead == 1) return 'Tomorrow $start';
-  return '${weekdayShort(next.slot.weekday)} $start';
+  final day = weekdayShort(next.slot.weekday);
+  // A week or more away (e.g. after a vacation), "Mon" alone would read as
+  // this coming Monday: add the date.
+  if (next.daysAhead >= 7) {
+    final d = DateTime(now.year, now.month, now.day + next.daysAhead);
+    return '$day ${d.day} ${_monthShort[d.month - 1]} · $start';
+  }
+  return '$day $start';
 }
+
+const _monthShort = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];

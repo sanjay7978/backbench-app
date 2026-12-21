@@ -1,5 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <!-- Change app name here (and lib/app/app_info.dart): see resValue in build.gradle.kts -->
+    <!-- Only used to download the public academic calendar. Nothing from the
+         phone is ever uploaded. -->
+    <uses-permission android:name="android.permission.INTERNET" />
     <!-- Gallery access (photo_manager). We only read images, never videos. -->
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
     <!-- Android 14+: lets the user share only selected photos ("limited"). -->

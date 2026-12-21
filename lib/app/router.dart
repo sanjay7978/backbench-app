@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/calendar/ui/calendar_screen.dart';
 import '../features/home/ui/home_screen.dart';
 import '../features/inbox/ui/inbox_screen.dart';
 import '../features/media/ui/photo_viewer.dart';
@@ -10,6 +11,7 @@ import '../features/subjects/ui/general_screen.dart';
 import '../features/subjects/ui/subject_screen.dart';
 import '../features/subjects/ui/subjects_screen.dart';
 import '../features/onboarding/ui/consent_screen.dart';
+import '../features/calendar/ui/calendar_updates_screen.dart';
 import '../features/settings/ui/folders_screen.dart';
 import '../features/deadlines/ui/deadline_detail_screen.dart';
 import '../features/deadlines/ui/deadlines_screen.dart';
@@ -71,6 +73,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
+              GoRoute(
+                path: '/calendar',
+                builder: (_, _) => const CalendarScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
               GoRoute(path: '/inbox', builder: (_, _) => const InboxScreen()),
             ],
           ),
@@ -126,6 +136,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(path: 'folders', builder: (_, _) => const FoldersScreen()),
           GoRoute(path: 'holidays', builder: (_, _) => const HolidaysScreen()),
+          GoRoute(
+            path: 'calendar',
+            builder: (_, _) => const CalendarUpdatesScreen(),
+          ),
           GoRoute(path: 'exams', builder: (_, _) => const ExamDatesScreen()),
           GoRoute(
             path: 'reminders',

@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import 'converters.dart';
+import '../../features/calendar/domain/calendar_day.dart' show DayKind;
 import 'enums.dart';
 
 // drift generates a row class from each table: Semesters -> Semester (drift
@@ -75,6 +76,27 @@ class Periods extends Table {
   TextColumn get scope => textEnum<PeriodScope>().withDefault(
     Constant(PeriodScope.academic.name),
   )();
+
+  /// 'calendar' when derived from an imported academic calendar; null =
+  /// entered by hand. Added in schema v6.
+  TextColumn get origin => text().nullable()();
+}
+
+/// One row per day of an imported academic calendar PDF. Added in schema v6.
+class AcademicDays extends Table {
+  IntColumn get semesterId =>
+      integer().references(Semesters, #id, onDelete: KeyAction.cascade)();
+
+  /// Date-only (midnight), like `periods`.
+  DateTimeColumn get date => dateTime()();
+  TextColumn get kind => textEnum<DayKind>()();
+  TextColumn get label => text().nullable()();
+
+  /// CAT1 / CAT2 / FAT on exam days.
+  TextColumn get examName => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {semesterId, date};
 }
 
 @TableIndex(name: 'media_items_status', columns: {#status})
