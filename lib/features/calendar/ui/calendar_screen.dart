@@ -1,5 +1,4 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
@@ -26,7 +25,6 @@ class CalendarScreen extends ConsumerWidget {
     final semester = ref.watch(
       activeTimetableProvider.select((t) => t.value?.semester),
     );
-    final hasCalendar = ref.watch(hasAcademicCalendarProvider);
     if (now == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
@@ -46,9 +44,8 @@ class CalendarScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          if (!hasCalendar) const _UploadCard(),
           // The key makes the pager restart when the month range changes
-          // (e.g. right after importing a calendar).
+          // (e.g. when the semester dates change).
           _MonthPager(
             key: ValueKey('$first-$last'),
             first: first,
@@ -58,35 +55,6 @@ class CalendarScreen extends ConsumerWidget {
           const SizedBox(height: 12),
           const _Legend(),
         ],
-      ),
-    );
-  }
-}
-
-class _UploadCard extends StatelessWidget {
-  const _UploadCard();
-
-  @override
-  Widget build(BuildContext context) {
-    return Card(
-      color: Theme.of(context).colorScheme.secondaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Upload your VIT academic calendar (PDF) to see holidays and '
-              'CAT/FAT days',
-            ),
-            const SizedBox(height: 8),
-            FilledButton.icon(
-              icon: const Icon(Icons.upload_file),
-              label: const Text('Upload'),
-              onPressed: () => context.push('/calendar/import'),
-            ),
-          ],
-        ),
       ),
     );
   }

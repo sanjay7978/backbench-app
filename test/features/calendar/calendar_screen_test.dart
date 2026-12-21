@@ -101,22 +101,15 @@ void main() {
       (decoOf(tester, 'day-2026-12-18').border! as Border).top.width,
       lessThan(2),
     );
-    expect(
-      find.textContaining('Upload your VIT academic calendar'),
-      findsNothing,
-    );
+    expect(find.text('Upload'), findsNothing);
     await h.dispose(tester);
   });
 
-  testWidgets('upload card shows without a calendar; grid uses fallback', (
+  testWidgets('no upload card; without a calendar the grid uses fallback', (
     tester,
   ) async {
     final h = await open(tester);
-    expect(
-      find.textContaining('Upload your VIT academic calendar'),
-      findsOneWidget,
-    );
-    expect(find.text('Upload'), findsOneWidget);
+    expect(find.text('Upload'), findsNothing);
     final s = schemeOf(tester);
     expect(decoOf(tester, 'day-2026-12-20').color, s.surfaceContainerHighest);
     expect(decoOf(tester, 'day-2026-12-15').color, s.surface);
