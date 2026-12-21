@@ -314,6 +314,7 @@ From the `periods` table (`kind = exam`): CAT1, CAT2, FAT dates.
 | R-K4 | FAT view shows all portions |
 | R-K5 | doc types `syllabus`, `rubric` are pinned to **all** portions regardless of date |
 | R-K6 | if exam dates are not set yet → no portion tag; UI shows "Set your CAT dates" prompt |
+| R-K8 | camera photos taken inside an exam period are not time-matched (no classes on exam days); screenshots are still processed. Exam days themselves count as part of that exam's portion (end date inclusive) |
 | R-K7 | non-camera items (WhatsApp, screenshots) use `taken_at` too — a forwarded board photo may arrive late; if its text contains a date of a class day, use that date instead (optional, v2) |
 
 ---

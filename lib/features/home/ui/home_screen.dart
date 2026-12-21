@@ -11,6 +11,9 @@ import '../../timetable/domain/labels.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
 import '../../ingestion/scan_controller.dart';
 import '../../settings/data/settings_providers.dart';
+import '../../subjects/domain/exam_portion.dart';
+import '../../subjects/domain/view_items.dart';
+import '../../subjects/subjects_providers.dart';
 import 'gallery_status_card.dart';
 import 'session_tile.dart';
 
@@ -91,6 +94,7 @@ class _HomeBody extends ConsumerWidget {
       padding: const EdgeInsets.all(16),
       children: [
         const GalleryStatusCard(),
+        _ExamBanner(today: DateTime(now.year, now.month, now.day)),
         _NextClassCard(next: next, now: now),
         const SizedBox(height: 24),
         Text(
@@ -130,6 +134,57 @@ class _HomeBody extends ConsumerWidget {
         const _ComingUp(),
         const SizedBox(height: 72), // keeps the last card clear of the FAB
       ],
+    );
+  }
+}
+
+/// "CAT-1 in 9 days · 3 subjects with photos", shown only when an exam
+/// starts within [_bannerDays] days. Tap opens Subjects.
+class _ExamBanner extends ConsumerWidget {
+  const _ExamBanner({required this.today});
+  final DateTime today;
+
+  static const _bannerDays = 21;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final schedule = ref.watch(examScheduleProvider);
+    final next = schedule.nextExam(today);
+    if (next == null) return const SizedBox.shrink();
+    final days = next.start.difference(today).inDays;
+    if (days > _bannerDays) return const SizedBox.shrink();
+
+    final view = switch (next.name) {
+      'CAT-1' => ExamView.cat1,
+      'CAT-2' => ExamView.cat2,
+      _ => ExamView.fat,
+    };
+    final groups = ref.watch(subjectGroupsProvider);
+    final keyOfClass = {
+      for (final g in groups)
+        for (final id in g.classIds) id: g.key,
+    };
+    final n = subjectsWithPhotosIn(
+      ref.watch(filedMetaProvider).value ?? const [],
+      (id) => keyOfClass[id],
+      view,
+      schedule,
+    );
+    final when = days == 0
+        ? '${next.name} starts today'
+        : '${next.name} in $days ${days == 1 ? 'day' : 'days'}';
+    final text = n == 0
+        ? when
+        : '$when · $n ${n == 1 ? 'subject' : 'subjects'} with photos';
+    return Card(
+      color: Theme.of(context).colorScheme.tertiaryContainer,
+      child: ListTile(
+        leading: const Icon(Icons.school_outlined),
+        title: Text(text),
+        trailing: const Icon(Icons.chevron_right),
+        // Subjects is a tab of the bottom bar, so go() (not push) switches it.
+        onTap: () => context.go('/subjects'),
+      ),
     );
   }
 }

@@ -4,25 +4,60 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
 import '../../deadlines/deadlines_providers.dart';
+import '../../export/ui/export_flow.dart';
 import '../../deadlines/ui/deadline_list.dart';
 import '../../deadlines/ui/quick_add_sheet.dart';
 import '../../deadlines/ui/suggestion_card.dart';
 import '../../media/ui/asset_thumbnail.dart';
+import '../../settings/data/settings_providers.dart';
+import '../../timetable/ui/timetable_view_providers.dart' show nowProvider;
+import '../domain/exam_portion.dart';
 import '../domain/important_grouping.dart';
 import '../domain/photo_grouping.dart';
+import '../domain/view_items.dart';
 import '../subjects_providers.dart';
+import 'exam_view_selector.dart';
 import 'important_groups_view.dart';
 
-class SubjectScreen extends ConsumerWidget {
+class SubjectScreen extends ConsumerStatefulWidget {
   const SubjectScreen({super.key, required this.courseKey});
   final String courseKey;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<SubjectScreen> createState() => _SubjectScreenState();
+}
+
+class _SubjectScreenState extends ConsumerState<SubjectScreen> {
+  /// The user's pick. Null = nobody chose yet, so the default (the next
+  /// exam's portion, if it is close) applies. It lives in this State, so it
+  /// stays while the page is open and resets when the page is left.
+  ExamView? _picked;
+
+  @override
+  Widget build(BuildContext context) {
+    final courseKey = widget.courseKey;
     final group = ref
         .watch(subjectGroupsProvider)
         .where((g) => g.key == courseKey)
         .firstOrNull;
+    final schedule = ref.watch(examScheduleProvider);
+    final loaded = ref.watch(examPeriodsProvider).hasValue;
+    // select() makes this rebuild only when the IST day changes.
+    final today = ref.watch(
+      nowProvider.select(
+        (n) => n.value == null
+            ? null
+            : DateTime(n.value!.year, n.value!.month, n.value!.day),
+      ),
+    );
+    // Without exam dates the portions are undefined: always All (R-K6).
+    final view = !schedule.hasPortions
+        ? ExamView.all
+        : _picked ??
+              (today == null ? ExamView.all : defaultView(schedule, today));
+    final count = ref.watch(
+      _viewCountProvider((courseKey: courseKey, view: view)),
+    );
     // DefaultTabController wires the TabBar and TabBarView together.
     return DefaultTabController(
       length: 3,
@@ -30,6 +65,23 @@ class SubjectScreen extends ConsumerWidget {
         floatingActionButton: _DatesFab(courseKey: courseKey),
         appBar: AppBar(
           title: Text(group?.title ?? courseKey),
+          actions: [
+            IconButton(
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              // A null onPressed disables the button; the tooltip says why.
+              tooltip: count == 0
+                  ? 'Nothing to export in this view'
+                  : 'Export PDF',
+              onPressed: count == 0
+                  ? null
+                  : () => exportSubjectPdf(
+                      context,
+                      ref,
+                      courseKey: courseKey,
+                      view: view,
+                    ),
+            ),
+          ],
           bottom: const TabBar(
             tabs: [
               Tab(text: 'Class Photos'),
@@ -38,17 +90,44 @@ class SubjectScreen extends ConsumerWidget {
             ],
           ),
         ),
-        body: TabBarView(
+        body: Column(
           children: [
-            _ClassPhotos(courseKey: courseKey),
-            _Important(courseKey: courseKey),
-            _Dates(courseKey: courseKey),
+            if (schedule.hasPortions)
+              ExamViewSelector(
+                view: view,
+                count: count,
+                onChanged: (v) => setState(() => _picked = v),
+              )
+            else if (loaded)
+              const SetExamDatesCard(), // R-K6
+            Expanded(
+              child: TabBarView(
+                children: [
+                  _ClassPhotos(courseKey: courseKey, view: view),
+                  _Important(courseKey: courseKey, view: view),
+                  _Dates(courseKey: courseKey, view: view),
+                ],
+              ),
+            ),
           ],
         ),
       ),
     );
   }
 }
+
+/// Items shown in a view (photos + General), for the count under the selector.
+final _viewCountProvider = Provider.autoDispose
+    .family<int, ({String courseKey, ExamView view})>((ref, a) {
+      final photos = ref.watch(subjectPhotosProvider(a.courseKey)).value;
+      final general = ref.watch(subjectGeneralProvider(a.courseKey));
+      return itemsInView(
+        photos ?? const [],
+        [for (final g in general) g.item],
+        a.view,
+        ref.watch(examScheduleProvider),
+      ).length;
+    });
 
 /// "+" that adds a deadline to this subject; shown only on the Dates tab.
 class _DatesFab extends ConsumerWidget {
@@ -76,18 +155,23 @@ class _DatesFab extends ConsumerWidget {
 
 /// Quizzes, DAs, reviews... of this subject (theory + lab).
 class _Dates extends ConsumerWidget {
-  const _Dates({required this.courseKey});
+  const _Dates({required this.courseKey, required this.view});
   final String courseKey;
+  final ExamView view;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final rows = ref.watch(courseDeadlinesProvider(courseKey));
+    final schedule = ref.watch(examScheduleProvider);
     return rows.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (_, _) =>
           const Center(child: Text('Could not load dates. Please reopen.')),
       data: (items) => DeadlineGroupsView(
-        deadlines: items,
+        deadlines: [
+          for (final d in items)
+            if (deadlineInView(d.dueAt, view, schedule)) d,
+        ],
         emptyText: 'No dates yet. Tap + to add a quiz, DA or review.',
         // Dates found in screenshots of this subject (R-L6: ask, never auto-add).
         header: [SuggestionsSection(courseKey: courseKey)],
@@ -100,29 +184,29 @@ class _Dates extends ConsumerWidget {
 /// course that is not a board / slide / notes photo, plus General items
 /// linked to it (R-I2).
 class _Important extends ConsumerWidget {
-  const _Important({required this.courseKey});
+  const _Important({required this.courseKey, required this.view});
   final String courseKey;
+  final ExamView view;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final photos = ref.watch(subjectPhotosProvider(courseKey));
-    final general = ref.watch(generalItemsProvider).value ?? const [];
-    final group = ref
-        .watch(subjectGroupsProvider)
-        .where((g) => g.key == courseKey)
-        .firstOrNull;
+    final mine = {
+      for (final g in ref.watch(subjectGeneralProvider(courseKey)))
+        g.item.assetId: g,
+    };
+    final schedule = ref.watch(examScheduleProvider);
+    bool shown(MediaItem m) =>
+        inView((takenAt: m.takenAt, docType: m.docType), view, schedule);
     return photos.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) =>
           const Center(child: Text('Could not load this. Please reopen.')),
-      data: (items) {
-        final mine = {
-          for (final g in general)
-            if (group != null && g.classIds.any(group.classIds.contains))
-              g.item.assetId: g,
-        };
+      data: (all) {
+        final items = all.where(shown).toList();
         final groups = importantGroups(items, [
-          for (final g in mine.values) g.item,
+          for (final g in mine.values)
+            if (shown(g.item)) g.item,
         ]);
         if (groups.isEmpty) {
           return const _Placeholder(
@@ -155,8 +239,9 @@ class _Placeholder extends StatelessWidget {
 }
 
 class _ClassPhotos extends ConsumerStatefulWidget {
-  const _ClassPhotos({required this.courseKey});
+  const _ClassPhotos({required this.courseKey, required this.view});
   final String courseKey;
+  final ExamView view;
 
   @override
   ConsumerState<_ClassPhotos> createState() => _ClassPhotosState();
@@ -188,15 +273,28 @@ class _ClassPhotosState extends ConsumerState<_ClassPhotos> {
     final courseKey = widget.courseKey;
     final photos = ref.watch(subjectPhotosProvider(courseKey));
     final slots = ref.watch(classSlotsProvider);
+    final schedule = ref.watch(examScheduleProvider);
     return photos.when(
       loading: () => const Center(child: CircularProgressIndicator()),
       error: (e, _) =>
           const Center(child: Text('Could not load photos. Please reopen.')),
       data: (all) {
-        final items = classPhotoItems(all);
+        // Filter first: a duplicate copy follows its own time, which is
+        // within seconds of its primary's.
+        final items = classPhotoItems([
+          for (final m in all)
+            if (inView(
+              (takenAt: m.takenAt, docType: m.docType),
+              widget.view,
+              schedule,
+            ))
+              m,
+        ]);
         if (items.isEmpty) {
-          return const _Placeholder(
-            'No class photos yet. Photos taken during this class show up here automatically.',
+          return _Placeholder(
+            widget.view == ExamView.all
+                ? 'No class photos yet. Photos taken during this class show up here automatically.'
+                : 'No class photos in this exam portion.',
           );
         }
         final days = groupPhotos(items, slots);

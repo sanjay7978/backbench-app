@@ -243,6 +243,48 @@ void main() {
       expect(m['shot']!.status, MediaStatus.pending);
     });
 
+    test('R-K8 exam periods exclude camera photos, not screenshots', () async {
+      final sem = await db.select(db.semesters).getSingle();
+      await db
+          .into(db.periods)
+          .insert(
+            PeriodsCompanion.insert(
+              semesterId: sem.id,
+              kind: PeriodKind.exam,
+              name: 'CAT1',
+              startDate: DateTime(2026, 12, 14),
+              endDate: DateTime(2026, 12, 15),
+            ),
+          );
+      await run(scanner.fullScan());
+      final m = await byId();
+      expect(m['inside']!.status, MediaStatus.excluded);
+      expect(m['inside']!.tags, ['R-K8']);
+      expect(m['shot']!.status, MediaStatus.pending);
+    });
+
+    test(
+      'editing exam dates changes the scan context (re-sort once)',
+      () async {
+        await run(scanner.fullScan());
+        expect((await byId())['inside']!.status, isNot(MediaStatus.excluded));
+        final sem = await db.select(db.semesters).getSingle();
+        await db
+            .into(db.periods)
+            .insert(
+              PeriodsCompanion.insert(
+                semesterId: sem.id,
+                kind: PeriodKind.exam,
+                name: 'CAT1',
+                startDate: DateTime(2026, 12, 14),
+                endDate: DateTime(2026, 12, 15),
+              ),
+            );
+        await run(scanner.incrementalScan());
+        expect((await byId())['inside']!.tags, ['R-K8']);
+      },
+    );
+
     test('Found N is known before phase 2 starts', () async {
       final all = await scanner.fullScan().toList();
       final firstQuality = all.firstWhere((p) => p.phase == ScanPhase.quality);

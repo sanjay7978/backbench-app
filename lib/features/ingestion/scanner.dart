@@ -221,15 +221,14 @@ class Scanner {
     ];
     final periodSpans = [
       for (final p in periods)
-        // Exam dates (M4b) are not used by any sorting rule (exclude_rules
-        // skips PeriodKind.exam), so keep them out of the context and the
-        // fingerprint: editing them must not trigger a full re-sort.
-        if (p.kind != PeriodKind.exam)
-          PeriodSpan(
-            DateRange(p.startDate, p.endDate),
-            kind: p.kind,
-            scope: p.scope,
-          ),
+        // Exam periods are part of the fingerprint again (R-K8: camera photos
+        // on exam days are not time-matched), so editing the exam dates
+        // re-sorts camera photos once.
+        PeriodSpan(
+          DateRange(p.startDate, p.endDate),
+          kind: p.kind,
+          scope: p.scope,
+        ),
     ];
     final overrideSpecs = [
       for (final o in overrides)

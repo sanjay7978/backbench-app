@@ -76,8 +76,8 @@ class ScheduleChangesRepository {
       );
 
   // --- Exam dates (M4b) ----------------------------------------------------
-  // Stored as periods of kind `exam`. They are NOT part of the scan
-  // fingerprint (no sorting rule uses them), so editing never re-sorts.
+  // Stored as periods of kind `exam`. They are part of the scan fingerprint
+  // (R-K8), so editing them re-sorts camera photos on the next scan.
 
   /// The valid exam period names.
   static const examNames = ['CAT1', 'CAT2', 'FAT'];

@@ -290,6 +290,26 @@ class IngestionRepository {
     );
   }
 
+  /// Class, time and doc type of every filed photo (live). Light query for
+  /// the Home exam banner, which only needs to count subjects per portion.
+  Stream<List<({String classId, DateTime? takenAt, DocType? docType})>>
+  watchFiledMeta() {
+    final m = _db.mediaItems;
+    final q = _db.selectOnly(m)
+      ..addColumns([m.classId, m.takenAt, m.docType])
+      ..where(m.status.isIn(_filedStatuses) & m.classId.isNotNull());
+    return q.watch().map(
+      (rows) => [
+        for (final r in rows)
+          (
+            classId: r.read(m.classId)!,
+            takenAt: r.read(m.takenAt),
+            docType: r.readWithConverter<DocType?, String>(m.docType),
+          ),
+      ],
+    );
+  }
+
   /// User action: file [ids] under [classId]. Also suggests [classId] for
   /// other inbox items taken within [suggestionWindow] of any of them.
   /// Returns a snapshot for [undo].

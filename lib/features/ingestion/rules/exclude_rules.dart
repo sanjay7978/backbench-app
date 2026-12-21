@@ -158,12 +158,15 @@ ExcludeDecision evaluateExcludes(
     }
   }
 
-  // R-C5 / R-D2.3 / R-D2.7: pause, holiday and personal leave apply to
-  // camera photos only; screenshots inside them are still processed
+  // R-C5 / R-D2.3 / R-D2.7 / R-K8: pause, holiday, personal leave and exam
+  // periods (no classes on exam days) apply to camera photos only; screenshots inside them are still processed
   // (exam schedules arrive then).
   if (source == IngestSource.camera) {
     for (final p in periods) {
-      if (p.kind == PeriodKind.exam || !p.range.contains(t)) continue;
+      if (!p.range.contains(t)) continue;
+      if (p.kind == PeriodKind.exam) {
+        return const ExcludeDecision.exclude('R-K8', 'inside exam period');
+      }
       if (p.kind == PeriodKind.holiday) {
         return const ExcludeDecision.exclude('R-D2.3', 'holiday');
       }

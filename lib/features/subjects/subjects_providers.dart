@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/db/app_database.dart';
+import '../../core/db/enums.dart' show DocType;
 import '../ingestion/ingestion_providers.dart';
 import '../ingestion/ingestion_repository.dart' show GeneralItem;
 import '../timetable/data/timetable_providers.dart';
@@ -143,3 +144,26 @@ final subjectPhotosProvider = StreamProvider.family<List<MediaItem>, String>((
 final generalItemsProvider = StreamProvider<List<GeneralItem>>(
   (ref) => ref.watch(ingestionRepositoryProvider).watchGeneral(),
 );
+
+/// General items (R-I2) linked to this subject, newest first (live).
+final subjectGeneralProvider = Provider.family<List<GeneralItem>, String>((
+  ref,
+  courseKey,
+) {
+  final general = ref.watch(generalItemsProvider).value ?? const [];
+  final group = ref
+      .watch(subjectGroupsProvider)
+      .where((g) => g.key == courseKey)
+      .firstOrNull;
+  if (group == null) return const [];
+  return [
+    for (final g in general)
+      if (g.classIds.any(group.classIds.contains)) g,
+  ];
+});
+
+/// Class, time and doc type of every filed photo (live), for the Home banner.
+final filedMetaProvider =
+    StreamProvider<
+      List<({String classId, DateTime? takenAt, DocType? docType})>
+    >((ref) => ref.watch(ingestionRepositoryProvider).watchFiledMeta());
