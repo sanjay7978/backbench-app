@@ -28,8 +28,10 @@ import 'content/text_normalizer.dart';
 import 'content/visual_hint.dart';
 import 'decide/class_scoring.dart';
 import 'decide/doc_type.dart';
+import 'decide/fusion.dart' show PhotoBucket;
 import 'decide/sorting_pipeline.dart';
 import 'gallery/gallery_source.dart';
+import 'evidence_rows.dart';
 import 'ingestion_config.dart';
 import 'ingestion_repository.dart';
 import 'model/gallery_asset.dart';
@@ -266,6 +268,11 @@ class Scanner {
       overrides: overrideSpecs,
       exceptions: cancelled,
       neverScan: neverScan,
+      holidays: [
+        for (final p in periodSpans)
+          if (p.kind == PeriodKind.holiday && p.scope == PeriodScope.academic)
+            p.range,
+      ],
       fullAfter: fullAfter,
       hash: _fnv1a(parts.join('\n')),
     );
@@ -442,6 +449,7 @@ class Scanner {
       slots: ctx.slots,
       cancelled: ctx.exceptions,
       overrides: ctx.overrides,
+      holidays: ctx.holidays,
       profiles: await repo.loadKeywordProfiles(),
       now: _now(),
     );
@@ -532,6 +540,12 @@ class Scanner {
       locked: locked,
       lockedClassId: locked ? r.classId : null,
       lockedByUser: r.userCorrected || r.status == MediaStatus.user,
+      blur: r.blurScore,
+      // Brightness is only kept in assign_debug (JSON number: int or double).
+      brightness:
+          ((_decodeMap(r.assignDebug)['quality'] as Map?)?['brightness']
+                  as num?)
+              ?.toDouble(),
     );
   }
 
@@ -559,7 +573,17 @@ class Scanner {
         r.secondSuggestedClassId != second ||
         r.docType != o.docType ||
         !_sameTags(r.tags, tags);
-    if (!force && !changed) return;
+    final evidence = evidenceFromOutcome(
+      o,
+      pipelineVersion: IngestionConfig.pipelineVersion,
+      at: _now(),
+    );
+    if (!force && !changed) {
+      // The decision stands, but the evidence (session key, scores) is
+      // refreshed so it always matches the latest day-level view.
+      await repo.replaceEvidence(evidence);
+      return;
+    }
 
     final prevRules = prevDbg['rules'];
     final rules = <String>{
@@ -582,6 +606,7 @@ class Scanner {
       tags: tags,
       assignDebugJson: json,
       links: d.links,
+      evidence: evidence,
     );
     // Section Q: log every change of class, status or suggestions (never
     // user rows). The signals of an unchanged decision are in assign_debug.
@@ -805,9 +830,9 @@ class Scanner {
     }
   }
 
-  /// Stores blur score + hash for each analysed row and applies the R-E1..E3
-  /// verdict: ignored (R-E1/R-E3, TODO(M3): keep when OCR finds >= 30 chars)
-  /// or tag `blurry` (R-E2). The numbers also go into `assign_debug`.
+  /// Stores blur score + hash for each analysed row and tags blurry / dark
+  /// camera photos (they are still read and sorted). The numbers also go into
+  /// `assign_debug`.
   Future<void> _applyQuality(Map<String, QualityResult> results) async {
     if (results.isEmpty) return;
     await repo.inTransaction(() async {
@@ -832,34 +857,31 @@ class Scanner {
               row.source == MediaSource.camera ||
               row.source == MediaSource.inApp,
         );
+        // Quality only tags the photo now; the fusion step weighs it.
+        // (R-E1/R-E3 tags of older pipeline versions are dropped too.)
         final tags = [
           for (final t in row.tags)
-            if (t != 'blurry' && !qualityIgnoreTags.contains(t)) t,
-          if (v.isBlurry) 'blurry',
-          if (v.isIgnored) v.rule!,
+            if (t != 'blurry' && t != 'dark' && t != 'R-E1' && t != 'R-E3') t,
+          if (v.blurry) 'blurry',
+          if (v.dark) 'dark',
         ];
         final debug = _decodeMap(row.assignDebug)
           ..['quality'] = {
             'blur': q.blurScore,
             'brightness': q.brightness,
-            'rule': v.rule,
+            'blurry': v.blurry,
+            'dark': v.dark,
           };
         final wasBlurry = row.tags.contains('blurry');
+        final wasDark = row.tags.contains('dark');
         await repo.updateRow(
           e.key,
           base.copyWith(
             tags: Value(tags),
             assignDebug: Value(jsonEncode(debug)),
-            status: v.isIgnored ? const Value(MediaStatus.ignored) : null,
-            classId: v.isIgnored ? const Value(null) : null,
-            // Keep the guess so Settings -> Ignored photos can rescue it.
-            suggestedClassId: v.isIgnored
-                ? Value(row.classId ?? row.suggestedClassId)
-                : null,
-            secondSuggestedClassId: v.isIgnored ? const Value(null) : null,
           ),
         );
-        if (v.isIgnored || (v.isBlurry && !wasBlurry)) {
+        if ((v.blurry && !wasBlurry) || (v.dark && !wasDark)) {
           await repo.logEvent(
             assetId: e.key,
             fromClassId: row.classId,
@@ -869,10 +891,10 @@ class Scanner {
               'stage': 'quality',
               'pipeline': IngestionConfig.pipelineVersion,
               'source': row.source.name,
-              'rule': v.rule,
               'blur': q.blurScore,
               'brightness': q.brightness,
-              'outcome': v.outcome.name,
+              'blurry': v.blurry,
+              'dark': v.dark,
             }),
           );
         }
@@ -987,6 +1009,17 @@ class Scanner {
               'previousStatus': row.status.name,
             }),
           );
+          await repo.markEvidenceDuplicate(
+            id,
+            evidenceWithoutScores(
+              assetId: id,
+              source: IngestSource.fromMediaSource(row.source),
+              hasTime: row.takenAt != null,
+              bucket: PhotoBucket.duplicate,
+              pipelineVersion: IngestionConfig.pipelineVersion,
+              at: _now(),
+            ),
+          );
           repoint[id] = primary;
           marked++;
         }
@@ -1035,10 +1068,8 @@ class Scanner {
             prev.modifiedAt == null ||
             isUnchanged(prev.modifiedAt, a.modifiedAt));
     if (pixelSame) {
-      // Quality verdicts of an unchanged image stand (R-E).
-      if (prev.status == MediaStatus.duplicate ||
-          (prev.status == MediaStatus.ignored &&
-              prev.tags.any(qualityIgnoreTags.contains))) {
+      // Duplicate verdicts of an unchanged image stand (R-E4/R-E5).
+      if (prev.status == MediaStatus.duplicate) {
         touched.add(a.id);
         return prev.status;
       }
@@ -1077,6 +1108,19 @@ class Scanner {
             : const Value<String?>(null),
       ),
     );
+    // Hard excludes get an evidence row too (bucket `excluded`).
+    if (d.status == MediaStatus.excluded && !(prev?.userCorrected ?? false)) {
+      await repo.replaceEvidence(
+        evidenceWithoutScores(
+          assetId: a.id,
+          source: d.source,
+          hasTime: true,
+          bucket: PhotoBucket.excluded,
+          pipelineVersion: version,
+          at: _now(),
+        ),
+      );
+    }
     // Log new rows and changed decisions only (a rescan stays silent).
     final changed =
         prev == null ||
@@ -1128,6 +1172,7 @@ class Scanner {
     if (q != null) debug['quality'] = q;
     final carried = [
       if (pixelSame && (prev?.tags.contains('blurry') ?? false)) 'blurry',
+      if (pixelSame && (prev?.tags.contains('dark') ?? false)) 'dark',
     ];
 
     final ex = evaluateExcludes(
@@ -1154,7 +1199,12 @@ class Scanner {
     // R-B9: only camera photos use time on its own. Screenshots keep the
     // weak R-D7 bonus in the debug data for M3's scorer.
     final trust = timeTrustOf(det.source);
-    final cands = trust == TimeTrust.none
+    // Academic holidays: no class, so no timetable prior (the photo is still
+    // read and sorted by its content).
+    final onHoliday = ctx.holidays.any(
+      (h) => h.contains(tz.TZDateTime.from(a.createdAt, ist)),
+    );
+    final cands = trust == TimeTrust.none || onHoliday
         ? const <TimeCandidate>[]
         : timeCandidates(
             a.createdAt,
@@ -1303,6 +1353,7 @@ class _Context {
     required this.overrides,
     required this.exceptions,
     required this.neverScan,
+    required this.holidays,
     required this.fullAfter,
     required this.hash,
   });
@@ -1314,6 +1365,9 @@ class _Context {
   final List<SlotOverrideSpec> overrides;
   final List<CancelledSession> exceptions;
   final List<String> neverScan;
+
+  /// Academic-calendar holidays: no timetable prior on these days.
+  final List<DateRange> holidays;
   final DateTime fullAfter;
   final String hash;
 }

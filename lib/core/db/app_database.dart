@@ -27,6 +27,7 @@ part 'app_database.g.dart';
     SessionExceptions,
     ClassKeywords,
     AcademicDays,
+    PhotoEvidence,
   ],
   include: {'media_fts.drift'},
 )
@@ -35,7 +36,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase(super.e);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -94,6 +95,10 @@ class AppDatabase extends _$AppDatabase {
       from5To6: (m, schema) async {
         await m.addColumn(schema.periods, schema.periods.origin);
         await m.createTable(schema.academicDays);
+      },
+      // v7 only adds the per-photo evidence table (filled by the next scan).
+      from6To7: (m, schema) async {
+        await m.createTable(schema.photoEvidence);
       },
     ),
     // SQLite ignores foreign keys unless this is switched on per connection.

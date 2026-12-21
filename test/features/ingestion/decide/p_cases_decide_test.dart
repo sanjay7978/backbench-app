@@ -21,6 +21,8 @@ void main() {
     ctx = f.ctx();
   });
 
+  // Since pipeline v12 the rules are soft: every test below checks the bucket
+  // (decision.rule is the bucket name) and the model outputs in the debug JSON.
   // 2026-12-14 is a Monday: 14 Mon, 15 Tue, 16 Wed, 17 Thu, 18 Fri, 19 Sat,
   // 20 Sun.
   SortOutcome one(
@@ -34,28 +36,35 @@ void main() {
       (s as Map)['classId'] as String,
   ];
 
-  group('P1 / R-I4', () {
-    test('camera Mon 08:20, board label: auto BCSE305L, doc board, R-I4', () {
+  group('P1 time-matched camera photos', () {
+    test('camera Mon 08:20, board label: auto BCSE305L, doc board', () {
       final o = one(
         cam('a', istTime(14, 8, 20), labels: [lbl('Whiteboard', 0.9)]),
       );
       expect(o.status, MediaStatus.auto);
       expect(o.decision.classId, f.id('BCSE305L'));
-      expect(o.decision.rule, 'R-I4');
+      expect(o.decision.rule, 'auto');
       expect(o.decision.source, AssignSource.time);
       expect(o.docType, DocType.board);
     });
 
-    test('same photo with 40+ chars of text passes R-D2.1 by text', () {
-      final o = one(cam('a', istTime(14, 8, 20), text: 'x' * 45));
-      expect(o.decision.rule, 'R-I4');
-    });
+    test(
+      '40+ chars of meaningless text and no board label: review (keep?)',
+      () {
+        // The old gate let 40 chars pass R-D2.1; now text alone is only one
+        // feature, P(study) lands between the two thresholds.
+        final o = one(cam('a', istTime(14, 8, 20), text: 'x' * 45));
+        expect(o.decision.rule, 'review_keep');
+        expect(o.decision.suggested, f.id('BCSE305L'));
+      },
+    );
 
     test('no study signal at all (no text, no label): Inbox with the time suggestion', () {
       final o = one(cam('a', istTime(14, 8, 20)));
       expect(o.status, MediaStatus.inbox);
       expect(o.decision.suggested, f.id('BCSE305L'));
-      expect((o.debug['gate'] as Map)['allowed'], isFalse);
+      expect(o.decision.rule, 'review_keep');
+      expect(o.debug['p_study'] as double, closeTo(0.5, 0.05));
     });
 
     test(
@@ -105,16 +114,13 @@ void main() {
       expect(o.decision.suggested, f.id('BCSE309P'));
     });
 
-    test(
-      'R-F4 amended: short text without evidence, gate fails -> ignored',
-      () {
-        final o = one(
-          cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
-        );
-        expect(o.status, MediaStatus.ignored);
-        expect(o.decision.rule, 'R-F4');
-      },
-    );
+    test('short text without evidence in a window: no longer dropped, review (keep?)', () {
+      final o = one(
+        cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
+      );
+      expect(o.status, MediaStatus.inbox);
+      expect(o.decision.rule, 'review_keep');
+    });
   });
 
   test(
@@ -129,7 +135,7 @@ void main() {
       );
       expect(o.status, MediaStatus.auto);
       expect(o.decision.classId, f.id('BCSE318L'));
-      expect(o.decision.rule, 'R-I3');
+      expect(o.decision.rule, 'auto');
       expect(o.docType, DocType.schedule);
       expect(o.tags, contains('has_date'));
       // the deadline suggestion (Quiz . 18 Nov) is M4
@@ -148,7 +154,7 @@ void main() {
     );
     // s_title only (specific "penetration", min 0.6 * 1.2 = 0.72 < 1.5): R-I6 Inbox, no suggestion.
     expect(o.status, MediaStatus.inbox);
-    expect(o.decision.rule, 'R-I6');
+    expect(o.decision.rule, 'review_keep');
     expect(topClasses(o).first, f.id('BCSE319L')); // not the lab (R-H9 step 4)
     expect(o.tags, contains('ambiguous_lp'));
     expect(
@@ -166,7 +172,7 @@ void main() {
       ),
     );
     expect(o.status, MediaStatus.general);
-    expect(o.decision.rule, 'R-I2');
+    expect(o.decision.rule, 'general');
     expect(o.docType, DocType.schedule);
     expect(o.decision.links.toSet(), {
       f.id('BCSE301L'),
@@ -214,13 +220,14 @@ void main() {
         ),
       );
       expect(o.status, MediaStatus.ignored);
-      expect(o.decision.rule, 'R-I7');
+      expect(o.decision.rule, 'ignore');
     });
 
     test('profile < 5 items: Inbox (title word only)', () {
       final o = one(cam('a', istTime(19, 10, 0), text: text));
       expect(o.status, MediaStatus.inbox);
-      expect(o.decision.rule, 'R-I6');
+      // A specific title word makes it study material, but no class is sure.
+      expect(o.decision.rule, 'review_course');
     });
 
     test('a 5-item BCSE305L profile makes keywords decide', () {
@@ -237,7 +244,7 @@ void main() {
     });
   });
 
-  test('P12 camera Fri 10:10 (BCSE305L) with text BCSE320L: R-I8 Inbox [305L, 320L]', () {
+  test('P12 camera Fri 10:10 (BCSE305L) with text BCSE320L: review course [320L, 305L]', () {
     final o = one(
       cam(
         'a',
@@ -247,9 +254,11 @@ void main() {
       ),
     );
     expect(o.status, MediaStatus.inbox);
-    expect(o.decision.rule, 'R-I8');
-    expect(o.decision.suggested, f.id('BCSE305L'));
-    expect(o.decision.second, f.id('BCSE320L'));
+    expect(o.decision.rule, 'review_course'); // time says 305L, text says 320L
+    // Strong text (the code and the title words of BCSE320L) now outweighs
+    // the timetable: the text's class leads, the time's class is the second.
+    expect(o.decision.suggested, f.id('BCSE320L'));
+    expect(o.decision.second, f.id('BCSE305L'));
   });
 
   test('P12b the same conflict on a screenshot: the code wins', () {
@@ -316,7 +325,7 @@ void main() {
     );
     expect(o.status, MediaStatus.ignored);
     // No evidence for the user's subjects: not study material (R-F9 -> R-I7).
-    expect(o.decision.rule, anyOf('R-I7', 'R-I9'));
+    expect(o.decision.rule, 'ignore');
   });
 
   test(
@@ -338,7 +347,8 @@ void main() {
       ),
     );
     expect(o.status, MediaStatus.ignored);
-    expect(o.decision.rule, 'R-D2.2');
+    expect(o.decision.rule, 'ignore');
+    expect(o.features.scenePersonal, greaterThan(0.5));
   });
 
   test('P20 Wed: 4 camera photos in class windows, all person/scenery: absent day, none filed', () {
@@ -361,7 +371,7 @@ void main() {
   });
 
   test(
-    'P20b on an absent day a neutral photo is not time-filed either (R-D2.5)',
+    'P20b on an absent day a neutral photo is not time-filed (R-D2.5 penalty)',
     () {
       final items = [
         cam(
@@ -374,12 +384,14 @@ void main() {
         cam('w4', istTime(16, 10, 20), labels: [lbl('Whiteboard', 0.4)]),
       ];
       final o = sortDay(items, ctx)['w4']!;
-      expect(o.status, MediaStatus.inbox);
-      expect((o.debug['gate'] as Map)['rule'], 'R-D2.5');
+      // The absent-day flag is a penalty now, not a gate: the photo is not
+      // filed by time, it waits for a look.
+      expect(o.features.dayLikelyAbsent, isTrue);
+      expect(o.status, isNot(MediaStatus.auto));
     },
   );
 
-  test('P22 Fri C1 window: text slides confirm the lecture, a diagram-only photo is time-filed (R-D2.8)', () {
+  test('P22 Fri C1 window: text slides confirm the lecture, a diagram-only photo gets the presence bonus (R-D2.8)', () {
     // The spec lists two photos; R-D2.8 needs 2 that pass R-D2.1, so the
     // test has two slides + the diagram.
     final slide =
@@ -402,12 +414,18 @@ void main() {
       cam('diagram', istTime(18, 9, 30), labels: [lbl('Whiteboard', 0.3)]),
     ];
     final out = sortDay(items, ctx);
-    for (final id in ['s1', 's2', 'diagram']) {
+    for (final id in ['s1', 's2']) {
       expect(out[id]!.status, MediaStatus.auto, reason: id);
       expect(out[id]!.decision.classId, f.id('BCSE317L'), reason: id);
     }
-    expect(out['diagram']!.decision.rule, 'R-I4');
-    expect((out['diagram']!.debug['gate'] as Map)['rule'], 'R-D2.8');
+    // The diagram has no text: the confirmed lecture only lifts P(study)
+    // (+0.8), it no longer files the photo on its own.
+    final d = out['diagram']!;
+    expect(d.features.clusterConfirmed, isTrue);
+    expect(d.status, MediaStatus.inbox);
+    expect(d.decision.suggested, f.id('BCSE317L'));
+    final alone = sortDay([items.last], ctx)['diagram']!;
+    expect(d.fusion.pStudy, greaterThan(alone.fusion.pStudy));
   });
 
   test('section N: a re-imported photo that would be ignored goes to the Inbox instead', () {
@@ -448,7 +466,7 @@ void main() {
     test('plain text without any academic word: ignored (R-F9)', () {
       final o = wa('hey are we meeting at the canteen later today around five');
       expect(o.status, MediaStatus.ignored);
-      expect(o.decision.reason, contains('R-F9'));
+      expect(o.debug['p_study'] as double, lessThan(0.35));
     });
     test('with a course code of the timetable: study', () {
       final o = wa('Notes for BCSE318L from yesterday, please share them');
@@ -480,13 +498,16 @@ void main() {
       );
       expect(o.status, MediaStatus.ignored);
     });
-    test('camera in window, no label, 30 chars non-academic: ignored', () {
-      final o = one(
-        cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
-      );
-      expect(o.status, MediaStatus.ignored);
-      expect(o.decision.rule, 'R-F4');
-    });
+    test(
+      'camera in window, no label, 30 chars non-academic: review (keep?)',
+      () {
+        final o = one(
+          cam('a', istTime(15, 14, 30), text: 'see you at the canteen at one'),
+        );
+        expect(o.status, MediaStatus.inbox);
+        expect(o.decision.rule, 'review_keep');
+      },
+    );
   });
 
   group('R-I10 theory/lab pair (2026-12-16)', () {
@@ -499,7 +520,7 @@ void main() {
         ),
       );
       expect(o.status, MediaStatus.auto);
-      expect(o.decision.rule, 'R-I10');
+      expect(o.decision.rule, 'auto');
       expect(
         o.decision.links,
         containsAll([f.id('BCSE309L'), f.id('BCSE309P')]),
@@ -515,7 +536,7 @@ void main() {
           'BCSE309L BCSE309P lab experiment record AES',
         ),
       );
-      expect(o.decision.rule, 'R-I10');
+      expect(o.decision.rule, 'auto');
       expect(o.decision.classId, f.id('BCSE309P'));
     });
   });

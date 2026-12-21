@@ -118,39 +118,52 @@ void main() {
           .where((e) => e.assetId == id)
           .toList();
 
-  test(
-    'P1 a board photo in class time is filed by the R-I4 presence gate',
-    () async {
-      gallery.assets.add(camera('board', istAt(12, 14, 8, 20)));
-      read(
-        'board',
-        content(
-          '',
-          labels: [const ImageLabelResult('Whiteboard', 0.9)],
-          conf: 0.4,
-        ),
-      );
-      await scan();
-      final r = (await byId())['board']!;
-      expect(r.status, MediaStatus.auto);
-      expect(r.classId, idOf['BCSE305L']);
-      expect(r.suggestedClassId, isNull);
-      expect(r.docType, DocType.board);
-      expect(r.assignSource, AssignSource.time);
-      expect(r.assignConfidence, isNotNull);
-      final dbg = jsonDecode(r.assignDebug!) as Map<String, dynamic>;
-      expect(dbg['sorted'], IngestionConfig.pipelineVersion);
-      expect(dbg['rules'], containsAll(['R-B2', 'R-D1', 'R-I4']));
-      expect((dbg['gate'] as Map)['rule'], 'R-D2.1');
-      // Section Q: the change is logged with the signal vector.
-      final ev = (await events('board')).last;
-      expect(ev.toClassId, idOf['BCSE305L']);
-      final sig = jsonDecode(ev.signalsJson!) as Map<String, dynamic>;
-      expect(sig['stage'], 'content');
-      expect(sig['scores'], isNotEmpty);
-      expect(sig['pipeline'], IngestionConfig.pipelineVersion);
-    },
-  );
+  test('P1 a board photo in class time is auto-filed (bucket auto) and gets an evidence row', () async {
+    gallery.assets.add(camera('board', istAt(12, 14, 8, 20)));
+    read(
+      'board',
+      content(
+        '',
+        labels: [const ImageLabelResult('Whiteboard', 0.9)],
+        conf: 0.4,
+      ),
+    );
+    await scan();
+    final r = (await byId())['board']!;
+    expect(r.status, MediaStatus.auto);
+    expect(r.classId, idOf['BCSE305L']);
+    expect(r.suggestedClassId, isNull);
+    expect(r.docType, DocType.board);
+    expect(r.assignSource, AssignSource.time);
+    expect(r.assignConfidence, isNotNull);
+    final dbg = jsonDecode(r.assignDebug!) as Map<String, dynamic>;
+    expect(dbg['sorted'], IngestionConfig.pipelineVersion);
+    expect(dbg['rules'], containsAll(['R-B2', 'R-D1', 'auto']));
+    expect(dbg['bucket'], 'auto');
+    // The evidence row is written with the media_items update.
+    final e = (await repo.evidenceOf('board'))!;
+    expect(e.bucket, 'auto');
+    expect(e.pipelineVersion, IngestionConfig.pipelineVersion);
+    expect(e.source, 'camera');
+    expect(e.tau, 1.0);
+    expect(e.inSlot, 1.0);
+    expect(e.slotClassId, idOf['BCSE305L']);
+    expect(e.sceneAcademic, closeTo(0.9, 0.2));
+    expect(e.topClassId, idOf['BCSE305L']);
+    expect(e.topP, greaterThanOrEqualTo(0.8));
+    expect(e.pStudy, greaterThanOrEqualTo(0.85));
+    expect(e.blur, isNotNull);
+    expect(jsonDecode(e.courseProbs!), isNotEmpty);
+    expect(jsonDecode(e.features!)['tau'], 1.0);
+    expect(e.sessionKey, isNotNull);
+    // Section Q: the change is logged with the signal vector.
+    final ev = (await events('board')).last;
+    expect(ev.toClassId, idOf['BCSE305L']);
+    final sig = jsonDecode(ev.signalsJson!) as Map<String, dynamic>;
+    expect(sig['stage'], 'content');
+    expect(sig['scores'], isNotEmpty);
+    expect(sig['pipeline'], IngestionConfig.pipelineVersion);
+  });
 
   test('with no study signal the same photo waits in the Inbox with the time suggestion', () async {
     gallery.assets.add(camera('blank', istAt(12, 14, 8, 20)));

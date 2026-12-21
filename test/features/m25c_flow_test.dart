@@ -224,51 +224,55 @@ void main() {
     await tester.runAsync(db.close);
   });
 
-  testWidgets('R-D2.3 / P17: a holiday excludes camera photos after rescan', (
-    tester,
-  ) async {
-    await seed(tester);
-    gallery.assets.add(camera('p17', inClass));
-    await tester.runAsync(() async {
-      await scannerFor().fullScan().last;
-    });
-    var row = (await tester.runAsync(
-      () => IngestionRepository(db).mediaByIds(['p17']),
-    ))!['p17']!;
-    expect(row.suggestedClassId, bcse305l);
+  testWidgets(
+    'P17: a calendar holiday switches the time prior off after rescan',
+    (tester) async {
+      await seed(tester);
+      gallery.assets.add(camera('p17', inClass));
+      await tester.runAsync(() async {
+        await scannerFor().fullScan().last;
+      });
+      var row = (await tester.runAsync(
+        () => IngestionRepository(db).mediaByIds(['p17']),
+      ))!['p17']!;
+      expect(row.suggestedClassId, bcse305l);
 
-    final semesterId = (await tester.runAsync(
-      () => db.select(db.semesters).getSingle(),
-    ))!.id;
-    await tester.runAsync(
-      () => ScheduleChangesRepository(db).addHoliday(
-        semesterId,
-        DateTime(2026, 12, 14),
-        DateTime(2026, 12, 14),
-        name: 'Test holiday',
-      ),
-    );
-    await tester.runAsync(() async {
-      await scannerFor().incrementalScan().last;
-    });
-    row = (await tester.runAsync(
-      () => IngestionRepository(db).mediaByIds(['p17']),
-    ))!['p17']!;
-    expect(row.status, MediaStatus.excluded);
-    expect(row.tags, contains('R-D2.3'));
-    expect(row.classId, isNull);
+      final semesterId = (await tester.runAsync(
+        () => db.select(db.semesters).getSingle(),
+      ))!.id;
+      await tester.runAsync(
+        () => ScheduleChangesRepository(db).addHoliday(
+          semesterId,
+          DateTime(2026, 12, 14),
+          DateTime(2026, 12, 14),
+          name: 'Test holiday',
+        ),
+      );
+      await tester.runAsync(() async {
+        await scannerFor().incrementalScan().last;
+      });
+      row = (await tester.runAsync(
+        () => IngestionRepository(db).mediaByIds(['p17']),
+      ))!['p17']!;
+      // v12: the photo is kept (not excluded), but the timetable no longer
+      // suggests a class on a holiday.
+      expect(row.status, isNot(MediaStatus.excluded));
+      expect(row.tags, isNot(contains('R-D2.3')));
+      expect(row.suggestedClassId, isNull);
+      expect(row.classId, isNull);
 
-    // The Settings screen lists it and can delete it.
-    await tester.pumpWidget(scope(const MaterialApp(home: HolidaysScreen())));
-    await settle(tester);
-    expect(find.text('Test holiday'), findsOneWidget);
-    expect(find.text('14 Dec 2026'), findsOneWidget);
-    await tester.tap(find.byTooltip('Delete Test holiday'));
-    await settle(tester);
-    expect(find.text('Test holiday'), findsNothing);
-    expect(await tester.runAsync(() => db.select(db.periods).get()), isEmpty);
-    await teardown(tester);
-  });
+      // The Settings screen lists it and can delete it.
+      await tester.pumpWidget(scope(const MaterialApp(home: HolidaysScreen())));
+      await settle(tester);
+      expect(find.text('Test holiday'), findsOneWidget);
+      expect(find.text('14 Dec 2026'), findsOneWidget);
+      await tester.tap(find.byTooltip('Delete Test holiday'));
+      await settle(tester);
+      expect(find.text('Test holiday'), findsNothing);
+      expect(await tester.runAsync(() => db.select(db.periods).get()), isEmpty);
+      await teardown(tester);
+    },
+  );
 
   testWidgets('R-M4: moving one photo offers to move the rest of the lecture', (
     tester,

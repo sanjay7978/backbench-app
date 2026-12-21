@@ -1,0 +1,297 @@
+// S1-S7 evidence of one photo as plain numbers ("features"). Pure Dart.
+//
+// The old gates (R-F1, R-F4..R-F10, R-D2.x, R-E1/E3) used to drop a photo.
+// The helpers behind them still compute the cues, but here they only become
+// feature values; fusion.dart weighs them.
+
+import 'dart:math' as math;
+
+import 'package:timezone/timezone.dart' as tz;
+
+import '../../../core/time/ist.dart';
+import '../content/text_normalizer.dart';
+import '../content/visual_hint.dart';
+import '../ingestion_config.dart';
+import '../pipeline_config.dart';
+import '../rules/source_rules.dart';
+import '../rules/time_rules.dart';
+import 'class_scoring.dart';
+import 'presence_gate.dart';
+import 'sort_types.dart';
+import 'study_material.dart';
+
+/// What `sortDay` prepares once per photo before any scoring.
+class PhotoPrep {
+  PhotoPrep(this.item, this.ctx)
+    : norm = normalizeText(item.ocrText ?? ''),
+      hint = visualHint(item.labels),
+      camera = timeTrustOf(item.source) == TimeTrust.strong {
+    final t = item.takenAt;
+    onHoliday =
+        t != null &&
+        ctx.holidays.any((h) => h.contains(tz.TZDateTime.from(t.toUtc(), ist)));
+    // On an academic holiday there is no class: the timetable prior is off.
+    cands = t == null || onHoliday
+        ? const []
+        : timeCandidates(
+            t,
+            ctx.slots,
+            source: item.source,
+            cancelled: ctx.cancelled,
+            slotOverrides: ctx.overrides,
+            now: ctx.now,
+          );
+    live = [
+      for (final c in cands)
+        if (c.score > 0) c,
+    ];
+    chars = norm.upper.length;
+    passes = passesVisualCheck(chars: chars, hint: hint);
+    personal = personalDominates(chars: chars, hint: hint);
+    if (camera && live.isNotEmpty) {
+      windowKey = '${live.first.classId}@${live.first.slot.startMin}';
+    }
+    study = checkStudyMaterial(
+      text: norm,
+      source: item.source,
+      faceRatio: item.faceRatio,
+      inClassWindow: windowKey != null,
+      keywords: ctx.keywords,
+      hint: hint,
+      tallestBlockRatio: item.tallestBlockRatio,
+    );
+    cues = studyCues(
+      text: norm,
+      source: item.source,
+      keywords: ctx.keywords,
+      tallestBlockRatio: item.tallestBlockRatio,
+    );
+  }
+
+  final SortItem item;
+  final SortContext ctx;
+  final NormalizedText norm;
+  final VisualHint hint;
+  final bool camera;
+  late final bool onHoliday;
+  late final List<TimeCandidate> cands;
+  late final List<TimeCandidate> live;
+  late final int chars;
+  late final bool passes;
+  late final bool personal;
+  String? windowKey;
+  late final StudyCheck study;
+  late final StudyCues cues;
+}
+
+/// Every feature value of one photo (one `photo_evidence` row, minus the S8
+/// result columns).
+class PhotoFeatures {
+  const PhotoFeatures({
+    required this.source,
+    required this.tau,
+    required this.onHoliday,
+    required this.inSlot,
+    required this.slotClassId,
+    required this.slotCandidates,
+    required this.sceneAcademic,
+    required this.scenePersonal,
+    required this.visualType,
+    required this.blur,
+    required this.brightness,
+    required this.blurLow,
+    required this.dark,
+    required this.ocrChars,
+    required this.ocrLines,
+    required this.ocrConf,
+    required this.faceRatio,
+    required this.selfie,
+    required this.academicKwHits,
+    required this.specificTitleHits,
+    required this.userCodeHits,
+    required this.foreignCodeHits,
+    required this.classIdHit,
+    required this.chatCue,
+    required this.memeCue,
+    required this.socialCue,
+    required this.registrationCue,
+    required this.hasEvidence,
+    required this.camera,
+    required this.dayLikelyAbsent,
+    required this.clusterConfirmed,
+    required this.textMatch,
+  });
+
+  final String source;
+  final double tau;
+  final bool onHoliday;
+  final double inSlot;
+  final String? slotClassId;
+  final List<Map<String, Object?>> slotCandidates;
+  final double sceneAcademic, scenePersonal;
+  final String visualType;
+  final double? blur, brightness;
+  final bool blurLow, dark;
+  final int ocrChars, ocrLines;
+  final double? ocrConf;
+  final double faceRatio, selfie;
+  final int academicKwHits, specificTitleHits, userCodeHits, foreignCodeHits;
+  final bool classIdHit,
+      chatCue,
+      memeCue,
+      socialCue,
+      registrationCue,
+      hasEvidence,
+      camera,
+      dayLikelyAbsent,
+      clusterConfirmed;
+
+  /// Best class content score (R-H signals that read the image, not time).
+  final double textMatch;
+
+  /// Every value the two models read, for `photo_evidence.features`.
+  Map<String, Object?> toJson() => {
+    'tau': _r(tau),
+    'in_slot': _r(inSlot),
+    'scene_academic': _r(sceneAcademic),
+    'scene_personal': _r(scenePersonal),
+    'blur_low': blurLow,
+    'dark': dark,
+    'ocr_chars': ocrChars,
+    'face_ratio': _r(faceRatio),
+    'selfie': _r(selfie),
+    'text_match': _r(textMatch),
+    'academic_kw_hits': academicKwHits,
+    'specific_title_hits': specificTitleHits,
+    'user_code_hits': userCodeHits,
+    'foreign_code_hits': foreignCodeHits,
+    'class_id_hit': classIdHit,
+    'academic_evidence': hasEvidence,
+    'chat_cue': chatCue,
+    'meme_cue': memeCue,
+    'social_cue': socialCue,
+    'registration_cue': registrationCue,
+    'day_likely_absent': dayLikelyAbsent,
+    'cluster_confirmed': clusterConfirmed,
+    'camera': camera,
+  };
+}
+
+double _r(double v) => double.parse(v.toStringAsFixed(3));
+
+/// S1 time trust of a source (`hasTime`: the photo has a taken time).
+double tauOf(
+  IngestSource source, {
+  required bool clockSuspect,
+  required bool hasTime,
+}) {
+  switch (source) {
+    case IngestSource.camera:
+    case IngestSource.inApp:
+      return clockSuspect
+          ? PipelineConfig.tauClockSuspect
+          : PipelineConfig.tauCamera;
+    case IngestSource.screenshot:
+      return PipelineConfig.tauScreenshot;
+    case IngestSource.whatsapp:
+      // Only the day is reliable. (The file-name day is not stored, so the
+      // taken day stands in for it.)
+      return hasTime ? PipelineConfig.tauWhatsapp : 0;
+    default:
+      return 0;
+  }
+}
+
+/// Builds the features of one photo. [scores] are its class scores (for
+/// `text_match`), [day] the day-level presence verdict.
+PhotoFeatures buildFeatures(
+  PhotoPrep p,
+  SortContext ctx,
+  DayPresence day,
+  List<ClassScore> scores,
+) {
+  final it = p.item;
+  final clockSuspect =
+      it.tags.contains('clock_suspect') || p.cands.any((c) => c.clockSuspect);
+  final academic = p.hint.academicConf;
+  final faceRatio = it.faceRatio;
+  final blur = it.blur, brightness = it.brightness;
+  final codes = p.norm.courseCodes.toSet();
+  final textMatch = scores.fold<double>(
+    0,
+    (m, s) => math.max(m, s.contentPart),
+  );
+  return PhotoFeatures(
+    source: it.source.name,
+    tau: tauOf(
+      it.source,
+      clockSuspect: clockSuspect,
+      hasTime: it.takenAt != null,
+    ),
+    onHoliday: p.onHoliday,
+    inSlot: p.live.isEmpty ? 0 : p.live.first.score,
+    slotClassId: p.live.isEmpty ? null : p.live.first.classId,
+    slotCandidates: [
+      for (final c in p.live)
+        {'classId': c.classId, 'score': _r(c.score), 'zone': c.zone.name},
+    ],
+    sceneAcademic: academic,
+    scenePersonal: p.hint.personalScore,
+    visualType: p.study.visualType,
+    blur: blur,
+    brightness: brightness,
+    blurLow: p.camera && blur != null && blur < IngestionConfig.blurHard,
+    dark:
+        p.camera &&
+        brightness != null &&
+        (brightness < IngestionConfig.brightnessMin ||
+            brightness > IngestionConfig.brightnessMax),
+    ocrChars: p.chars,
+    ocrLines: p.norm.withPunct.isEmpty
+        ? 0
+        : p.norm.withPunct.split('\n').length,
+    ocrConf: it.ocrConf,
+    faceRatio: faceRatio,
+    selfie: faceRatio * (1 - academic.clamp(0.0, 1.0)),
+    academicKwHits: ctx.keywords.fixedMatches(p.norm.upper).length,
+    specificTitleHits: ctx.keywords.specificHits(p.norm),
+    userCodeHits: codes.where(ctx.userCodes.contains).length,
+    foreignCodeHits: codes.where((c) => !ctx.userCodes.contains(c)).length,
+    classIdHit: p.norm.classIds.any(ctx.classIds.contains),
+    chatCue: p.cues.chat,
+    memeCue: p.cues.meme,
+    socialCue: p.cues.social,
+    registrationCue: p.cues.registration,
+    hasEvidence: p.study.hasEvidence,
+    camera: p.camera,
+    dayLikelyAbsent: p.camera && p.windowKey != null && day.likelyAbsent,
+    clusterConfirmed:
+        p.windowKey != null && day.confirmedWindows.contains(p.windowKey),
+    textMatch: textMatch,
+  );
+}
+
+/// S2 session clusters: camera photos with time trust >= 0.8 less than
+/// [PipelineConfig.sessionGapMin] minutes apart share a key. Returns
+/// id -> key; other photos get no entry.
+Map<String, String> assignSessions(
+  Iterable<({String id, DateTime takenAt, double tau})> photos,
+) {
+  final sorted = [
+    for (final p in photos)
+      if (p.tau >= PipelineConfig.sessionMinTau) p,
+  ]..sort((a, b) => a.takenAt.compareTo(b.takenAt));
+  final out = <String, String>{};
+  String? key;
+  DateTime? last;
+  for (final p in sorted) {
+    final gap = last == null ? null : p.takenAt.difference(last).inMinutes;
+    if (key == null || gap! >= PipelineConfig.sessionGapMin) {
+      // Key = first photo's time in whole UTC minutes: stable across rescans.
+      key = 's${p.takenAt.toUtc().millisecondsSinceEpoch ~/ 60000}';
+    }
+    out[p.id] = key;
+    last = p.takenAt;
+  }
+  return out;
+}

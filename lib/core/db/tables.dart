@@ -99,6 +99,81 @@ class AcademicDays extends Table {
   Set<Column> get primaryKey => {semesterId, date};
 }
 
+/// One row per photo with every pipeline stage's outputs (docs/pipeline.md,
+/// "PhotoEvidence"). Added in schema v7. `media_items.status` stays the
+/// app-facing state; `bucket` here is what the fusion step decided.
+@DataClassName('PhotoEvidenceRow')
+class PhotoEvidence extends Table {
+  TextColumn get assetId =>
+      text().references(MediaItems, #assetId, onDelete: KeyAction.cascade)();
+
+  // meta
+  IntColumn get pipelineVersion => integer().nullable()();
+  DateTimeColumn get updatedAt => dateTime().nullable()();
+
+  // S1 provenance and time trust
+  TextColumn get source => text().nullable()();
+  RealColumn get tau => real().nullable()();
+  BoolColumn get onHoliday => boolean().nullable()();
+
+  // S2 timetable prior
+  RealColumn get inSlot => real().nullable()();
+  TextColumn get slotClassId => text().nullable()();
+
+  /// JSON `[{classId, score, zone}]`.
+  TextColumn get slotCandidates => text().nullable()();
+
+  // S3 scene (ML Kit image labels for now)
+  RealColumn get sceneAcademic => real().nullable()();
+  RealColumn get scenePersonal => real().nullable()();
+  TextColumn get visualType => text().nullable()();
+
+  // S4 quality
+  RealColumn get blur => real().nullable()();
+  RealColumn get brightness => real().nullable()();
+
+  // S5 reading
+  IntColumn get ocrChars => integer().nullable()();
+  IntColumn get ocrLines => integer().nullable()();
+  RealColumn get ocrConf => real().nullable()();
+  RealColumn get faceRatio => real().nullable()();
+  RealColumn get selfie => real().nullable()();
+
+  // S7 text evidence
+  IntColumn get academicKwHits => integer().nullable()();
+  IntColumn get specificTitleHits => integer().nullable()();
+  IntColumn get userCodeHits => integer().nullable()();
+  IntColumn get foreignCodeHits => integer().nullable()();
+  BoolColumn get classIdHit => boolean().nullable()();
+  BoolColumn get chatCue => boolean().nullable()();
+  BoolColumn get memeCue => boolean().nullable()();
+  BoolColumn get socialCue => boolean().nullable()();
+  BoolColumn get registrationCue => boolean().nullable()();
+
+  // S8 presence
+  BoolColumn get dayLikelyAbsent => boolean().nullable()();
+  BoolColumn get clusterConfirmed => boolean().nullable()();
+  TextColumn get sessionKey => text().nullable()();
+
+  // S8 result
+  RealColumn get pStudy => real().nullable()();
+
+  /// JSON `[{classId, score, p}]`, top 5 plus `other_study`.
+  TextColumn get courseProbs => text().nullable()();
+  TextColumn get topClassId => text().nullable()();
+  RealColumn get topP => real().nullable()();
+  TextColumn get secondClassId => text().nullable()();
+
+  /// auto, review_course, review_keep, ignore, general, excluded, duplicate.
+  TextColumn get bucket => text().nullable()();
+
+  /// JSON of every feature value fed to the two models.
+  TextColumn get features => text().nullable()();
+
+  @override
+  Set<Column> get primaryKey => {assetId};
+}
+
 @TableIndex(name: 'media_items_status', columns: {#status})
 @TableIndex(name: 'media_items_class_taken', columns: {#classId, #takenAt})
 class MediaItems extends Table {

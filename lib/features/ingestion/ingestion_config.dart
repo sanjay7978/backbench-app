@@ -12,7 +12,8 @@ abstract final class IngestionConfig {
   /// v8 = device-eval amendments (R-F9, R-F4, R-H5, R-I10).
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
-  static const pipelineVersion = 11; // v11: R-F10 registration/FFCS screenshots ignored
+  static const pipelineVersion =
+      12; // v12: soft gates + fusion buckets (schema 7)
 
   /// With no semester start date a full scan only looks this far back.
   static const fallbackScanDays = 120;

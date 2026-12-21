@@ -162,9 +162,27 @@ void main() {
         isFalse,
       );
     });
-    test('R-D2.3 holiday excludes camera photos', () {
+    test('an academic-calendar holiday no longer excludes camera photos', () {
       expect(
-        ex(asset(), periods: [PeriodSpan(week, kind: PeriodKind.holiday)]).rule,
+        ex(
+          asset(),
+          periods: [PeriodSpan(week, kind: PeriodKind.holiday)],
+        ).excluded,
+        isFalse,
+      );
+    });
+    test('R-D2.3 a personal holiday still excludes camera photos', () {
+      expect(
+        ex(
+          asset(),
+          periods: [
+            PeriodSpan(
+              week,
+              kind: PeriodKind.holiday,
+              scope: PeriodScope.personal,
+            ),
+          ],
+        ).rule,
         'R-D2.3',
       );
     });
