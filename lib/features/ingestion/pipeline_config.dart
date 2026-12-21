@@ -77,10 +77,8 @@ abstract final class PipelineConfig {
   static const bm25K1 = 1.2;
   static const bm25B = 0.75;
 
-  /// bm25(c) = raw score / max(best raw score, this floor), so a class never
-  /// reaches 1 on one stray word: about three class-specific words are needed.
-  /// Hand-set.
-  static const bm25Floor = 6.0;
+  /// bm25(c) = min(1, raw / ref(c)), ref(c) derived from the course's own
+  /// syllabus phrases (course_match.dart); no constant here.
 
   /// A learned term counts at most this many times in a class document.
   static const learnedTfCap = 3.0;
@@ -90,9 +88,6 @@ abstract final class PipelineConfig {
 
   /// phrase(c) / this (capped at 1) is the phrase signal.
   static const phraseRef = 2;
-
-  /// bm25 at or above this counts as a course match for guard-rail (a).
-  static const bm25CourseMatch = 0.5;
 
   /// Zones (S5): a text block whose top is at or below [footerFrom] of the
   /// image height is the footer; one whose bottom is at or above [headerTo]

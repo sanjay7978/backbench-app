@@ -46,14 +46,18 @@ class CourseDoc {
 class CourseMatch {
   const CourseMatch({
     this.bm25 = 0,
+    this.bm25Ref = 0,
     this.phraseHits = 0,
     this.venueHit = 0,
     this.zoneHit = 0,
   });
   static const none = CourseMatch();
 
-  /// 0..1, see [CourseMatcher.match] for the normalisation.
+  /// 0..1, absolute: raw BM25 / [bm25Ref], see [CourseMatcher.match].
   final double bm25;
+
+  /// The course's own reference score (raw BM25 of its own topic phrases).
+  final double bm25Ref;
 
   /// Distinct multi-word syllabus phrases found whole in the text.
   final int phraseHits;
@@ -86,7 +90,11 @@ String _phraseKey(String s) =>
     s.toUpperCase().replaceAll(RegExp(r'[^A-Z0-9]+'), ' ').trim();
 
 class CourseMatcher {
-  CourseMatcher._(this._classes, this._idf, this._avgLen);
+  CourseMatcher._(this._classes, this._idf, this._avgLen) {
+    for (final c in _classes) {
+      c.ref = _reference(c);
+    }
+  }
 
   final List<_ClassDoc> _classes;
   final Map<String, double> _idf;
@@ -131,6 +139,7 @@ class CourseMatcher {
           tf.values.fold(0.0, (a, b) => a + b),
           phrases.toList(),
           _venuePattern(d.venue),
+          matchTokens(d.title.toUpperCase()).keys.toList(),
         ),
       );
     }
@@ -150,42 +159,58 @@ class CourseMatcher {
     return CourseMatcher._(classes, idf, avg);
   }
 
+  /// Raw Okapi BM25 of [query] words against one class document.
+  double _raw(_ClassDoc c, Iterable<String> query) {
+    if (c.length <= 0 || _avgLen <= 0) return 0;
+    final norm =
+        PipelineConfig.bm25K1 *
+        (1 -
+            PipelineConfig.bm25B +
+            PipelineConfig.bm25B * c.length / _avgLen);
+    var score = 0.0;
+    for (final t in query) {
+      final tf = c.tf[t];
+      if (tf == null) continue;
+      score += (_idf[t] ?? 0) * tf * (PipelineConfig.bm25K1 + 1) / (tf + norm);
+    }
+    return score;
+  }
+
+  /// The course's own yardstick (no tuned constant): the median raw BM25 that
+  /// each of its whole multi-word syllabus topic phrases gets as a query
+  /// against its own document. A course without topic phrases uses its title
+  /// words as the one reference query. 1.0 in [match] therefore means "as
+  /// strong as matching one of this course's own syllabus phrases"; a text
+  /// that merely shares common words with a long syllabus stays far below it.
+  double _reference(_ClassDoc c) {
+    final queries = <List<String>>[
+      for (final p in c.phrases) matchTokens(p).keys.toList(),
+    ]..removeWhere((q) => q.isEmpty);
+    if (queries.isEmpty && c.titleTokens.isNotEmpty) {
+      queries.add(c.titleTokens);
+    }
+    if (queries.isEmpty) return 0;
+    final scores = [for (final q in queries) _raw(c, q)]..sort();
+    final mid = scores.length ~/ 2;
+    return scores.length.isOdd
+        ? scores[mid]
+        : (scores[mid - 1] + scores[mid]) / 2;
+  }
+
   /// Text evidence of every class. [zones] is the normalised text of the
   /// header and footer blocks (null/empty = none).
   ///
-  /// bm25 normalisation: raw Okapi BM25 over the distinct words of the text,
-  /// divided by max(best raw score among the classes, [PipelineConfig.bm25Floor]).
-  /// "Best class" alone would make any single stray word score 1.0; the floor
-  /// is about three class-specific words, so weak matches stay low and the
-  /// classes are still compared with each other (the best class of a strong
-  /// match is 1.0, the others are fractions of it).
+  /// bm25 is absolute: min(1, raw BM25 of the text's distinct words against
+  /// the class document / that class's own reference score). It is not
+  /// divided by the best class, so a long text cannot make its best class
+  /// look like a full match; classes are still ranked by it.
   Map<String, CourseMatch> match(NormalizedText text, {NormalizedText? zones}) {
     if (_classes.isEmpty) return const {};
     final query = matchTokens(text.upper).keys.toList();
-    final raw = <String, double>{};
-    var best = 0.0;
-    for (final c in _classes) {
-      var score = 0.0;
-      if (c.length > 0 && _avgLen > 0) {
-        final norm =
-            PipelineConfig.bm25K1 *
-            (1 -
-                PipelineConfig.bm25B +
-                PipelineConfig.bm25B * c.length / _avgLen);
-        for (final t in query) {
-          final tf = c.tf[t];
-          if (tf == null) continue;
-          score +=
-              (_idf[t] ?? 0) * tf * (PipelineConfig.bm25K1 + 1) / (tf + norm);
-        }
-      }
-      raw[c.classId] = score;
-      if (score > best) best = score;
-    }
-    final denom = math.max(best, PipelineConfig.bm25Floor);
     final joined = ' ${text.joinedWords} ';
     final out = <String, CourseMatch>{};
     for (final c in _classes) {
+      final raw = _raw(c, query);
       final phraseHits = c.phrases.where((p) => joined.contains(' $p ')).length;
       final venue = c.venue != null && c.venue!.hasMatch(text.upper)
           ? 1.0
@@ -197,7 +222,8 @@ class CourseMatcher {
           ? 1.0
           : 0.0;
       out[c.classId] = CourseMatch(
-        bm25: raw[c.classId]! / denom,
+        bm25: c.ref > 0 ? math.min(1.0, raw / c.ref) : 0.0,
+        bm25Ref: c.ref,
         phraseHits: phraseHits,
         venueHit: venue,
         zoneHit: zone,
@@ -215,12 +241,17 @@ class _ClassDoc {
     this.length,
     this.phrases,
     this.venue,
+    this.titleTokens,
   );
   final String classId, courseCode;
   final Map<String, double> tf;
   final double length;
   final List<String> phrases;
   final RegExp? venue;
+  final List<String> titleTokens;
+
+  /// Own reference score, set once when the matcher is built.
+  double ref = 0;
 }
 
 /// `SJT505` also matches "SJT 505" (OCR often splits it); other venue

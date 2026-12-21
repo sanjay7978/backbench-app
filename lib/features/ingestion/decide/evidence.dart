@@ -127,7 +127,10 @@ class PhotoFeatures {
     required this.clusterConfirmed,
     required this.textMatch,
     this.bm25 = 0,
+    this.bm25StudyOn = false,
     this.phraseHits = 0,
+    this.facultyHit = false,
+    this.venueHit = false,
     this.headerChars = 0,
     this.footerChars = 0,
     this.unread = false,
@@ -162,7 +165,14 @@ class PhotoFeatures {
 
   /// Best class bm25 (0..1) and most syllabus phrases found for one class.
   final double bm25;
+
+  /// BM25 was part of [textMatch] (academic scene only).
+  final bool bm25StudyOn;
   final int phraseHits;
+
+  /// A faculty name (of a teacher of one course only; a shared teacher only
+  /// narrows) or a class venue is written in the text: hard evidence.
+  final bool facultyHit, venueHit;
 
   /// Characters of OCR text in the header / footer strip of the image.
   final int headerChars, footerChars;
@@ -183,7 +193,10 @@ class PhotoFeatures {
     'selfie': _r(selfie),
     'text_match': _r(textMatch),
     'bm25': _r(bm25),
+    'bm25_study_on': bm25StudyOn,
     'phrase_hits': phraseHits,
+    'faculty_hit': facultyHit,
+    'venue_hit': venueHit,
     'header_chars': headerChars,
     'footer_chars': footerChars,
     'academic_kw_hits': academicKwHits,
@@ -248,7 +261,10 @@ class PhotoFeatures {
       clusterConfirmed: b('cluster_confirmed'),
       textMatch: d('text_match'),
       bm25: d('bm25'),
+      bm25StudyOn: b('bm25_study_on'),
       phraseHits: i('phrase_hits'),
+      facultyHit: b('faculty_hit'),
+      venueHit: b('venue_hit'),
       headerChars: i('header_chars'),
       footerChars: i('footer_chars'),
       unread: b('unread'),
@@ -275,7 +291,9 @@ class StudyGuards {
         f.classIdHit ||
         f.specificTitleHits > 0 ||
         f.phraseHits > 0 ||
-        f.bm25 >= PipelineConfig.bm25CourseMatch;
+        f.facultyHit ||
+        f.venueHit;
+    // (BM25 alone is never a course match: it only ranks courses.)
     // (c) a personal-looking photo: no board and personal beats academic.
     final personalLooking = !board && f.scenePersonal > f.sceneAcademic;
     // (b) the old presence rule as a condition on the time bonus.
@@ -334,9 +352,13 @@ PhotoFeatures buildFeatures(
   final faceRatio = it.faceRatio;
   final blur = it.blur, brightness = it.brightness;
   final codes = p.norm.courseCodes.toSet();
+  // BM25 ranks courses for every photo, but lifts P(study) only when the
+  // scene is academic (board/slide/notes/document/code screen).
+  final bm25StudyOn = academic >= PipelineConfig.sceneAcademicOverride;
   final textMatch = scores.fold<double>(
     0,
-    (m, s) => math.max(m, s.contentPart),
+    (m, s) =>
+        math.max(m, s.contentPart - (bm25StudyOn ? 0 : s.part('s_bm25'))),
   );
   return PhotoFeatures(
     source: it.source.name,
@@ -385,8 +407,11 @@ PhotoFeatures buildFeatures(
     clusterConfirmed:
         p.windowKey != null && day.confirmedWindows.contains(p.windowKey),
     textMatch: textMatch,
+    bm25StudyOn: bm25StudyOn && scores.any((s) => s.part('s_bm25') > 0),
     bm25: scores.fold<double>(0, (m, s) => math.max(m, s.signal('s_bm25'))),
     phraseHits: scores.fold<int>(0, (m, s) => math.max(m, s.phraseHits)),
+    facultyHit: scores.any((s) => s.signal('s_faculty') >= 1),
+    venueHit: scores.any((s) => s.signal('s_venue') >= 1),
     headerChars: normalizeText(it.headerText ?? '').upper.length,
     footerChars: normalizeText(it.footerText ?? '').upper.length,
     unread: it.ocrText == null && it.labels.isEmpty,

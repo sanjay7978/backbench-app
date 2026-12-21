@@ -106,6 +106,9 @@ class ClassScore {
   /// Distinct syllabus phrases of this class found whole in the text.
   int phraseHits = 0;
 
+  /// The course's own BM25 reference score (1.0 of s_bm25).
+  double bm25Ref = 0;
+
   /// R-H9 resolved against a sibling: this class lost the shared text signals.
   bool lostToSibling = false;
 
@@ -370,7 +373,11 @@ ScoreResult scoreClasses({
     // R-H8, R-H10
     s['s_neighbor'] = neighborScore(c.classId, userOnly: false);
     s['s_recent_user'] = neighborScore(c.classId, userOnly: true);
-    scores.add(ClassScore(c, s)..phraseHits = m.phraseHits);
+    scores.add(
+      ClassScore(c, s)
+        ..phraseHits = m.phraseHits
+        ..bm25Ref = m.bm25Ref,
+    );
   }
 
   // R-H9: theory vs lab of the same base code.

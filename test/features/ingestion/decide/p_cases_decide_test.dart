@@ -152,11 +152,11 @@ void main() {
         conf: 0.4,
       ),
     );
-    // v14: the title words now also score through BM25, so the text match is
-    // strong enough for "study material" (P(study) >= 0.85), but the theory
-    // and lab are still tied, so no class is sure: Inbox with a suggestion.
+    // v15: BM25 lifts P(study) only for an academic scene, and this WhatsApp
+    // text has none, so P(study) stays under 0.85: Inbox, keep-or-not
+    // (v14 had the lift and asked which course).
     expect(o.status, MediaStatus.inbox);
-    expect(o.decision.rule, 'review_course');
+    expect(o.decision.rule, 'review_keep');
     expect(topClasses(o).first, f.id('BCSE319L')); // not the lab (R-H9 step 4)
     expect(o.tags, contains('ambiguous_lp'));
     expect(
@@ -227,9 +227,11 @@ void main() {
 
     test('profile < 5 items: Inbox (title word only)', () {
       final o = one(cam('a', istTime(19, 10, 0), text: text));
-      expect(o.status, MediaStatus.inbox);
-      // A specific title word makes it study material, but no class is sure.
-      expect(o.decision.rule, 'review_course');
+      // v15: BM25 is absolute and a title-only course takes its title words
+      // as reference, so the one specific title word ("embedded") is a full
+      // BM25 match and the class is sure.
+      expect(o.status, MediaStatus.auto);
+      expect(o.decision.classId, f.id('BCSE305L'));
     });
 
     test('a 5-item BCSE305L profile makes keywords decide', () {
@@ -246,20 +248,23 @@ void main() {
     });
   });
 
-  test('P12 camera Fri 10:10 (BCSE305L) with text BCSE320L: the text wins (v14)', () {
-    final o = one(
-      cam(
-        'a',
-        istTime(18, 10, 10),
-        text: 'BCSE320L web application security notes',
-        conf: 0.5,
-      ),
-    );
-    // v14: the code and the title words (also through BM25) outweigh the
-    // timetable, so the text's class wins outright instead of asking.
-    expect(o.status, MediaStatus.auto);
-    expect(o.decision.classId, f.id('BCSE320L'));
-  });
+  test(
+    'P12 camera Fri 10:10 (BCSE305L) with text BCSE320L: the text wins (v14)',
+    () {
+      final o = one(
+        cam(
+          'a',
+          istTime(18, 10, 10),
+          text: 'BCSE320L web application security notes',
+          conf: 0.5,
+        ),
+      );
+      // v14: the code and the title words (also through BM25) outweigh the
+      // timetable, so the text's class wins outright instead of asking.
+      expect(o.status, MediaStatus.auto);
+      expect(o.decision.classId, f.id('BCSE320L'));
+    },
+  );
 
   test('P12b the same conflict on a screenshot: the code wins', () {
     final o = one(
@@ -278,9 +283,10 @@ void main() {
     );
     expect(topClasses(o).first, f.id('BCSE301P'));
     expect(o.tags, isNot(contains('ambiguous_lp')));
-    // s_title alone is 1.2 (< 1.5), so the Inbox shows no suggestion; the
-    // spec's "auto" would need a code or class id. "next class" deadline = M4.
-    expect(o.status, MediaStatus.inbox);
+    // v15: the full title phrase also fills the absolute BM25 reference of a
+    // course with no syllabus, so the lab wins outright and files itself.
+    // ("next class" deadline = M4.)
+    expect(o.status, MediaStatus.auto);
     expect(o.docType, isNot(DocType.schedule));
   });
 

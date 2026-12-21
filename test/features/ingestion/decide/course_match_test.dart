@@ -2,6 +2,7 @@
 
 import 'package:backbench/core/db/enums.dart';
 import 'package:backbench/features/ingestion/content/text_normalizer.dart';
+import 'package:backbench/features/ingestion/decide/class_scoring.dart';
 import 'package:backbench/features/ingestion/decide/course_match.dart';
 import 'package:backbench/features/ingestion/decide/sorting_pipeline.dart';
 import 'package:backbench/features/ingestion/pipeline_config.dart';
@@ -92,9 +93,11 @@ void main() {
             topics: ['Firewall rules'],
           ),
       ]).match(normalizeText('firewall'));
-      // Same word in all three documents: idf ~ 0, nobody leads.
+      // Same word in all three documents: nobody leads. (The absolute score
+      // is relative to each course's own phrases, which share the weak idf,
+      // so only the tie is asserted; the raw weakness shows in bm25Ref.)
       expect(m['x']!.bm25, closeTo(m['y']!.bm25, 1e-9));
-      expect(m['x']!.bm25, lessThan(0.1));
+      expect(m['x']!.bm25Ref, lessThan(0.3));
     });
 
     test('learned words count, capped at learnedTfCap, with their weight', () {
@@ -232,6 +235,55 @@ void main() {
       expect(textOf(o, f.id('BCSE320L'))['venue_hit'], 1);
     });
 
+    // Guard-rail (a): faculty and venue hits are hard evidence of a course
+    // (a shared teacher only narrows), BM25 alone is not.
+    group('hard course evidence for the text-length term', () {
+      const filler =
+          ' and then everyone walked to the canteen together to talk about '
+          'the weekend plans and the long road trip next month with friends';
+      SortContext withFaculty({required bool shared}) => SortContext(
+        classes: [
+          for (final c in f.classes)
+            ClassInfo(
+              classId: c.classId,
+              courseCode: c.courseCode,
+              title: c.title,
+              faculty: c.faculty,
+              slots: c.slots,
+              venue: c.venue,
+              facultyShared: shared && c.courseCode == 'BCSE301L',
+            ),
+        ],
+        slots: f.slots,
+        profiles: const {},
+        now: testNow,
+      );
+      Map feats(String text, SortContext c) =>
+          sortDay([
+                shot('a', istTime(20, 22, 10), text),
+              ], c)['a']!.debug['features']
+              as Map;
+
+      test('a venue alone counts', () {
+        final m = feats('Meet at SJT407$filler', f.ctx());
+        expect(m['venue_hit'], isTrue);
+        expect(m['ocr_term_on'], isTrue);
+        final none = feats('Meet at the canteen$filler', f.ctx());
+        expect(none['venue_hit'], isFalse);
+        expect(none['ocr_term_on'], isFalse);
+      });
+
+      test('a faculty name alone counts; a shared teacher does not', () {
+        final text = 'Aravin said hello$filler';
+        final own = feats(text, withFaculty(shared: false));
+        expect(own['faculty_hit'], isTrue);
+        expect(own['ocr_term_on'], isTrue);
+        final shared = feats(text, withFaculty(shared: true));
+        expect(shared['faculty_hit'], isFalse);
+        expect(shared['ocr_term_on'], isFalse);
+      });
+    });
+
     test(
       'syllabus phrase of a class lifts it and counts as a course match',
       () {
@@ -244,7 +296,7 @@ void main() {
         final o = one(it, c: c);
         final t = textOf(o, f.id('BCSE305L'));
         expect(t['phrase'], 1);
-        expect((t['bm25'] as num), greaterThan(0));
+        expect((t['bm25_abs'] as num), greaterThan(0));
         // A phrase hit lets the text length count (guard-rail a).
         expect((o.debug['features'] as Map)['ocr_term_on'], isTrue);
         expect((o.debug['features'] as Map)['phrase_hits'], 1);

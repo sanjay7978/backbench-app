@@ -409,6 +409,6 @@ void main() {
     expect(jsonDecode(e.features!)['phrase_hits'], greaterThanOrEqualTo(2));
     expect(e.topP, greaterThan(0.8));
     final probs = jsonDecode(e.courseProbs!) as List;
-    expect((probs.first as Map)['text']['bm25'], greaterThan(0.5));
+    expect((probs.first as Map)['text']['bm25_abs'], greaterThan(0.5));
   });
 }

@@ -77,7 +77,7 @@ class CourseProb {
   final String classId;
   final double score, p;
 
-  /// The text signals behind the score: bm25, phrase (hit count),
+  /// The text signals behind the score: bm25_abs, bm25_ref, phrase (hit count),
   /// venue_hit, id_hit_zone. Null for [otherStudy].
   final Map<String, num>? text;
 
@@ -112,7 +112,8 @@ List<CourseProb> pCourse(
   final textOf = {
     for (final s in scores)
       s.classId: <String, num>{
-        'bm25': double.parse(s.signal('s_bm25').toStringAsFixed(3)),
+        'bm25_abs': double.parse(s.signal('s_bm25').toStringAsFixed(3)),
+        'bm25_ref': double.parse(s.bm25Ref.toStringAsFixed(3)),
         'phrase': s.phraseHits,
         'venue_hit': s.signal('s_venue').round(),
         'id_hit_zone': s.signal('s_zone').round(),
