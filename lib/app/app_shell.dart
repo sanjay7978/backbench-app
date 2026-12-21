@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/ingestion/ingestion_providers.dart';
 
-/// Bottom navigation around the Home / Subjects / Inbox branches.
+/// Bottom navigation around the Home / Subjects / Calendar / Inbox branches.
 class AppShell extends ConsumerWidget {
   const AppShell({super.key, required this.navigationShell});
   final StatefulNavigationShell navigationShell;
@@ -31,6 +31,11 @@ class AppShell extends ConsumerWidget {
             icon: Icon(Icons.collections_bookmark_outlined),
             selectedIcon: Icon(Icons.collections_bookmark),
             label: 'Subjects',
+          ),
+          const NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            selectedIcon: Icon(Icons.calendar_month),
+            label: 'Calendar',
           ),
           NavigationDestination(
             icon: Badge(

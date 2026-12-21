@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../features/calendar/ui/calendar_screen.dart';
 import '../features/home/ui/home_screen.dart';
 import '../features/inbox/ui/inbox_screen.dart';
 import '../features/media/ui/photo_viewer.dart';
@@ -66,6 +67,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                     ),
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/calendar',
+                builder: (_, _) => const CalendarScreen(),
               ),
             ],
           ),
