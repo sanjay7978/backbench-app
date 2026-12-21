@@ -217,7 +217,8 @@ def report(res: dict, run: dict) -> str:
     m = res["metrics"]
     out = [
         f"Eval run: pipeline v{run.get('pipeline_version')}  ·  {m['n_labelled']} labelled photos "
-        f"({m['n_study']} study)  ·  scan {run.get('scan_ms', 0) / 1000:.0f} s",
+        f"({m['n_study']} study)  ·  scan {run.get('scan_ms', 0) / 1000:.0f} s"
+        f"  ·  syllabi {len(run.get('syllabi_loaded') or [])}",
         "",
         f"{'metric':32} {'value':>7}   target",
     ]

@@ -25,6 +25,17 @@ echo "eval: $(wc -l < build/eval/eval_ids.txt | tr -d ' ') photo ids"
 "$ADB" -s "$DEVICE" shell mkdir -p "/sdcard/Android/data/$PKG/files"
 "$ADB" -s "$DEVICE" push build/eval/eval_ids.txt "/sdcard/Android/data/$PKG/files/eval_ids.txt" >/dev/null
 
+# Syllabus text per course (git-ignored, from the VIT syllabus PDFs). The
+# test loads them into its scratch DB. NO_SYLLABUS=1 runs without them.
+"$ADB" -s "$DEVICE" shell rm -rf "/sdcard/Android/data/$PKG/files/eval_syllabus"
+if [ -z "${NO_SYLLABUS:-}" ] && ls test/fixtures/syllabus_text/*.txt >/dev/null 2>&1; then
+  "$ADB" -s "$DEVICE" shell mkdir -p "/sdcard/Android/data/$PKG/files/eval_syllabus"
+  for f in test/fixtures/syllabus_text/*.txt; do
+    "$ADB" -s "$DEVICE" push "$f" "/sdcard/Android/data/$PKG/files/eval_syllabus/" >/dev/null
+  done
+  echo "eval: $(ls test/fixtures/syllabus_text/*.txt | wc -l | tr -d ' ') syllabi pushed"
+fi
+
 BACKUP="build/eval/app_db_backup_$(date +%Y%m%d_%H%M%S).sqlite"
 "$ADB" -s "$DEVICE" exec-out run-as "$PKG" cat app_flutter/backbench.sqlite > "$BACKUP" \
   || { echo "could not back up the app DB; not running"; exit 1; }

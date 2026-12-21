@@ -17,6 +17,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/features/ingestion/content/mlkit_content_analyzer.dart';
+import 'package:backbench/features/subjects/syllabus/course_profile_store.dart';
 import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/scanner.dart';
@@ -33,6 +34,10 @@ import 'eval/eval_gallery_source.dart';
 
 /// Pushed by run_on_device.sh: one gallery asset id per line.
 const _idsFile = 'eval_ids.txt';
+
+/// Pushed by run_on_device.sh: `<COURSE CODE>.txt` syllabus text per course
+/// (absent = run without syllabi, e.g. NO_SYLLABUS=1 for an ablation).
+const _syllabusDir = 'eval_syllabus';
 
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -53,6 +58,10 @@ void main() {
     };
 
     final db = await _scratchCopyOfAppDb();
+    final syllabi = await _loadSyllabi(
+      db,
+      Directory(p.join(ext.path, _syllabusDir)),
+    );
     final gallery = EvalGallerySource(ids);
     final analyzer = MlKitContentAnalyzer();
     final views = PlatformDispatcher.instance.views;
@@ -103,6 +112,7 @@ void main() {
         'run_at': DateTime.now().toUtc().toIso8601String(),
         'scan_ms': sw.elapsedMilliseconds,
         'n_ids': ids.length,
+        'syllabi_loaded': syllabi,
         'missing_from_gallery': (await gallery.missing()).toList()..sort(),
         'classes': {
           for (final c in classes)
@@ -181,6 +191,30 @@ class _JsonSafe extends ValueSerializer {
     }
     return value;
   }
+}
+
+/// Stores each pushed syllabus on the scratch copy (the same parser and
+/// store the Course topics screen uses), so eval runs use the real syllabi
+/// without pasting them on the phone. Returns the course codes loaded.
+Future<List<String>> _loadSyllabi(AppDatabase db, Directory dir) async {
+  if (!dir.existsSync()) return const [];
+  final now = DateTime.now();
+  final loaded = <String>[];
+  final files = dir.listSync().whereType<File>().where(
+    (f) => f.path.endsWith('.txt'),
+  );
+  for (final f in files) {
+    final code = p.basenameWithoutExtension(f.path).toUpperCase();
+    final sections = await (db.select(
+      db.classSections,
+    )..where((c) => c.courseCode.equals(code))).get();
+    for (final s in sections) {
+      await ensureCourseProfiles(db, s.semesterId, now: now);
+      await saveSyllabus(db, s.classId, f.readAsStringSync(), now: now);
+      loaded.add(code);
+    }
+  }
+  return loaded..sort();
 }
 
 Object? _json(String? s) {
