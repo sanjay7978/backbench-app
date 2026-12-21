@@ -33,3 +33,10 @@ create policy "calendars are readable by everyone"
   for select
   to anon, authenticated
   using (true);
+
+-- Newer Supabase projects don't grant table access to the API roles
+-- automatically. Row Level Security above still decides which rows: the
+-- public roles may only read; the publish command (service role) writes.
+grant select on public.academic_calendars to anon, authenticated;
+grant select, insert, update on public.academic_calendars to service_role;
+grant usage, select on sequence public.academic_calendars_id_seq to service_role;
