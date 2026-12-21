@@ -38,6 +38,7 @@ final reminderServiceProvider = Provider<ReminderService>((ref) {
     scheduler: ref.watch(reminderSchedulerProvider),
     loadSettings: () => loadReminderSettings(kv),
     courseTitleFor: (classId) => courseTitleOf(db, classId),
+    clock: ref.watch(clockProvider),
   );
 });
 

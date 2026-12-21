@@ -82,7 +82,8 @@ Future<Uint8List> buildExportPdf(
           ],
           pw.SizedBox(height: 12),
           pw.Text(
-            '${cover.importantCount} important, ${cover.photoCount} class photos',
+            '${cover.importantCount} important, ${cover.photoCount} class '
+            'photo${cover.photoCount == 1 ? '' : 's'}',
             style: const pw.TextStyle(fontSize: 12),
           ),
           pw.Spacer(flex: 3),

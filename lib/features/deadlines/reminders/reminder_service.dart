@@ -47,7 +47,11 @@ class ReminderService {
     required this.scheduler,
     required this.loadSettings,
     this.courseTitleFor,
-  });
+    DateTime Function()? clock,
+  }) : _clock = clock ?? DateTime.now;
+
+  /// Injected so tests (and the app's clockProvider) control "now".
+  final DateTime Function() _clock;
 
   final DeadlinesRepository repo;
   final ReminderScheduler scheduler;
@@ -70,7 +74,7 @@ class ReminderService {
 
   /// Cancels the old notifications and schedules new ones if allowed.
   Future<void> syncDeadline(Deadline d, {DateTime? now}) async {
-    now ??= DateTime.now();
+    now ??= _clock();
     await _cancelIds(d.notificationIds);
     final settings = await loadSettings();
     if (!settings.enabled || d.isDone || d.reminders.isEmpty) {
@@ -118,7 +122,7 @@ class ReminderService {
   /// App start / settings change: recompute offsets from the current settings
   /// for active deadlines that have reminders, then sync each.
   Future<void> rescheduleAll({DateTime? now}) async {
-    now ??= DateTime.now();
+    now ??= _clock();
     final settings = await loadSettings();
     for (final d in await repo.activeFuture(now)) {
       if (d.reminders.isEmpty) continue;

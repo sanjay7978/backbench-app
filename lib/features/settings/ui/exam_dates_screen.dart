@@ -2,12 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../ingestion/scan_controller.dart';
 import '../../timetable/data/timetable_providers.dart';
 import '../data/settings_providers.dart';
 import 'holidays_screen.dart' show formatRange;
 
-/// CAT-1 / CAT-2 / FAT dates (stored as `periods` of kind exam). Used by the
-/// deadline parser for "before CAT-1". Editing them does not re-sort photos.
+/// CAT-1 / CAT-2 / FAT dates (stored as `periods` of kind exam). They split
+/// photos into exam portions (section K), resolve "before CAT-1" in
+/// deadlines, and camera photos taken on exam days are not matched to
+/// classes (R-K8), so a change re-sorts camera photos once.
 class ExamDatesScreen extends ConsumerWidget {
   const ExamDatesScreen({super.key});
 
@@ -36,6 +39,8 @@ class ExamDatesScreen extends ConsumerWidget {
     await ref
         .read(scheduleChangesRepositoryProvider)
         .setExamPeriod(semester.id, name, range.start, range.end);
+    // R-K8 changes how exam-day camera photos are sorted: re-sort now.
+    await ref.read(scanControllerProvider.notifier).rescanSoon();
   }
 
   @override
@@ -55,8 +60,9 @@ class ExamDatesScreen extends ConsumerWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
             child: Text(
-              'Used for deadlines like "quiz before CAT-1". '
-              'Photos are not re-sorted when you change these.',
+              'Splits each subject into CAT-1, CAT-2 and FAT portions and '
+              'is used for deadlines like "quiz before CAT-1". Camera '
+              'photos taken on exam days are not matched to a class.',
             ),
           ),
           for (final (name, label) in _rows)
@@ -74,9 +80,14 @@ class ExamDatesScreen extends ConsumerWidget {
                       : IconButton(
                           tooltip: 'Clear $label',
                           icon: const Icon(Icons.close),
-                          onPressed: () => ref
-                              .read(scheduleChangesRepositoryProvider)
-                              .deleteExamPeriod(p.semesterId, name),
+                          onPressed: () async {
+                            await ref
+                                .read(scheduleChangesRepositoryProvider)
+                                .deleteExamPeriod(p.semesterId, name);
+                            await ref
+                                .read(scanControllerProvider.notifier)
+                                .rescanSoon();
+                          },
                         ),
                 );
               },
