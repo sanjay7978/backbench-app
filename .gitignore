@@ -54,3 +54,9 @@ android/local.properties
 
 # Local backend settings (Supabase URL and key)
 config/backend.json
+
+# Eval set: personal gallery photos stay on this Mac (labels.csv is committed).
+/test/fixtures/photos/*
+!/test/fixtures/photos/labels.csv
+!/test/fixtures/photos/README.md
+/eval_history/
