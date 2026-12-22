@@ -3,7 +3,7 @@
 // Phase 1 (metadata only, seconds): A -> B source -> C excludes -> D time
 // candidates for every asset; every asset gets a row, so a rescan can skip
 // unchanged ones (R-C7). Phase 2 (pixels, background): R-E quality on 512 px
-// thumbnails in batches of 25, newest first, then R-E4/R-E5 duplicates.
+// thumbnails in batches of 25, newest first, and the duplicate check (R-E4/R-E5) after phase 3.
 // Phase 3 (M3a, "Reading photos"): OCR + image labels + faces for rows that
 // survived C and E (R-O2), batches of 10, newest first, stored for M3b.
 // Pure orchestration: all gallery access goes through [GallerySource].
@@ -387,7 +387,9 @@ class Scanner {
     await _kv.setString(kvScanContextHash, ctx.hash);
     await _kv.setDateTime(kvLastScanRunAt, _now());
 
-    // ---- Phase 2: quality + duplicates (slow, resumable) ----
+    // A pass that stopped before the duplicate check leaves this flag set.
+    final dupWasPending = await _kv.getString(kvDupCheckPending) == '1';
+    // ---- Phase 2: quality (slow, resumable) ----
     // "Found N likely class photos" is already known (inbox); the UI shows
     // it next to the quality progress.
     await for (final q in _qualityPass()) {
@@ -411,6 +413,8 @@ class Scanner {
         pending: pending,
       );
     }
+    // ---- Duplicates: after reading, before sorting (R-E4, R-E5, S9) ----
+    await _duplicatePass(dupWasPending);
     // ---- Phase 4: sorting (F, D2, H, I, J) ----
     var sortedAny = false;
     await for (final r in _sortingPass(ctx)) {
@@ -732,6 +736,7 @@ class Scanner {
               if (path != null) {
                 final c = await a.analyze(path);
                 await _storeContent(id, c);
+                _dupAffected.add(id);
                 ok++;
                 bN++;
                 bDown += down;
@@ -764,6 +769,9 @@ class Scanner {
           );
         }
         bDown = bDec = bLab = bOcr = bFace = bN = 0;
+        if (_dupAffected.isNotEmpty) {
+          await _kv.setString(kvDupCheckPending, '1');
+        }
         yield (done, ids.length);
         // ML Kit runs natively; still give the UI a turn between batches.
         await Future<void>.delayed(Duration.zero);
@@ -825,17 +833,15 @@ class Scanner {
   /// R-E for stored rows that lack a score, newest first, [qualityBatchSize]
   /// at a time. Yields (done, total) after each batch; cancelling the stream
   /// stops between batches and loses nothing (each batch is saved before the
-  /// next). Ends with the duplicate pass (R-E4/R-E5).
+  /// next). The duplicate pass runs after phase 3 (it needs the text).
   Stream<(int, int)> _qualityPass() async* {
-    final pendingDup = await _kv.getString(kvDupCheckPending) == '1';
     final ids = await repo.assetIdsNeedingQuality(
       IngestionConfig.pipelineVersion,
     );
-    if (ids.isEmpty && !pendingDup) return;
+    if (ids.isEmpty) return;
     final sw = Stopwatch()..start();
     var fetchMs = 0, analyseMs = 0;
     var done = 0;
-    final analysed = <String>{};
     yield (0, ids.length);
     for (var i = 0; i < ids.length; i += qualityBatchSize) {
       final batch = ids.skip(i).take(qualityBatchSize).toList();
@@ -860,7 +866,7 @@ class Scanner {
       }
       if (out.isNotEmpty) await _kv.setString(kvDupCheckPending, '1');
       await _applyQuality(out);
-      analysed.addAll(out.keys);
+      _dupAffected.addAll(out.keys);
       done += batch.length;
       yield (done, ids.length);
     }
@@ -871,17 +877,6 @@ class Scanner {
         '${sw.elapsedMilliseconds} ms (${per100.toStringAsFixed(0)} ms per 100; '
         'thumbnail fetch $fetchMs ms, analysis $analyseMs ms)',
       );
-    }
-    if (analysed.isNotEmpty || pendingDup) {
-      final sw2 = Stopwatch()..start();
-      // After an interrupted run we cannot tell which rows are new: check all.
-      final n = await _markDuplicates(pendingDup ? null : analysed);
-      await _kv.setString(kvDupCheckPending, '0');
-      if (kDebugMode) {
-        debugPrint(
-          'Scan phase 2 (duplicates): $n copies in ${sw2.elapsedMilliseconds} ms',
-        );
-      }
     }
   }
 
@@ -957,6 +952,25 @@ class Scanner {
     });
   }
 
+  /// Rows whose quality or text arrived in this run: the duplicate pass
+  /// looks at them and whatever they could match.
+  final _dupAffected = <String>{};
+
+  /// Phase 3b: R-E4/R-E5 once the text is known (docs/pipeline.md S9). After
+  /// an interrupted run we cannot tell which rows are new: check all.
+  Future<void> _duplicatePass(bool wasPending) async {
+    if (_dupAffected.isEmpty && !wasPending) return;
+    final sw = Stopwatch()..start();
+    final n = await _markDuplicates(wasPending ? null : {..._dupAffected});
+    _dupAffected.clear();
+    await _kv.setString(kvDupCheckPending, '0');
+    if (kDebugMode) {
+      debugPrint(
+        'Scan phase 3 (duplicates): $n copies in ${sw.elapsedMilliseconds} ms',
+      );
+    }
+  }
+
   /// R-E4/R-E5 over [affected] rows (null = all) and whatever they could
   /// match: same-day neighbours within the R-E4 gap, plus the other source
   /// for camera vs WhatsApp (any gap). Non-primaries become `duplicate` with
@@ -1019,6 +1033,11 @@ class Scanner {
           takenAt: byId[id]!.takenAt,
           phash: byId[id]!.phash,
           blurScore: byId[id]!.blurScore,
+          width: byId[id]!.width,
+          height: byId[id]!.height,
+          // Unread photos are not candidates. Without an analyser nothing is
+          // ever read, so the image alone decides (empty text).
+          text: byId[id]!.ocrText ?? (analyzer == null ? '' : null),
         ),
     ];
     if (items.length < 2) return 0;

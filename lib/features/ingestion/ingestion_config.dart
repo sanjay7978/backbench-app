@@ -13,7 +13,8 @@ abstract final class IngestionConfig {
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
   static const pipelineVersion =
-      15; // v15: BM25 absolute per course, hard-evidence course match, BM25
+      16; // v16: photo type (chat/portal/document guard), duplicates after OCR
+  // (v15: BM25 absolute per course, hard-evidence course match, BM25
   // lifts P(study) only for academic scenes (v14: course profiles, BM25 +
   // phrases + zones; v13: guard-rails on P(study) terms; v12: soft gates + fusion buckets, schema 7)
 

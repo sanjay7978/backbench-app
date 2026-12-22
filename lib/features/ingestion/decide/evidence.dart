@@ -8,6 +8,7 @@ import 'dart:math' as math;
 
 import 'package:timezone/timezone.dart' as tz;
 
+import '../../../core/db/enums.dart' show DocType;
 import '../../../core/time/ist.dart';
 import '../content/text_normalizer.dart';
 import '../content/visual_hint.dart';
@@ -16,6 +17,8 @@ import '../pipeline_config.dart';
 import '../rules/source_rules.dart';
 import '../rules/time_rules.dart';
 import 'class_scoring.dart';
+import 'doc_type.dart';
+import 'photo_type.dart';
 import 'presence_gate.dart';
 import 'sort_types.dart';
 import 'study_material.dart';
@@ -134,6 +137,10 @@ class PhotoFeatures {
     this.headerChars = 0,
     this.footerChars = 0,
     this.unread = false,
+    this.distinctCodes = 0,
+    this.portalUiWords = 0,
+    this.documentCue = false,
+    this.photoType = PhotoType.material,
   });
 
   final String source;
@@ -180,6 +187,13 @@ class PhotoFeatures {
   /// Never read (no OCR text, no labels): nothing to judge a time match by.
   final bool unread;
 
+  /// S7 photo type and its inputs: different course codes in the text (any
+  /// code, not only the user's), VTOP interface words, and a plain document
+  /// (doc type R-J10) with no academic evidence.
+  final int distinctCodes, portalUiWords;
+  final bool documentCue;
+  final PhotoType photoType;
+
   /// Every value the two models read, for `photo_evidence.features`.
   Map<String, Object?> toJson() => {
     'tau': _r(tau),
@@ -213,6 +227,10 @@ class PhotoFeatures {
     'cluster_confirmed': clusterConfirmed,
     'camera': camera,
     'unread': unread,
+    'distinct_codes': distinctCodes,
+    'portal_ui_words': portalUiWords,
+    'document_cue': documentCue,
+    'photo_type': photoType.name,
     'ocr_term_on': guards.ocrTermOn,
     'slot_term_on': guards.slotTermOn,
     'personal_term_on': guards.personalTermOn,
@@ -268,6 +286,13 @@ class PhotoFeatures {
       headerChars: i('header_chars'),
       footerChars: i('footer_chars'),
       unread: b('unread'),
+      distinctCodes: i('distinct_codes'),
+      portalUiWords: i('portal_ui_words'),
+      documentCue: b('document_cue'),
+      photoType: PhotoType.values.firstWhere(
+        (t) => t.name == j['photo_type'],
+        orElse: () => PhotoType.material,
+      ),
     );
   }
 }
@@ -357,11 +382,44 @@ PhotoFeatures buildFeatures(
   final bm25StudyOn = academic >= PipelineConfig.sceneAcademicOverride;
   final textMatch = scores.fold<double>(
     0,
-    (m, s) =>
-        math.max(m, s.contentPart - (bm25StudyOn ? 0 : s.part('s_bm25'))),
+    (m, s) => math.max(m, s.contentPart - (bm25StudyOn ? 0 : s.part('s_bm25'))),
   );
+  final courseHit =
+      ctx.keywords.specificHits(p.norm) > 0 ||
+      codes.any(ctx.userCodes.contains) ||
+      p.norm.classIds.any(ctx.classIds.contains);
+  // A plain document (R-J10: hall ticket, receipt, ID card...). Anything with
+  // an academic or course hit stays study material.
+  final documentCue =
+      !courseHit &&
+      !p.study.hasEvidence &&
+      ctx.keywords.fixedMatches(p.norm.upper).isEmpty &&
+      classifyDoc(
+            text: p.norm,
+            source: it.source,
+            isChat: p.study.isChat,
+            hasKeyword: p.study.hasKeyword,
+            inClassWindow: p.windowKey != null,
+            ocrConf: it.ocrConf,
+            width: it.width,
+            height: it.height,
+          ).docType ==
+          DocType.document;
+  final portalUiWords = countPortalUiWords(p.norm.upper);
   return PhotoFeatures(
     source: it.source.name,
+    distinctCodes: codes.length,
+    portalUiWords: portalUiWords,
+    documentCue: documentCue,
+    photoType: classifyPhotoType(
+      camera: p.camera,
+      sceneAcademic: academic,
+      distinctCodes: codes.length,
+      portalUiWords: portalUiWords,
+      registrationCue: p.cues.registration,
+      documentCue: documentCue,
+      chatCue: p.cues.chat || (!p.camera && hasChatTypeCue(p.norm.upper)),
+    ),
     tau: tauOf(
       it.source,
       clockSuspect: clockSuspect,

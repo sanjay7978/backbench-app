@@ -13,6 +13,7 @@ import 'decision.dart';
 import 'doc_type.dart';
 import 'evidence.dart';
 import 'fusion.dart';
+import 'photo_type.dart';
 import 'presence_gate.dart';
 import 'sort_types.dart';
 
@@ -142,7 +143,8 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
     if (key != null &&
         top.classId != otherStudy &&
         top.p >= PipelineConfig.sessionDonorP &&
-        s.pStudy >= PipelineConfig.studyLow) {
+        s.pStudy >= PipelineConfig.studyLow &&
+        s.features.photoType == PhotoType.material) {
       donors.putIfAbsent(key, () => {})[s.prep.item.id] = top.classId;
     }
   }
@@ -175,6 +177,11 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
       scores: s.scores,
       mentioned: mentioned,
       upper: p.norm.upper,
+      photoType: s.features.photoType,
+      courseHit:
+          s.features.userCodeHits > 0 ||
+          s.features.classIdHit ||
+          s.features.specificTitleHits > 0,
     );
     var d = fusion.decision;
     if (d.status == MediaStatus.ignored && it.keepInInbox) {
@@ -214,7 +221,7 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
       decision: d,
       visualType: p.study.visualType,
       docType: d.status == MediaStatus.ignored ? null : doc.docType,
-      tags: [...doc.tags, if (ambiguous) 'ambiguous_lp'],
+      tags: [...doc.tags, ...fusion.flags, if (ambiguous) 'ambiguous_lp'],
       fusion: fusion,
       features: s.features,
       sessionKey: key,

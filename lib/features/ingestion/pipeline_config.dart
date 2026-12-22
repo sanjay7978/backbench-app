@@ -116,4 +116,42 @@ abstract final class PipelineConfig {
 
   /// How many courses are stored in `course_probs` besides other_study.
   static const storedCourses = 5;
+
+  // ---- photo type (S7; decide/photo_type.dart) -------------------------------
+  /// A page that names this many different course codes is a portal / list
+  /// (FFCS, timetable, marks), not class material.
+  static const portalMinDistinctCodes = 3;
+
+  /// ... or this many VTOP interface words.
+  static const portalMinUiWords = 2;
+
+  /// VTOP interface words (matched on whole words in the upper-case text).
+  static const portalUiWords = <String>[
+    'ATTENDANCE',
+    'CLASS NBR',
+    'COURSE TYPE',
+    'FACULTY DETAILS',
+    'TIME TABLE',
+    'MARKS VIEW',
+    'VTOP',
+    'VTOPREG',
+    'VIT.AC.IN',
+    'VENUE',
+  ];
+
+  /// Words of a chat window (one is enough for the chat type, non-camera
+  /// only). Beyond the R-F6 cues, which need a message bar or several
+  /// timestamps. Keep this generic: no phrases taken from eval photos.
+  static const chatTypeCues = <String>['WHATSAPP'];
+
+  // ---- duplicates after reading (S9; rules/duplicate_rules.dart) -------------
+  /// Two candidate photos are copies only when the token sets of their text
+  /// overlap at least this much (Jaccard).
+  static const dupMinTextJaccard = 0.8;
+
+  /// A text shorter than this is "no text": the pair falls back to the image.
+  static const dupShortTextChars = 20;
+
+  /// Image-only fallback (both texts short): dHash Hamming distance limit.
+  static const dupShortTextMaxHamming = 3;
 }

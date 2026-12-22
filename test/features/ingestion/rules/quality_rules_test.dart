@@ -30,18 +30,21 @@ void main() {
         // n low bits set: Hamming distance n from h0.
         ((BigInt.one << n) - BigInt.one).toRadixString(16).padLeft(16, '0');
     final t0 = DateTime.utc(2026, 12, 14, 3);
+    const same = 'Software Engineering module 3 agile process models and SDLC';
     DupItem item(
       String id, {
       String hash = h0,
       int sec = 0,
       double? blur = 100,
       IngestSource source = IngestSource.camera,
+      String text = same,
     }) => DupItem(
       id: id,
       source: source,
       takenAt: t0.add(Duration(seconds: sec)),
       phash: hash,
       blurScore: blur,
+      text: text,
     );
 
     test('R-E4 two identical photos 5 s apart: sharpest is primary', () {
@@ -87,7 +90,7 @@ void main() {
         expect(
           findDuplicates([
             item('a'),
-            const DupItem(id: 'n', source: IngestSource.camera),
+            const DupItem(id: 'n', source: IngestSource.camera, text: ''),
           ]),
           isEmpty,
         );

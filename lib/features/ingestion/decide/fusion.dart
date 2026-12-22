@@ -6,8 +6,10 @@ import 'dart:math' as math;
 import '../../../core/db/enums.dart';
 import '../pipeline_config.dart';
 import 'class_scoring.dart';
+import 'doc_type.dart' show announcementCandidate;
 import 'decision.dart' show SortDecision, sigmoid, sourceOf;
 import 'evidence.dart';
+import 'photo_type.dart';
 
 const otherStudy = 'other_study';
 
@@ -159,6 +161,7 @@ class FusionDecision {
     this.topClassId,
     this.topP,
     this.secondClassId,
+    this.flags = const [],
   });
 
   final PhotoBucket bucket;
@@ -168,17 +171,69 @@ class FusionDecision {
   final String? topClassId;
   final double? topP;
   final String? secondClassId;
+
+  /// Tags the decision adds (`announcement_candidate`).
+  final List<String> flags;
 }
 
 /// Buckets (docs/pipeline.md "Buckets"). [mentioned] = classes of the user
 /// whose code or class id is in the text (R-I2). [scores] are the class
 /// scores behind [probs]; [upper] the normalised text (theory/lab choice).
+///
+/// [photoType] (S7) guards the result: a portal page or document never reaches
+/// a class (General); a chat is never filed on its own (review, flagged
+/// `announcement_candidate` when [courseHit]). Ignore stays ignore.
 FusionDecision decideBucket({
   required double pStudy,
   required List<CourseProb> probs,
   required List<ClassScore> scores,
   required List<String> mentioned,
   required String upper,
+  PhotoType photoType = PhotoType.material,
+  bool courseHit = false,
+}) {
+  final r = _decideCore(
+    pStudy: pStudy,
+    probs: probs,
+    scores: scores,
+    mentioned: mentioned,
+    upper: upper,
+    photoType: photoType,
+  );
+  if (photoType != PhotoType.chat) return r;
+  if (r.bucket != PhotoBucket.auto &&
+      r.bucket != PhotoBucket.reviewCourse &&
+      r.bucket != PhotoBucket.reviewKeep) {
+    return r;
+  }
+  final d = r.decision;
+  return FusionDecision(
+    bucket: PhotoBucket.reviewKeep,
+    decision: SortDecision(
+      status: MediaStatus.inbox,
+      rule: PhotoBucket.reviewKeep.dbName,
+      suggested: d.suggested ?? d.classId,
+      second: d.second,
+      confidence: d.confidence,
+      source: d.source,
+      reason: 'chat screenshot: ${d.reason}',
+    ),
+    pStudy: r.pStudy,
+    probs: r.probs,
+    topClassId: r.topClassId,
+    topP: r.topP,
+    secondClassId: r.secondClassId,
+    flags: [if (courseHit) announcementCandidate],
+  );
+}
+
+FusionDecision _decideCore({
+  required double pStudy,
+  required List<CourseProb> probs,
+  required List<ClassScore> scores,
+  required List<String> mentioned,
+  required String upper,
+  required PhotoType photoType,
 }) {
   final byId = {for (final s in scores) s.classId: s};
   final real = [
@@ -230,6 +285,22 @@ FusionDecision decideBucket({
     );
   }
 
+  // S7: a portal page or a document belongs to no class.
+  if (photoType == PhotoType.portal || photoType == PhotoType.document) {
+    final rule = photoType == PhotoType.portal
+        ? 'type_portal'
+        : 'type_document';
+    return make(
+      PhotoBucket.general,
+      SortDecision(
+        status: MediaStatus.general,
+        rule: rule,
+        source: AssignSource.rule,
+        links: mentioned,
+        reason: '${photoType.name} page, $reason',
+      ),
+    );
+  }
   // The class to suggest, only when the model leans somewhere (a flat
   // distribution would just pick an arbitrary class).
   final suggested = best != null && best.p >= PipelineConfig.suggestMinP

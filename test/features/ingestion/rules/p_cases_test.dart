@@ -60,6 +60,7 @@ void main() {
           takenAt: t,
           phash: 'f0f0f0f0f0f0f0f0',
           blurScore: 210,
+          text: 'Agile process models and the software life cycle',
         ),
         DupItem(
           id: 'p2',
@@ -67,6 +68,7 @@ void main() {
           takenAt: t.add(const Duration(seconds: 5)),
           phash: 'f0f0f0f0f0f0f0f0',
           blurScore: 180,
+          text: 'Agile process models and the software life cycle',
         ),
       ]);
       expect(g.single.primaryId, 'p1');
