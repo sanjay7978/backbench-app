@@ -51,6 +51,7 @@ dependencies:
   pdf: ^3.13.1
   share_plus: ^13.3.1
   flutter_onnxruntime: ^1.10.0
+  opencv_dart: ^2.3.3
 
 dev_dependencies:
   flutter_test:
@@ -74,6 +75,20 @@ dev_dependencies:
 # following page: https://dart.dev/tools/pub/pubspec
 
 # The following section is specific to Flutter packages.
+# opencv_dart (dartcv4) native build: keep only the modules the board
+# detector uses (core is always in; imgcodecs for imread/imencode, imgproc for
+# contours, warp, CLAHE). Everything else stays out of the APK.
+hooks:
+  user_defines:
+    dartcv4:
+      include_modules:
+        - imgcodecs
+        - imgproc
+      # Host (flutter test) build: the default Xcode generator is rejected by
+      # this machine's Xcode setup, Makefiles work. Android uses Ninja.
+      macos:
+        generator: Unix Makefiles
+
 flutter:
 
   # The following line ensures that the Material Icons font is

@@ -3,6 +3,7 @@
 // evidence.dart and fusion.dart can use them without importing each other in
 // a circle. sorting_pipeline.dart re-exports this file.
 
+import '../board/board_reading.dart';
 import '../content/content_analyzer.dart';
 import '../rules/exclude_rules.dart';
 import '../rules/source_rules.dart';
@@ -36,6 +37,7 @@ class SortItem {
     this.headerText,
     this.footerText,
     this.clip,
+    this.board,
   });
 
   final String id;
@@ -73,6 +75,9 @@ class SortItem {
   /// TinyCLIP scene probabilities; null = the model did not run (ML Kit
   /// labels are used instead).
   final SceneResult? clip;
+
+  /// Board stage result (P7); null = it did not run for this photo.
+  final BoardReading? board;
 }
 
 /// Everything the pipeline needs besides the photos.

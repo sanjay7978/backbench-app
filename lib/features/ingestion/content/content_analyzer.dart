@@ -5,6 +5,7 @@
 
 import '../ingestion_config.dart';
 import '../pipeline_config.dart';
+import '../board/board_reading.dart';
 import '../scene/scene_classifier.dart';
 
 /// Axis-aligned box in image pixels.
@@ -40,6 +41,7 @@ class ContentResult {
     this.imageHeight,
     this.timings = const ReadTimings(),
     this.scene,
+    this.board,
   });
 
   final String ocrText;
@@ -58,6 +60,10 @@ class ContentResult {
   /// TinyCLIP scene probabilities; null = the model did not run.
   final SceneResult? scene;
 
+  /// Board stage (P7); null = it did not run. When it found a board, the
+  /// OCR text and blocks come from the rectified crop.
+  final BoardReading? board;
+
   /// Where the time went (for the phase-3 timing log).
   final ReadTimings timings;
 }
@@ -71,11 +77,15 @@ class ReadTimings {
     this.ocrMs = 0,
     this.faceMs = 0,
     this.sceneMs = 0,
+    this.boardMs = 0,
   });
   final int decodeMs, labelMs, ocrMs, faceMs;
 
   /// Runs in parallel with the ML Kit steps, so it is not part of their sum.
   final int sceneMs;
+
+  /// Board detect + warp + quality; runs in parallel like the scene model.
+  final int boardMs;
 }
 
 /// R-F1 gate: is face detection worth running? Yes when a person-group label

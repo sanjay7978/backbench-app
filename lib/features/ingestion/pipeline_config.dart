@@ -182,4 +182,72 @@ abstract final class PipelineConfig {
 
   /// Image-only fallback (both texts short): dHash Hamming distance limit.
   static const dupShortTextMaxHamming = 3;
+
+  // ---- S4 board region, rectification, quality (lib/.../board/) -----------
+  /// A board quadrilateral must cover this share of the frame (spec: 10-90%).
+  static const boardMinArea = 0.10;
+  static const boardMaxArea = 0.90;
+
+  /// Detection runs on the upright image shrunk to this long side (px).
+  static const boardDetectLongSide = 640;
+
+  /// Canny hysteresis thresholds of the edge candidates (OpenCV defaults).
+  static const boardCannyLow = 50.0;
+  static const boardCannyHigh = 150.0;
+
+  /// `approxPolyDP` tolerance as a share of the contour perimeter (the usual
+  /// 2% for "is this contour a quadrilateral").
+  static const boardPolyEpsilon = 0.02;
+
+  /// "Bright quadrilateral": mean luma inside minus outside, at least this.
+  /// A dark board (blackboard) is accepted when the inside is darker by the
+  /// same amount and the type rule below calls it a blackboard.
+  static const boardMinContrast = 10.0;
+
+  /// Contrast at which the confidence term saturates.
+  static const boardContrastFull = 60.0;
+
+  /// Board type rule on the quadrilateral's mean luma (0..255) and mean HSV
+  /// saturation (0..1): dark + low saturation = blackboard; bright + very
+  /// low saturation = whiteboard; bright + slightly tinted (projector light)
+  /// = projector_screen; anything else = unknown.
+  static const boardDarkMaxLuma = 90.0;
+  static const boardDarkMaxSat = 0.5;
+  static const boardBrightMinLuma = 150.0;
+  static const boardWhiteboardMaxSat = 0.12;
+  static const boardProjectorMaxSat = 0.35;
+
+  /// Flat crop: long side of the rectified board (spec 1600-2000); never
+  /// larger than the longest edge of the quadrilateral in the source file
+  /// (no upsampling).
+  static const boardCropLongSide = 1600;
+
+  /// CLAHE on the crop (OpenCV's usual 2.0 clip limit, 8x8 tiles).
+  static const boardClaheClip = 2.0;
+  static const boardClaheTiles = 8;
+
+  /// Crop quality is measured on the crop resized to this long side, the
+  /// same scale as the phase 2 numbers (IngestionConfig.analysisLongSide), so
+  /// sharpness (Laplacian variance) is comparable to `blur`.
+  static const boardQualityLongSide = 512;
+
+  /// Sharpness below this on a camera photo = `blur_low` (same value and
+  /// scale as IngestionConfig.blurHard; separate so it can be learned later).
+  static const boardBlurHard = 40.0;
+
+  /// Glare: pixels at or above this luma are saturated; a blob of them
+  /// covering at least [glareMinBlobRatio] of the crop is glare. The mask is
+  /// applied only when all blobs together stay under [glareMaxMaskRatio]
+  /// (above that the board itself is blown out, nothing to fill).
+  static const glareLevel = 250;
+  static const glareMinBlobRatio = 0.005;
+  static const glareMaxMaskRatio = 0.5;
+
+  /// Exposure: a pixel at or below / at or above these is clipped.
+  static const exposureClipLow = 5;
+  static const exposureClipHigh = 250;
+
+  /// B12: OCR text shorter than this (non-space characters) is retried at
+  /// 90 and 270 degrees; the longest result wins.
+  static const ocrRetryMinChars = 10;
 }

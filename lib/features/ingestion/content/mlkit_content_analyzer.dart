@@ -6,21 +6,45 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_mlkit_face_detection/google_mlkit_face_detection.dart';
 import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
+import 'package:path_provider/path_provider.dart';
 
+import '../board/board_reading.dart';
+import '../board/board_region.dart';
+import '../board/ocr_retry.dart';
+import '../board/opencv_board_cropper.dart';
+import '../board/opencv_board_detector.dart';
 import '../ingestion_config.dart';
 import '../scene/onnx_scene_classifier.dart';
 import '../scene/scene_classifier.dart';
 import 'content_analyzer.dart';
 
 class MlKitContentAnalyzer implements ContentAnalyzer {
-  MlKitContentAnalyzer({this.scene});
+  MlKitContentAnalyzer({
+    this.scene,
+    this.detector,
+    this.cropper,
+    this.rotator,
+    Future<Directory> Function()? tempDir,
+  }) : _tempDir = tempDir ?? getTemporaryDirectory;
 
   /// TinyCLIP scene model (P6b); null = not used.
   final SceneClassifier? scene;
+
+  /// Board stage (P7): finds the board, rectifies it, measures quality. All
+  /// three are interfaces (a trained detector can replace the OpenCV
+  /// fallback); null = the stage is off and OCR reads the full frame.
+  final BoardDetector? detector;
+  final BoardCropper? cropper;
+  final ImageRotator? rotator;
+  final Future<Directory> Function() _tempDir;
+
+  // Unique names for the temp crops: 3 photos are read at once.
+  var _tempSeq = 0;
 
   // Created once; each holds a native object, so we close them in dispose().
   // The ML Kit clients are thread-safe and the plugin queues each
@@ -38,6 +62,22 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
 
   @override
   Future<ContentResult> analyze(String filePath) async {
+    final tempFiles = <String>[]; // crop + rotated copies, removed after
+    try {
+      return await _analyze(filePath, tempFiles);
+    } finally {
+      for (final f in tempFiles) {
+        try {
+          await File(f).delete();
+        } catch (_) {}
+      }
+    }
+  }
+
+  Future<ContentResult> _analyze(
+    String filePath,
+    List<String> tempFiles,
+  ) async {
     final sw = Stopwatch()..start();
     final input = InputImage.fromFilePath(filePath);
     // Cheap: reads only the header, no pixel decode. (EXIF rotation is not
@@ -62,11 +102,16 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
     }
 
     final sceneFuture = sceneRun();
+    // Board detect + warp also run in their own isolate, in parallel with
+    // the ML Kit labeler. Never throws (a failure means "no board").
+    final boardFuture = _boardRun(filePath, tempFiles, sw);
 
     // Order: labeling (cheap) -> OCR -> faces only if R-F1 needs them.
     final labels = await _labeler.processImage(input);
     final tLabel = sw.elapsedMilliseconds;
-    final text = await _text.processImage(input);
+    final board = await boardFuture;
+    final tBoard = sw.elapsedMilliseconds;
+    final read = await _readText(input, filePath, board, tempFiles);
     final tOcr = sw.elapsedMilliseconds;
     final labelResults = [
       for (final l in labels) ImageLabelResult(l.label, l.confidence),
@@ -75,13 +120,13 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
     // it here (it started before labeling, so it is usually done by now).
     final (sceneRes, sceneMs) = await sceneFuture;
     final runFaces =
-        shouldRunFaceDetection(labelResults, text.text) &&
-        !sceneMakesFacesMoot(sceneRes, text.text);
+        shouldRunFaceDetection(labelResults, read.text) &&
+        !sceneMakesFacesMoot(sceneRes, read.text);
     final faces = runFaces ? await _faces.processImage(input) : const <Face>[];
     final tFace = sw.elapsedMilliseconds;
 
     final confs = <double>[];
-    for (final b in text.blocks) {
+    for (final b in read.blocks) {
       for (final l in b.lines) {
         // Only Android reports confidence (null on iOS).
         if (l.confidence != null) confs.add(l.confidence!);
@@ -94,17 +139,17 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
       if (a > biggest) biggest = a;
     }
     return ContentResult(
-      ocrText: text.text,
+      ocrText: read.text,
       blocks: [
-        for (final b in text.blocks)
+        for (final b in read.blocks)
           OcrBlock(
             text: b.text,
             confidence: _blockConf(b),
             box: BoundingBox(
-              b.boundingBox.left,
-              b.boundingBox.top,
-              b.boundingBox.right,
-              b.boundingBox.bottom,
+              b.boundingBox.left * read.scaleX,
+              b.boundingBox.top * read.scaleY,
+              b.boundingBox.right * read.scaleX,
+              b.boundingBox.bottom * read.scaleY,
             ),
           ),
       ],
@@ -123,12 +168,119 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
       timings: ReadTimings(
         decodeMs: tDecode,
         labelMs: tLabel - tDecode,
-        ocrMs: tOcr - tLabel,
+        ocrMs: tOcr - tBoard,
         faceMs: tFace - tOcr,
         sceneMs: sceneMs,
+        boardMs: board.ms,
       ),
       scene: sceneRes,
+      board: read.reading,
     );
+  }
+
+  /// Board detect + crop. Never throws: a failure is logged and the photo
+  /// is read as a full frame (a photo is never dropped here).
+  Future<_BoardRun> _boardRun(
+    String filePath,
+    List<String> tempFiles,
+    Stopwatch sw,
+  ) async {
+    final d = detector, c = cropper;
+    if (d == null || c == null) return const _BoardRun(null, null, 0);
+    final t0 = sw.elapsedMilliseconds;
+    try {
+      final region = await d.detect(filePath);
+      if (region == null) {
+        return _BoardRun(null, null, sw.elapsedMilliseconds - t0);
+      }
+      final out = await _tempPath('crop', tempFiles);
+      final crop = await c.crop(filePath, region, out);
+      return _BoardRun(region, crop, sw.elapsedMilliseconds - t0);
+    } catch (e) {
+      debugPrint('Board stage failed for $filePath, using full frame: $e');
+      return _BoardRun(null, null, sw.elapsedMilliseconds - t0);
+    }
+  }
+
+  Future<String> _tempPath(String kind, List<String> tempFiles) async {
+    final dir = await _tempDir();
+    final p = '${dir.path}/bb_board_${kind}_${_tempSeq++}.jpg';
+    tempFiles.add(p);
+    return p;
+  }
+
+  /// OCR on the crop when there is one, else on the full frame. B12: under
+  /// [PipelineConfig.ocrRetryMinChars] characters, retry at 90 and 270
+  /// degrees and keep the longest. If a crop still reads almost nothing, the
+  /// full frame is read too (a bad crop must not lose text); the longest
+  /// wins.
+  Future<_Read> _readText(
+    InputImage fullInput,
+    String filePath,
+    _BoardRun board,
+    List<String> tempFiles,
+  ) async {
+    final crop = board.crop;
+    Future<OcrAttempt<RecognizedText>> run(InputImage i, int rot) async {
+      final t = await _text.processImage(i);
+      return OcrAttempt(rot, t.text, t);
+    }
+
+    final basePath = crop?.path ?? filePath;
+    final attempts = [
+      await run(
+        crop == null ? fullInput : InputImage.fromFilePath(basePath),
+        0,
+      ),
+    ];
+    final r = rotator;
+    if (needsRotationRetry(attempts.first.text) && r != null) {
+      for (final deg in ocrRetryRotations) {
+        try {
+          final dst = await _tempPath('rot$deg', tempFiles);
+          if (await r.rotate(basePath, dst, deg)) {
+            attempts.add(await run(InputImage.fromFilePath(dst), deg));
+          }
+        } catch (e) {
+          debugPrint('OCR rotation $deg failed: $e');
+        }
+      }
+    }
+    var best = pickBestOcr(attempts);
+    var onCrop = crop != null;
+    if (crop != null && needsRotationRetry(best.text)) {
+      final full = await run(fullInput, 0);
+      if (full.chars > best.chars) {
+        best = full;
+        onCrop = false;
+      }
+    }
+
+    // Box coordinates: the rest of the pipeline reads them as positions in
+    // the frame (header / footer zones, block height share), so boxes from
+    // the crop are scaled onto the frame. The zones are then those of the
+    // board, which is what S5 wants (slide footers).
+    var sx = 1.0, sy = 1.0;
+    if (onCrop) {
+      final turned = best.rotation != 0;
+      final cw = (turned ? crop!.height : crop!.width).toDouble();
+      final ch = (turned ? crop.width : crop.height).toDouble();
+      final fw = board.region!.imageWidth.toDouble();
+      final fh = board.region!.imageHeight.toDouble();
+      sx = fw / cw;
+      sy = fh / ch;
+    }
+    final BoardReading? reading = board.region == null
+        ? (detector == null
+              ? null
+              : BoardReading.none(ocrRotation: best.rotation))
+        : BoardReading.found(
+            board.region!,
+            crop?.quality,
+            ocrRotation: best.rotation,
+            ocrOnCrop: onCrop,
+          );
+    return _Read(best.payload, best.text, sx, sy, reading);
   }
 
   static double? _blockConf(TextBlock b) {
@@ -148,10 +300,38 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
   }
 }
 
+class _BoardRun {
+  const _BoardRun(this.region, this.crop, this.ms);
+  final BoardRegion? region;
+  final BoardCrop? crop;
+  final int ms;
+}
+
+class _Read {
+  const _Read(
+    this.recognized,
+    this.ocr,
+    this.scaleX,
+    this.scaleY,
+    this.reading,
+  );
+  final RecognizedText recognized;
+  final String ocr;
+  final double scaleX, scaleY;
+  final BoardReading? reading;
+  String get text => ocr;
+  List<TextBlock> get blocks => recognized.blocks;
+}
+
 /// One analyser for the app; closes the native models when disposed.
 /// Override in tests with a fake.
 final contentAnalyzerProvider = Provider<ContentAnalyzer>((ref) {
-  final a = MlKitContentAnalyzer(scene: OnnxSceneClassifier());
+  final a = MlKitContentAnalyzer(
+    scene: OnnxSceneClassifier(),
+    detector: const OpenCvBoardDetector(),
+    cropper: const OpenCvBoardCropper(),
+    rotator: const OpenCvImageRotator(),
+  );
   ref.onDispose(a.dispose);
   return a;
 });
