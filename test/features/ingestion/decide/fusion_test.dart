@@ -8,6 +8,7 @@ import 'package:backbench/features/ingestion/decide/sorting_pipeline.dart';
 import 'package:backbench/features/ingestion/pipeline_config.dart';
 import 'package:backbench/features/ingestion/rules/exclude_rules.dart';
 import 'package:backbench/features/ingestion/rules/source_rules.dart';
+import 'package:backbench/features/ingestion/scene/scene_classifier.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 
@@ -26,6 +27,83 @@ void main() {
   // 2026-12-14 is a Monday (BCSE305L 08:00-08:50).
   SortOutcome one(SortItem it, {SortContext? c}) =>
       sortDay([it], c ?? ctx)[it.id]!;
+
+  SceneResult clipOf({
+    double academic = 0,
+    double personal = 0,
+    String top = 'x',
+  }) => SceneResult(
+    scenes: const {},
+    academic: academic,
+    screen: 0,
+    personal: personal,
+    other: 1 - academic - personal,
+    top: top,
+  );
+
+  group('TinyCLIP scene (P6b)', () {
+    // A getter: the time zone database is loaded in setUpAll.
+    DateTime t() => istTime(14, 8, 20);
+
+    test('clip groups replace the ML Kit scene values', () {
+      final o = one(
+        cam(
+          'a',
+          t(),
+          text: 'Public key cryptography: RSA key generation steps',
+          labels: [lbl('Whiteboard', 0.9)],
+          clip: clipOf(academic: 0.3, personal: 0.4, top: 'selfie'),
+        ),
+      );
+      expect(o.features.sceneAcademic, 0.3);
+      expect(o.features.scenePersonal, 0.4);
+      final j = o.features.toJson();
+      expect(j['clip_academic'], 0.3);
+      expect(j['clip_personal'], 0.4);
+      expect(j['clip_top'], 'selfie');
+    });
+
+    test('no clip result: ML Kit values as before, clip_* are null', () {
+      final o = one(
+        cam('a', t(), text: 'RSA steps', labels: [lbl('Whiteboard', 0.9)]),
+      );
+      expect(o.features.clip, isNull);
+      expect(o.features.sceneAcademic, greaterThan(0.5));
+      final j = o.features.toJson();
+      for (final k in ['academic', 'screen', 'personal', 'other', 'top']) {
+        expect(j['clip_$k'], isNull);
+      }
+    });
+
+    test('early exit: personal >= 0.9 and little text is ignored', () {
+      final o = one(cam('a', t(), text: 'hi', clip: clipOf(personal: 0.95)));
+      expect(sceneEarlyExit(o.features), isTrue);
+      expect(o.fusion.bucket, PhotoBucket.ignore);
+    });
+
+    test('early exit does not apply with enough text or lower personal', () {
+      final long = one(
+        cam(
+          'a',
+          t(),
+          text: 'Public key cryptography: RSA key generation steps and proof',
+          clip: clipOf(personal: 0.95),
+        ),
+      );
+      expect(sceneEarlyExit(long.features), isFalse);
+      final low = one(cam('b', t(), text: 'hi', clip: clipOf(personal: 0.85)));
+      expect(sceneEarlyExit(low.features), isFalse);
+    });
+
+    test('features survive the JSON round trip', () {
+      final o = one(
+        cam('a', t(), text: 'hi', clip: clipOf(academic: 0.2, personal: 0.7)),
+      );
+      final back = PhotoFeatures.fromJson(o.features.toJson());
+      expect(back.clip!.personal, 0.7);
+      expect(back.sceneAcademic, 0.2);
+    });
+  });
 
   group('the five sanity cases of P(study)', () {
     test('time-matched camera photo of a board with 40+ chars >= 0.85', () {

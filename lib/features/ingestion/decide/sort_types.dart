@@ -7,6 +7,7 @@ import '../content/content_analyzer.dart';
 import '../rules/exclude_rules.dart';
 import '../rules/source_rules.dart';
 import '../rules/time_rules.dart';
+import '../scene/scene_classifier.dart';
 import '../../timetable/domain/schedule.dart';
 import 'academic_keywords.dart';
 import 'class_scoring.dart';
@@ -34,6 +35,7 @@ class SortItem {
     this.brightness,
     this.headerText,
     this.footerText,
+    this.clip,
   });
 
   final String id;
@@ -67,6 +69,10 @@ class SortItem {
   /// OCR text of the top / bottom strip of the image (S5 zones); a course
   /// code there is the strongest code signal.
   final String? headerText, footerText;
+
+  /// TinyCLIP scene probabilities; null = the model did not run (ML Kit
+  /// labels are used instead).
+  final SceneResult? clip;
 }
 
 /// Everything the pipeline needs besides the photos.

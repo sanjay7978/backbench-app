@@ -43,6 +43,10 @@ abstract final class PipelineConfig {
   /// (heads in front of a board are not a personal photo).
   static const sceneAcademicOverride = 0.5;
 
+  /// Early exit (P6b): a photo whose TinyCLIP personal-scene probability is
+  /// at least this, with less OCR text than `studyMinChars`, is ignored.
+  static const sceneEarlyExitPersonal = 0.9;
+
   /// OCR term: log(1 + chars) / log(1 + [ocrCharsRef]) (about 0..1).
   static const ocrCharsRef = 400;
 

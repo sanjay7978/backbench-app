@@ -4,6 +4,7 @@
 import 'dart:math' as math;
 
 import '../../../core/db/enums.dart';
+import '../ingestion_config.dart';
 import '../pipeline_config.dart';
 import 'class_scoring.dart';
 import 'doc_type.dart' show announcementCandidate;
@@ -69,6 +70,13 @@ double studyLogit(PhotoFeatures f) {
       PipelineConfig.wBlur * (f.blurLow ? 1 : 0) -
       PipelineConfig.wDark * (f.dark ? 1 : 0);
 }
+
+/// Early exit (P6b): the scene model is sure the photo is personal and there
+/// is no text to say otherwise.
+bool sceneEarlyExit(PhotoFeatures f) =>
+    f.clip != null &&
+    f.clip!.personal >= PipelineConfig.sceneEarlyExitPersonal &&
+    f.ocrChars < IngestionConfig.studyMinChars;
 
 double pStudyOf(PhotoFeatures f) => sigmoid(studyLogit(f));
 
@@ -191,8 +199,10 @@ FusionDecision decideBucket({
   required String upper,
   PhotoType photoType = PhotoType.material,
   bool courseHit = false,
+  bool earlyExit = false,
 }) {
   final r = _decideCore(
+    earlyExit: earlyExit,
     pStudy: pStudy,
     probs: probs,
     scores: scores,
@@ -234,6 +244,7 @@ FusionDecision _decideCore({
   required List<String> mentioned,
   required String upper,
   required PhotoType photoType,
+  bool earlyExit = false,
 }) {
   final byId = {for (final s in scores) s.classId: s};
   final real = [
@@ -261,13 +272,13 @@ FusionDecision _decideCore({
 
   final reason = 'P(study) ${pStudy.toStringAsFixed(2)}';
 
-  if (pStudy < PipelineConfig.studyLow) {
+  if (earlyExit || pStudy < PipelineConfig.studyLow) {
     return make(
       PhotoBucket.ignore,
       SortDecision(
         status: MediaStatus.ignored,
         rule: PhotoBucket.ignore.dbName,
-        reason: reason,
+        reason: earlyExit ? 'personal scene, little text; $reason' : reason,
       ),
     );
   }

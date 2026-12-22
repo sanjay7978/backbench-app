@@ -1,0 +1,89 @@
+# Phase 6b — TinyCLIP scene model in the app
+
+Spec: docs/pipeline.md S3, "Is it study material?" (`scene_academic`,
+`scene_personal`), build-order step 6. Benchmark and model choice:
+docs/plans/P6a.md. Pipeline version 17 → 18. No schema change.
+
+## Decisions (agreed 2026-12-22)
+
+- Package `flutter_onnxruntime` (latest stable; ≥ 1.5.1 for Play's 16 KB
+  pages; ProGuard keep rule for `ai.onnxruntime` if minify is on).
+- Model bundled in the APK: `assets/models/tinyclip_vision_int8.onnx`
+  (9 MB, image tower of TinyCLIP-ViT-8M-16-Text-3M-YFCC15M int8, MIT),
+  prompt embeddings `assets/models/scene_prompts.json` (19 scenes × 512,
+  computed offline by tools/eval/scene/export), licence
+  `assets/models/LICENSE-TinyCLIP.txt` registered in the app's licence page.
+- Scene results go in the evidence features JSON; the 512-d embedding is not
+  stored yet (schema 9 later, for dedupe / learning).
+- No weight tuning. ML Kit labels stay as the backup signal.
+
+## 1. SceneClassifier (lib/features/ingestion/scene/)
+
+- `abstract class SceneClassifier { Future<SceneResult?> classify(Uint8List
+  imageBytes); }` — platform code behind an interface (iOS later).
+- `SceneResult { Map<String,double> scenes; double academic, screen,
+  personal, other; String top; }`.
+- Pure Dart, unit-tested: preprocessing (decode, shortest side 224 bicubic,
+  centre crop, CLIP mean/std, NCHW float32 — `image` package, run in an
+  isolate) and scoring (L2-normalise the embedding, logits = 100 · T·e,
+  softmax, sum per group) from `scene_prompts.json`.
+- `OnnxSceneClassifier`: loads the asset once, runs `image_embeds`. If the
+  model fails to load or run, log it and return null (the photo falls back
+  to ML Kit labels), never crash the scan.
+
+## 2. Pipeline
+
+- Phase 3 (reading): classify every photo it reads, from a thumbnail with
+  shortest side ≥ 256 px, next to OCR/labels/faces.
+- Features: new `clip_academic`, `clip_screen`, `clip_personal`,
+  `clip_other`, `clip_top` (null when the model did not run).
+  `scene_academic` / `scene_personal` used by fusion = the TinyCLIP group
+  probabilities when present, else the ML Kit values as today.
+- Early-exit rule (decision, not yet a compute skip): `clip_personal ≥
+  PipelineConfig.sceneEarlyExitPersonal` (0.9, spec value) and OCR text
+  shorter than `studyMinChars` → ignore. OCR still runs for every photo in
+  this phase; skipping it is a later speed step.
+- Screenshots and forwards are never ignored on the scene alone (P6a: study
+  screenshots look like chats/portals); existing text rules keep them.
+
+## 3. Tests
+
+- Preprocess (size, normalisation on a synthetic image), scoring (a fake
+  embedding equal to one scene's text vector → that scene on top; groups
+  sum to 1), asset JSON loads (19 scenes, 512 dims).
+- Fallback: classifier returns null → features use ML Kit values.
+- Regression: un-skip the LitCoder cases in
+  test/fixtures/sorting/false_positive_cases.json by adding their TinyCLIP
+  group values from the P6a run (numbers only); they must end in ignore.
+
+## 4. Acceptance
+
+`flutter analyze` clean, `flutter test` green, eval on the vivo with
+syllabi: v17 vs v18 (+ scan time). No scenario may get worse.
+
+## Implementation notes
+
+- Package `flutter_onnxruntime` 1.10.0. Android: `-keep class ai.onnxruntime.**`
+  added to `android/app/proguard-rules.pro` (release already uses it);
+  minSdk stays Flutter's default. Model assets registered in `pubspec.yaml`;
+  the MIT licence is added to the licence page in `lib/main.dart`.
+- Code: `lib/features/ingestion/scene/` (interface + result, preprocess,
+  scoring, ONNX implementation). Preprocessing runs in `Isolate.run`; the
+  session is created lazily once; any failure returns null and is logged.
+- Where it runs: `MlKitContentAnalyzer.analyze` (phase 3) starts the
+  classifier on the same downscaled file the OCR reads (long side
+  `readMaxSide`, so the shortest side is well above 256 px), in parallel with
+  labeling/OCR/faces. The eval harness builds the analyser with the same
+  classifier. The phase 3 timing log shows `scene (parallel)` ms/photo.
+- Flow: result -> `scanner._storeContent` -> `saveContent(clipJson)` ->
+  `assign_debug.clip` (no schema change; replaced on every re-read, removed
+  when the model did not run) -> `SortItem.clip` -> `buildFeatures`.
+- Features: `scene_academic` / `scene_personal` = clip groups when present,
+  else ML Kit. `clip_academic/screen/personal/other/top` in the features JSON
+  (null when absent). Early exit: `sceneEarlyExit` in fusion.dart, passed to
+  `decideBucket(earlyExit:)`; `PipelineConfig.sceneEarlyExitPersonal = 0.9`.
+  Pipeline version 18.
+- Regression fixture: TinyCLIP values added to all 29 cases that have
+  features. Seven previously skipped cases now end in ignore. Four stay
+  skipped; two of them (1000215239, 1000215764) passed before and now fail
+  because TinyCLIP reads those screenshots as a whiteboard (0.99). Not tuned.

@@ -4,6 +4,7 @@
 // iOS (Apple Vision) or MobileCLIP can replace it later.
 
 import '../ingestion_config.dart';
+import '../scene/scene_classifier.dart';
 
 /// Axis-aligned box in image pixels.
 class BoundingBox {
@@ -37,6 +38,7 @@ class ContentResult {
     this.imageWidth,
     this.imageHeight,
     this.timings = const ReadTimings(),
+    this.scene,
   });
 
   final String ocrText;
@@ -52,6 +54,9 @@ class ContentResult {
   final int? imageWidth;
   final int? imageHeight;
 
+  /// TinyCLIP scene probabilities; null = the model did not run.
+  final SceneResult? scene;
+
   /// Where the time went (for the phase-3 timing log).
   final ReadTimings timings;
 }
@@ -64,8 +69,12 @@ class ReadTimings {
     this.labelMs = 0,
     this.ocrMs = 0,
     this.faceMs = 0,
+    this.sceneMs = 0,
   });
   final int decodeMs, labelMs, ocrMs, faceMs;
+
+  /// Runs in parallel with the ML Kit steps, so it is not part of their sum.
+  final int sceneMs;
 }
 
 /// R-F1 gate: is face detection worth running? Yes when a person-group label

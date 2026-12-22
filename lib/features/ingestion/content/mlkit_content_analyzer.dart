@@ -12,9 +12,16 @@ import 'package:google_mlkit_image_labeling/google_mlkit_image_labeling.dart';
 import 'package:google_mlkit_text_recognition/google_mlkit_text_recognition.dart';
 
 import '../ingestion_config.dart';
+import '../scene/onnx_scene_classifier.dart';
+import '../scene/scene_classifier.dart';
 import 'content_analyzer.dart';
 
 class MlKitContentAnalyzer implements ContentAnalyzer {
+  MlKitContentAnalyzer({this.scene});
+
+  /// TinyCLIP scene model (P6b); null = not used.
+  final SceneClassifier? scene;
+
   // Created once; each holds a native object, so we close them in dispose().
   // The ML Kit clients are thread-safe and the plugin queues each
   // processImage call on its own task, so the scanner's 3 parallel workers
@@ -44,6 +51,18 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
 
     final tDecode = sw.elapsedMilliseconds;
 
+    // The scene model runs in its own isolate / native thread, so start it
+    // now and collect it after the ML Kit steps. It never throws (null).
+    Future<(SceneResult?, int)> sceneRun() async {
+      final s = scene;
+      if (s == null) return (null, 0);
+      final t0 = sw.elapsedMilliseconds;
+      final r = await s.classify(bytes);
+      return (r, sw.elapsedMilliseconds - t0);
+    }
+
+    final sceneFuture = sceneRun();
+
     // Order: labeling (cheap) -> OCR -> faces only if R-F1 needs them.
     final labels = await _labeler.processImage(input);
     final tLabel = sw.elapsedMilliseconds;
@@ -55,6 +74,7 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
     final runFaces = shouldRunFaceDetection(labelResults, text.text);
     final faces = runFaces ? await _faces.processImage(input) : const <Face>[];
     final tFace = sw.elapsedMilliseconds;
+    final (sceneRes, sceneMs) = await sceneFuture;
 
     final confs = <double>[];
     for (final b in text.blocks) {
@@ -101,7 +121,9 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
         labelMs: tLabel - tDecode,
         ocrMs: tOcr - tLabel,
         faceMs: tFace - tOcr,
+        sceneMs: sceneMs,
       ),
+      scene: sceneRes,
     );
   }
 
@@ -118,13 +140,14 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
     await _text.close();
     await _labeler.close();
     await _faces.close();
+    await scene?.dispose();
   }
 }
 
 /// One analyser for the app; closes the native models when disposed.
 /// Override in tests with a fake.
 final contentAnalyzerProvider = Provider<ContentAnalyzer>((ref) {
-  final a = MlKitContentAnalyzer();
+  final a = MlKitContentAnalyzer(scene: OnnxSceneClassifier());
   ref.onDispose(a.dispose);
   return a;
 });

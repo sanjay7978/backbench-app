@@ -972,6 +972,7 @@ class IngestionRepository {
     required String? visualType,
     required double? visualConf,
     required int pipelineVersion,
+    String? clipJson,
     int? width,
     int? height,
   }) => _db.transaction(() async {
@@ -998,7 +999,7 @@ class IngestionRepository {
             ? Value(height)
             : const Value.absent(),
         // New content: the decision (phase 4) must be taken again.
-        assignDebug: Value(_withoutSortedMarker(row.assignDebug)),
+        assignDebug: Value(_withClip(row.assignDebug, clipJson)),
         // A success clears earlier failure counts.
         tags: Value([
           for (final t in row.tags)
@@ -1047,6 +1048,28 @@ class IngestionRepository {
       if (row != null) await _ftsReplace(assetId, row.ocrText, clean);
     },
   );
+
+  /// New reading: drop the `sorted` marker and replace the stored TinyCLIP
+  /// result (`clip`, null = the model did not run) in assign_debug.
+  static String? _withClip(String? json, String? clipJson) {
+    final base = _withoutSortedMarker(json);
+    if (clipJson == null && (base == null || !base.contains('"clip"'))) {
+      return base;
+    }
+    try {
+      final m = base == null
+          ? <String, Object?>{}
+          : (jsonDecode(base) as Map).cast<String, Object?>();
+      if (clipJson == null) {
+        m.remove('clip');
+      } else {
+        m['clip'] = jsonDecode(clipJson);
+      }
+      return jsonEncode(m);
+    } catch (_) {
+      return base;
+    }
+  }
 
   static String? _withoutSortedMarker(String? json) {
     if (json == null || !json.contains('"sorted"')) return json;

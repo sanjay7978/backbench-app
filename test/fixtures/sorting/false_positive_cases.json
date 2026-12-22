@@ -1,5 +1,5 @@
 {
- "note": "Feature vectors (eval run, pipeline v12) of photos labelled not-study that v12 sent to review. Every case must end in the ignore bucket. No image data or OCR text.",
+ "note": "Feature vectors (eval run, pipeline v12) of photos labelled not-study that v12 sent to review. Every case must end in the ignore bucket. No image data or OCR text. Since v18 each case also has the TinyCLIP group values (clip_*) from the P6a benchmark run; numbers only.",
  "cases": [
   {
    "asset_id": "1000217281",
@@ -32,7 +32,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": true
+    "camera": true,
+    "clip_academic": 0.161,
+    "clip_screen": 0.812,
+    "clip_personal": 0.0,
+    "clip_other": 0.027,
+    "clip_top": "code_screen"
    }
   },
   {
@@ -66,7 +71,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.022,
+    "clip_screen": 0.295,
+    "clip_personal": 0.0,
+    "clip_other": 0.683,
+    "clip_top": "chat"
    }
   },
   {
@@ -110,7 +120,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.013,
+    "clip_screen": 0.16,
+    "clip_personal": 0.0,
+    "clip_other": 0.827,
+    "clip_top": "payment"
    }
   },
   {
@@ -154,7 +169,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.011,
+    "clip_screen": 0.081,
+    "clip_personal": 0.0,
+    "clip_other": 0.908,
+    "clip_top": "chat"
    }
   },
   {
@@ -188,7 +208,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.022,
+    "clip_screen": 0.253,
+    "clip_personal": 0.0,
+    "clip_other": 0.724,
+    "clip_top": "chat"
    }
   },
   {
@@ -242,7 +267,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.04,
+    "clip_screen": 0.058,
+    "clip_personal": 0.0,
+    "clip_other": 0.901,
+    "clip_top": "chat"
    }
   },
   {
@@ -276,7 +306,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": true
+    "camera": true,
+    "clip_academic": 0.001,
+    "clip_screen": 0.0,
+    "clip_personal": 0.946,
+    "clip_other": 0.053,
+    "clip_top": "selfie"
    }
   },
   {
@@ -310,7 +345,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": true
+    "camera": true,
+    "clip_academic": 0.449,
+    "clip_screen": 0.026,
+    "clip_personal": 0.173,
+    "clip_other": 0.352,
+    "clip_top": "slides"
    }
   },
   {
@@ -344,7 +384,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": true
+    "camera": true,
+    "clip_academic": 0.006,
+    "clip_screen": 0.001,
+    "clip_personal": 0.914,
+    "clip_other": 0.079,
+    "clip_top": "landscape"
    }
   },
   {
@@ -378,7 +423,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": true
+    "camera": true,
+    "clip_academic": 0.005,
+    "clip_screen": 0.001,
+    "clip_personal": 0.896,
+    "clip_other": 0.099,
+    "clip_top": "landscape"
    }
   },
   {
@@ -412,7 +462,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.353,
+    "clip_screen": 0.001,
+    "clip_personal": 0.245,
+    "clip_other": 0.401,
+    "clip_top": "id_receipt"
    }
   },
   {
@@ -446,7 +501,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "payment"
    }
   },
   {
@@ -480,7 +540,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.058,
+    "clip_screen": 0.001,
+    "clip_personal": 0.006,
+    "clip_other": 0.935,
+    "clip_top": "portal"
    }
   },
   {
@@ -514,7 +579,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.001,
+    "clip_personal": 0.001,
+    "clip_other": 0.999,
+    "clip_top": "payment"
    }
   },
   {
@@ -548,7 +618,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": true
+    "camera": true,
+    "clip_academic": 0.172,
+    "clip_screen": 0.366,
+    "clip_personal": 0.006,
+    "clip_other": 0.456,
+    "clip_top": "code_screen"
    }
   },
   {
@@ -582,7 +657,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "payment"
    }
   },
   {
@@ -616,7 +696,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "chat"
    }
   },
   {
@@ -650,7 +735,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "payment"
    }
   },
   {
@@ -684,7 +774,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.01,
+    "clip_screen": 0.0,
+    "clip_personal": 0.172,
+    "clip_other": 0.818,
+    "clip_top": "chat"
    }
   },
   {
@@ -718,7 +813,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.998,
+    "clip_screen": 0.0,
+    "clip_personal": 0.001,
+    "clip_other": 0.002,
+    "clip_top": "whiteboard"
    }
   },
   {
@@ -752,7 +852,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "chat"
    }
   },
   {
@@ -786,7 +891,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "payment"
    }
   },
   {
@@ -820,7 +930,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.994,
+    "clip_screen": 0.004,
+    "clip_personal": 0.0,
+    "clip_other": 0.002,
+    "clip_top": "whiteboard"
    }
   },
   {
@@ -854,7 +969,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "chat"
    }
   },
   {
@@ -888,7 +1008,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "chat"
    }
   },
   {
@@ -922,7 +1047,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "chat"
    }
   },
   {
@@ -956,7 +1086,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 0.999,
+    "clip_top": "payment"
    }
   },
   {
@@ -990,7 +1125,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.795,
+    "clip_screen": 0.0,
+    "clip_personal": 0.035,
+    "clip_other": 0.17,
+    "clip_top": "blackboard"
    }
   },
   {
@@ -1024,7 +1164,12 @@
     "registration_cue": false,
     "day_likely_absent": false,
     "cluster_confirmed": false,
-    "camera": false
+    "camera": false,
+    "clip_academic": 0.0,
+    "clip_screen": 0.0,
+    "clip_personal": 0.0,
+    "clip_other": 1.0,
+    "clip_top": "payment"
    }
   }
  ]

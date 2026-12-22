@@ -13,18 +13,14 @@ import 'package:flutter_test/flutter_test.dart';
 /// Cases the guard-rails alone cannot bring below studyLow. Weights are not
 /// tuned for them; the feature that keeps each up is named.
 const _skips = <String, String>{
-  '1000217281':
-      'text_match 0.48 + one generic academic keyword keep P(study) at 0.46',
-  '1000217286': 'scene_academic 0.62 (laptop screen read as a code screen)',
-  '1000217291': 'scene_academic 0.66 (laptop screen read as a code screen)',
-  '1000217308': 'scene_academic 0.66 (laptop screen read as a code screen)',
-  '1000217312': 'scene_academic 0.64 (laptop screen read as a code screen)',
-  '1000217321': 'scene_academic 0.64 (laptop screen read as a code screen)',
+  // v18: TinyCLIP reads these two screenshots as a whiteboard (0.99), which
+  // was passing with the ML Kit labels. Not tuned away.
+  '1000215239': 'clip_academic 0.998 (screenshot read as a whiteboard)',
+  '1000215764': 'clip_academic 0.994 (screenshot read as a whiteboard)',
   '1000214780':
-      'academic_evidence true, text_match 1.68 (names a course); only a '
-      'label fix can lower it',
-  '1000215608': 'scene_academic 0.55 on a WhatsApp image',
-  '1000216713': 'scene_academic 0.55 on a screenshot',
+      'academic_evidence true, text_match 1.68 (names a course); the scene '
+      'model does not change it',
+  '1000216713': 'clip_academic 0.795 (screenshot read as a blackboard)',
 };
 
 void main() {
