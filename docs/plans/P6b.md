@@ -140,3 +140,8 @@ C11 +2, C12 +4 pass. Still worse (pass → review, no new fails): C3 4 (text-
 heavy food photos still read as boards: 1000214877, 1000216346, 1000217252;
 WhatsApp scene photos with no text read as slides: 1000214406, 1000215484;
 net 4 after other C3 photos improved) and C10 1.
+
+## Decision (2026-12-22)
+
+Phase 6 accepted at v19: no wrong auto-files and no new failures; the
+remaining C3/C10 pass → review moves are accepted as extra review cards.
