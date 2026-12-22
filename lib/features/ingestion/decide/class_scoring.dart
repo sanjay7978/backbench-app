@@ -275,6 +275,7 @@ ScoreResult scoreClasses({
   required List<NeighborRef> neighbors,
   required Map<String, CourseMatch> matches,
   Set<String>? specificTokens,
+  Map<String, double> dayPrior = const {},
 }) {
   final specific =
       specificTokens ?? specificTitleTokens([for (final c in classes) c.title]);
@@ -362,7 +363,7 @@ ScoreResult scoreClasses({
       }
     }
     // R-H6
-    s['s_time'] = timeById[c.classId] ?? 0;
+    s['s_time'] = timeById[c.classId] ?? dayPrior[c.classId] ?? 0;
     // R-H7 (v14): BM25 of the syllabus/title/learned words, whole syllabus
     // phrases, the venue, and the code in the header/footer zone.
     final m = matches[c.classId] ?? CourseMatch.none;

@@ -1,5 +1,7 @@
 // Shared helpers for the M3b decision tests (Winter 2026-27 fixture).
 
+import 'package:backbench/features/ingestion/scene/scene_classifier.dart';
+
 import 'dart:io';
 
 import 'package:backbench/features/ingestion/content/content_analyzer.dart';
@@ -72,9 +74,11 @@ SortItem cam(
   bool locked = false,
   String? lockedClassId,
   bool byUser = false,
+  SceneResult? clip,
 }) => SortItem(
   id: id,
   takenAt: t,
+  clip: clip,
   source: IngestSource.camera,
   ocrText: text,
   ocrConf: conf,

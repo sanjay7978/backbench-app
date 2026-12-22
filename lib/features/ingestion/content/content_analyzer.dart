@@ -4,6 +4,8 @@
 // iOS (Apple Vision) or MobileCLIP can replace it later.
 
 import '../ingestion_config.dart';
+import '../pipeline_config.dart';
+import '../scene/scene_classifier.dart';
 
 /// Axis-aligned box in image pixels.
 class BoundingBox {
@@ -37,6 +39,7 @@ class ContentResult {
     this.imageWidth,
     this.imageHeight,
     this.timings = const ReadTimings(),
+    this.scene,
   });
 
   final String ocrText;
@@ -52,6 +55,9 @@ class ContentResult {
   final int? imageWidth;
   final int? imageHeight;
 
+  /// TinyCLIP scene probabilities; null = the model did not run.
+  final SceneResult? scene;
+
   /// Where the time went (for the phase-3 timing log).
   final ReadTimings timings;
 }
@@ -64,8 +70,12 @@ class ReadTimings {
     this.labelMs = 0,
     this.ocrMs = 0,
     this.faceMs = 0,
+    this.sceneMs = 0,
   });
   final int decodeMs, labelMs, ocrMs, faceMs;
+
+  /// Runs in parallel with the ML Kit steps, so it is not part of their sum.
+  final int sceneMs;
 }
 
 /// R-F1 gate: is face detection worth running? Yes when a person-group label
@@ -85,6 +95,16 @@ bool shouldRunFaceDetection(List<ImageLabelResult> labels, String ocrText) {
   }
   return false;
 }
+
+/// Early-exit speed-up (P6b): faces are not needed when the scene model is
+/// sure the photo is personal and there is too little text to change that,
+/// because the photo is then ignored whatever the faces say (same rule as
+/// `sceneEarlyExit` in fusion.dart; normalised text is never longer than the
+/// raw OCR text, so this never skips faces for a photo that is kept).
+bool sceneMakesFacesMoot(SceneResult? scene, String ocrText) =>
+    scene != null &&
+    scene.personal >= PipelineConfig.sceneEarlyExitPersonal &&
+    ocrText.length < IngestionConfig.studyMinChars;
 
 abstract class ContentAnalyzer {
   /// Reads the image at [filePath]. Throws when the file cannot be decoded.

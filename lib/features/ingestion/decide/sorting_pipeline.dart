@@ -70,7 +70,11 @@ class _Scored {
 /// Decides every unlocked photo of [items] (one IST day). [items] must
 /// include the day's locked photos too. Photos that were never read and are
 /// not camera photos in a class window are skipped (nothing to decide on).
-Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
+Map<String, SortOutcome> sortDay(
+  List<SortItem> items,
+  SortContext ctx, {
+  bool sessions = true,
+}) {
   final preps = [for (final it in items) PhotoPrep(it, ctx)];
 
   // Day-level presence evidence over all camera photos of the day.
@@ -118,6 +122,7 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
       time: p.live.isEmpty ? const [] : p.cands,
       neighbors: neighbors,
       matches: ctx.matcher.match(p.norm, zones: p.zones),
+      dayPrior: p.dayPrior,
       specificTokens: ctx.keywords.titleWords,
     );
     final f = buildFeatures(p, ctx, day, sr.scores);
@@ -127,18 +132,21 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
   // Step 2: session propagation. A photo that is surely course c
   // (P >= 0.9) lifts c for the photos shot minutes apart in the same room.
   // Only P(course) moves: a selfie next to a slide stays a selfie.
-  final sessions = assignSessions([
-    for (final s in scored.values)
-      if (s.prep.item.takenAt != null)
-        (
-          id: s.prep.item.id,
-          takenAt: s.prep.item.takenAt!,
-          tau: s.features.tau,
-        ),
-  ]);
+  // [sessions] = false is the eval ablation (NO_SESSION=1).
+  final sessionOf = !sessions
+      ? const <String, String>{}
+      : assignSessions([
+          for (final s in scored.values)
+            if (s.prep.item.takenAt != null)
+              (
+                id: s.prep.item.id,
+                takenAt: s.prep.item.takenAt!,
+                tau: s.features.tau,
+              ),
+        ]);
   final donors = <String, Map<String, String>>{}; // session -> photo -> class
   for (final s in scored.values) {
-    final key = sessions[s.prep.item.id];
+    final key = sessionOf[s.prep.item.id];
     final top = s.probs.first;
     if (key != null &&
         top.classId != otherStudy &&
@@ -149,7 +157,7 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
     }
   }
   for (final s in scored.values) {
-    final key = sessions[s.prep.item.id];
+    final key = sessionOf[s.prep.item.id];
     final group = key == null ? null : donors[key];
     if (group == null) continue;
     final bonus = <String, double>{
@@ -178,6 +186,8 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
       mentioned: mentioned,
       upper: p.norm.upper,
       photoType: s.features.photoType,
+      earlyExit: sceneEarlyExit(s.features),
+      noAuto: sceneOtherNoAuto(s.features),
       courseHit:
           s.features.userCodeHits > 0 ||
           s.features.classIdHit ||
@@ -215,7 +225,7 @@ Map<String, SortOutcome> sortDay(List<SortItem> items, SortContext ctx) {
         d.status != MediaStatus.general &&
         chosenBase != null &&
         (d.ambiguousLp || s.ambiguousBases.contains(chosenBase));
-    final key = sessions[it.id];
+    final key = sessionOf[it.id];
     out[it.id] = SortOutcome(
       id: it.id,
       decision: d,

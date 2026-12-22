@@ -19,6 +19,7 @@ import '../rules/time_rules.dart';
 import 'class_scoring.dart';
 import 'doc_type.dart';
 import 'photo_type.dart';
+import '../scene/scene_classifier.dart';
 import 'presence_gate.dart';
 import 'sort_types.dart';
 import 'study_material.dart';
@@ -43,6 +44,16 @@ class PhotoPrep {
             t,
             ctx.slots,
             source: item.source,
+            cancelled: ctx.cancelled,
+            slotOverrides: ctx.overrides,
+            now: ctx.now,
+          );
+    // S2: WhatsApp has the day only; a soft prior over that day's classes.
+    dayPrior = t == null || onHoliday || item.source != IngestSource.whatsapp
+        ? const {}
+        : whatsappDayPrior(
+            t,
+            ctx.slots,
             cancelled: ctx.cancelled,
             slotOverrides: ctx.overrides,
             now: ctx.now,
@@ -85,6 +96,9 @@ class PhotoPrep {
   late final bool onHoliday;
   late final List<TimeCandidate> cands;
   late final List<TimeCandidate> live;
+
+  /// WhatsApp same-day prior per class id (empty for other sources).
+  late final Map<String, double> dayPrior;
   late final int chars;
   late final bool passes;
   late final bool personal;
@@ -105,6 +119,7 @@ class PhotoFeatures {
     required this.slotCandidates,
     required this.sceneAcademic,
     required this.scenePersonal,
+    this.clip,
     required this.visualType,
     required this.blur,
     required this.brightness,
@@ -150,6 +165,10 @@ class PhotoFeatures {
   final String? slotClassId;
   final List<Map<String, Object?>> slotCandidates;
   final double sceneAcademic, scenePersonal;
+
+  /// TinyCLIP scene result (P6b); null = the model did not run, and
+  /// [sceneAcademic] / [scenePersonal] are the ML Kit values.
+  final SceneResult? clip;
   final String visualType;
   final double? blur, brightness;
   final bool blurLow, dark;
@@ -200,6 +219,11 @@ class PhotoFeatures {
     'in_slot': _r(inSlot),
     'scene_academic': _r(sceneAcademic),
     'scene_personal': _r(scenePersonal),
+    'clip_academic': clip == null ? null : _r(clip!.academic),
+    'clip_screen': clip == null ? null : _r(clip!.screen),
+    'clip_personal': clip == null ? null : _r(clip!.personal),
+    'clip_other': clip == null ? null : _r(clip!.other),
+    'clip_top': clip?.top,
     'blur_low': blurLow,
     'dark': dark,
     'ocr_chars': ocrChars,
@@ -245,6 +269,15 @@ class PhotoFeatures {
     double d(String k) => (j[k] as num?)?.toDouble() ?? 0;
     int i(String k) => (j[k] as num?)?.toInt() ?? 0;
     bool b(String k) => j[k] as bool? ?? false;
+    final clip = j['clip_academic'] == null
+        ? null
+        : SceneResult.fromJson({
+            'academic': j['clip_academic'],
+            'screen': j['clip_screen'] ?? 0,
+            'personal': j['clip_personal'] ?? 0,
+            'other': j['clip_other'] ?? 0,
+            'top': j['clip_top'],
+          });
     return PhotoFeatures(
       source: j['source'] as String? ?? '',
       tau: d('tau'),
@@ -252,8 +285,10 @@ class PhotoFeatures {
       inSlot: d('in_slot'),
       slotClassId: null,
       slotCandidates: const [],
-      sceneAcademic: d('scene_academic'),
-      scenePersonal: d('scene_personal'),
+      // Same rule as buildFeatures: TinyCLIP when it ran, else ML Kit.
+      sceneAcademic: clip?.academic ?? d('scene_academic'),
+      scenePersonal: clip?.personal ?? d('scene_personal'),
+      clip: clip,
       visualType: '',
       blur: null,
       brightness: null,
@@ -373,7 +408,9 @@ PhotoFeatures buildFeatures(
   final it = p.item;
   final clockSuspect =
       it.tags.contains('clock_suspect') || p.cands.any((c) => c.clockSuspect);
-  final academic = p.hint.academicConf;
+  // TinyCLIP group probabilities when the model ran, else the ML Kit values.
+  final clip = it.clip;
+  final academic = clip?.academic ?? p.hint.academicConf;
   final faceRatio = it.faceRatio;
   final blur = it.blur, brightness = it.brightness;
   final codes = p.norm.courseCodes.toSet();
@@ -435,7 +472,8 @@ PhotoFeatures buildFeatures(
         {'classId': c.classId, 'score': _r(c.score), 'zone': c.zone.name},
     ],
     sceneAcademic: academic,
-    scenePersonal: p.hint.personalScore,
+    scenePersonal: clip?.personal ?? p.hint.personalScore,
+    clip: clip,
     visualType: p.study.visualType,
     blur: blur,
     brightness: brightness,

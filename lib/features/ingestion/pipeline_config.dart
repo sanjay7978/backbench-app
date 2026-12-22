@@ -43,6 +43,15 @@ abstract final class PipelineConfig {
   /// (heads in front of a board are not a personal photo).
   static const sceneAcademicOverride = 0.5;
 
+  /// Early exit (P6b): a photo whose TinyCLIP personal-scene probability is
+  /// at least this, with less OCR text than `studyMinChars`, is ignored.
+  static const sceneEarlyExitPersonal = 0.9;
+
+  /// A screenshot or forward whose TinyCLIP "other" probability (chat,
+  /// social, meme, payment, poster, portal, ID/receipt) is at least this is
+  /// never auto-filed (same cut-off as the early exit).
+  static const sceneOtherNoAuto = 0.9;
+
   /// OCR term: log(1 + chars) / log(1 + [ocrCharsRef]) (about 0..1).
   static const ocrCharsRef = 400;
 
@@ -113,6 +122,10 @@ abstract final class PipelineConfig {
   static const sessionMinTau = 0.8;
   static const sessionGapMin = 12;
   static const sessionDonorP = 0.9;
+
+  /// S2 "Output": share of the WhatsApp same-day prior that follows the
+  /// timetable (the rest is flat).
+  static const whatsappDayTau = 0.25;
 
   /// How many courses are stored in `course_probs` besides other_study.
   static const storedCourses = 5;

@@ -17,6 +17,7 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/features/ingestion/content/mlkit_content_analyzer.dart';
+import 'package:backbench/features/ingestion/scene/onnx_scene_classifier.dart';
 import 'package:backbench/features/subjects/syllabus/course_profile_store.dart';
 import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
@@ -39,6 +40,9 @@ const _idsFile = 'eval_ids.txt';
 /// (absent = run without syllabi, e.g. NO_SYLLABUS=1 for an ablation).
 const _syllabusPrefix = 'eval_syllabus_';
 
+/// NO_SESSION=1 (run_on_device.sh): session propagation off, for the ablation.
+const _noSession = bool.fromEnvironment('NO_SESSION');
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // main.dart does this at app start; the scanner's IST helpers need it.
@@ -60,7 +64,7 @@ void main() {
     final db = await _scratchCopyOfAppDb();
     final syllabi = await _loadSyllabi(db, ext);
     final gallery = EvalGallerySource(ids);
-    final analyzer = MlKitContentAnalyzer();
+    final analyzer = MlKitContentAnalyzer(scene: OnnxSceneClassifier());
     final views = PlatformDispatcher.instance.views;
     final scanner = Scanner(
       gallery: gallery,
@@ -69,6 +73,7 @@ void main() {
       timetable: TimetableRepository(db),
       deviceSize: views.isEmpty ? null : views.first.physicalSize,
       analyzer: analyzer,
+      sessions: !_noSession,
     );
 
     final sw = Stopwatch()..start();
@@ -110,6 +115,7 @@ void main() {
         'scan_ms': sw.elapsedMilliseconds,
         'n_ids': ids.length,
         'syllabi_loaded': syllabi,
+        'sessions': !_noSession,
         'missing_from_gallery': (await gallery.missing()).toList()..sort(),
         'classes': {
           for (final c in classes)

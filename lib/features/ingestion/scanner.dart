@@ -44,6 +44,7 @@ import 'rules/exclude_rules.dart';
 import 'rules/quality_rules.dart';
 import 'rules/source_rules.dart';
 import 'rules/time_rules.dart';
+import 'scene/scene_classifier.dart';
 
 const kvConsentVersion = 'consent_version';
 const kvLastScanAt = 'last_scan_at'; // newest photo date seen (data cursor)
@@ -109,6 +110,7 @@ class Scanner {
     this.deviceSize,
     this.pageSize = 500,
     this.analyzer,
+    this.sessions = true,
   }) : _now = clock ?? DateTime.now,
        _kv = AppKvStore(db);
 
@@ -125,6 +127,9 @@ class Scanner {
 
   /// Reads OCR/labels/faces (phase 3). Null = phase 3 is skipped.
   final ContentAnalyzer? analyzer;
+
+  /// Session propagation on/off; only the eval turns it off (ablation).
+  final bool sessions;
 
   /// First scan, or a re-scan after the timetable changed: everything since
   /// the semester start. Safe to repeat (no duplicates).
@@ -496,7 +501,11 @@ class Scanner {
             if (!have.contains(r.assetId)) r,
         ];
       }
-      final outcomes = sortDay([for (final r in rows) _sortItem(r)], sctx);
+      final outcomes = sortDay(
+        [for (final r in rows) _sortItem(r)],
+        sctx,
+        sessions: sessions,
+      );
       await repo.inTransaction(() async {
         for (final r in rows) {
           final o = outcomes[r.assetId];
@@ -580,8 +589,18 @@ class Scanner {
         footer = z.footer;
       } catch (_) {}
     }
-    final rules = _decodeMap(r.assignDebug)['rules'];
+    final dbg = _decodeMap(r.assignDebug);
+    final rules = dbg['rules'];
+    // Phase 3 keeps the TinyCLIP result under assign_debug.clip.
+    SceneResult? clip;
+    final storedClip = dbg['clip'];
+    if (storedClip is Map) {
+      try {
+        clip = SceneResult.fromJson(storedClip.cast<String, Object?>());
+      } catch (_) {}
+    }
     return SortItem(
+      clip: clip,
       id: r.assetId,
       takenAt: r.takenAt,
       source: IngestSource.fromMediaSource(r.source),
@@ -709,7 +728,7 @@ class Scanner {
     final sw = Stopwatch()..start();
     var done = 0, ok = 0, facesRun = 0;
     // Summed per step over the current batch / whole phase (ms).
-    var bDown = 0, bDec = 0, bLab = 0, bOcr = 0, bFace = 0, bN = 0;
+    var bDown = 0, bDec = 0, bLab = 0, bOcr = 0, bFace = 0, bScene = 0, bN = 0;
     yield (0, ids.length);
     try {
       for (var i = 0; i < ids.length; i += IngestionConfig.contentBatchSize) {
@@ -744,6 +763,7 @@ class Scanner {
                 bLab += c.timings.labelMs;
                 bOcr += c.timings.ocrMs;
                 bFace += c.timings.faceMs;
+                bScene += c.timings.sceneMs;
                 if (c.faceRatio != null) facesRun++;
               }
             } catch (e) {
@@ -765,10 +785,11 @@ class Scanner {
             'Scan phase 3 batch: $bN photos, avg ms/photo: '
             'decode+downscale ${((bDown + bDec) / bN).round()}, '
             'labeling ${(bLab / bN).round()}, OCR ${(bOcr / bN).round()}, '
-            'faces ${(bFace / bN).round()}',
+            'faces ${(bFace / bN).round()}, scene (parallel) '
+            '${(bScene / bN).round()}',
           );
         }
-        bDown = bDec = bLab = bOcr = bFace = bN = 0;
+        bDown = bDec = bLab = bOcr = bFace = bScene = bN = 0;
         if (_dupAffected.isNotEmpty) {
           await _kv.setString(kvDupCheckPending, '1');
         }
@@ -825,6 +846,7 @@ class Scanner {
       visualType: hint.visualType,
       visualConf: hint.visualType == null ? null : hint.conf,
       pipelineVersion: IngestionConfig.pipelineVersion,
+      clipJson: c.scene == null ? null : jsonEncode(c.scene!.toJson()),
       width: c.imageWidth,
       height: c.imageHeight,
     );

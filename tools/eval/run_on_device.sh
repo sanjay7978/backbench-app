@@ -47,7 +47,12 @@ echo "eval: app DB backed up to $BACKUP"
 # forever.
 "$ADB" -s "$DEVICE" shell am force-stop "$PKG"
 
+# NO_SESSION=1 runs with session propagation off (ablation).
+SESSION_DEFINE=()
+[ -z "${NO_SESSION:-}" ] || SESSION_DEFINE=(--dart-define=NO_SESSION=true)
+
 flutter drive -d "$DEVICE" --keep-app-running \
+  ${SESSION_DEFINE[@]+"${SESSION_DEFINE[@]}"} \
   --dart-define-from-file=config/backend.json \
   --driver=test_driver/eval_driver.dart \
   --target=integration_test/eval_run_test.dart
