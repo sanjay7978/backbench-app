@@ -12,7 +12,7 @@ abstract final class IngestionConfig {
   /// v8 = device-eval amendments (R-F9, R-F4, R-H5, R-I10).
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
-  static const pipelineVersion = 18;
+  static const pipelineVersion = 19;
   // v17: A3 gap split, WhatsApp same-day prior (v16: photo type, duplicates
   // after OCR)
   // (v15: BM25 absolute per course, hard-evidence course match, BM25
