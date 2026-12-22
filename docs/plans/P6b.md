@@ -153,3 +153,8 @@ face detection, and skips faces when `sceneMakesFacesMoot`: TinyCLIP
 personal ≥ 0.9 and raw OCR text shorter than `studyMinChars` — exactly the
 photos `sceneEarlyExit` ignores, so no decision changes. OCR and labels
 still run for every photo (text is needed to know the exit is safe).
+
+Eval (run big_v19b_syl): every photo gets the same bucket, class and
+suggestion as v19. Scan of 316 photos 112 s → 102 s; face detection
+averages 228 ms per read photo (it was the slowest step at 400–870 ms in
+the v18 batches). One run each, so the timing is indicative.
