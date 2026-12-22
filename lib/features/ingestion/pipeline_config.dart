@@ -114,6 +114,10 @@ abstract final class PipelineConfig {
   static const sessionGapMin = 12;
   static const sessionDonorP = 0.9;
 
+  /// S2 "Output": share of the WhatsApp same-day prior that follows the
+  /// timetable (the rest is flat).
+  static const whatsappDayTau = 0.25;
+
   /// How many courses are stored in `course_probs` besides other_study.
   static const storedCourses = 5;
 

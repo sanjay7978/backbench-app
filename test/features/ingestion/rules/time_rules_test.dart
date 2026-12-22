@@ -1,3 +1,4 @@
+import 'package:backbench/features/ingestion/pipeline_config.dart';
 import 'package:backbench/features/ingestion/rules/source_rules.dart';
 import 'package:backbench/features/ingestion/rules/time_rules.dart';
 import 'package:backbench/features/timetable/domain/schedule.dart';
@@ -93,20 +94,30 @@ void main() {
   });
 
   group('R-D3 overlap', () {
-    test('R-D3 Mon 08:55 -> both candidates, closer/just-ended edge +0.1', () {
+    test('A3 Mon 08:55 (gap midpoint) -> equal split, late class first', () {
       final c = at(14, 8, 55);
       expect(c.map((e) => e.slot.courseCode), ['BCSE305L', 'BCSE301L']);
       expect(c.every((e) => e.overlap), isTrue);
-      expect(c[0].score, closeTo(0.8, 1e-9)); // 0.7 late + 0.1
-      expect(c[1].score, closeTo(0.6, 1e-9)); // 0.6 early
+      expect(c[0].score, closeTo(0.35, 1e-9)); // 0.7 * 5/10
+      expect(c[1].score, closeTo(0.30, 1e-9)); // 0.6 * 5/10
     });
-    test('R-D3 closer edge wins when distances differ', () {
+    test('A3 2 min after A ends in the 10 min gap -> A 0.56, B 0.12', () {
+      final c = at(14, 8, 52);
+      expect(c[0].slot.courseCode, 'BCSE305L');
+      expect(c[0].score, closeTo(0.56, 1e-9));
+      expect(c[1].slot.courseCode, 'BCSE301L');
+      expect(c[1].score, closeTo(0.12, 1e-9));
+    });
+    test('A3 closer edge wins when distances differ', () {
       final near = at(14, 8, 57); // 3 min before 09:00, 7 after 08:50
       expect(near.first.slot.courseCode, 'BCSE301L');
-      expect(near.first.score, closeTo(0.7, 1e-9));
-      expect(near.last.score, closeTo(0.7, 1e-9)); // late 0.7, no bonus
-      final far = at(14, 8, 52);
-      expect(far.first.slot.courseCode, 'BCSE305L');
+      expect(near.first.score, closeTo(0.42, 1e-9)); // 0.6 * 7/10
+      expect(near.last.score, closeTo(0.21, 1e-9)); // 0.7 * 3/10
+    });
+    test('A3 inside a class window is unchanged (core 1.0 + tie-break)', () {
+      final c = at(14, 8, 50);
+      expect(c.first.score, 1.0);
+      expect(c.first.zone, TimeZoneKind.core);
     });
     test('R-D3 a lone candidate has no overlap flag', () {
       expect(at(14, 8, 20).single.overlap, isFalse);
@@ -222,5 +233,42 @@ void main() {
       timeCandidates(DateTime.utc(2026, 12, 14, 18, 30), f.slots, now: testNow),
       isEmpty,
     );
+  });
+
+  group('S2 WhatsApp same-day prior', () {
+    // Monday 2026-12-14.
+    Set<String> heldOnMonday() => {
+      for (final s in f.slots)
+        if (s.weekday == 1 && s.classId != null) s.classId!,
+    };
+
+    test('tau / n_day for each class held that weekday, none for the rest', () {
+      final held = heldOnMonday();
+      expect(held.length, greaterThan(1));
+      final p = whatsappDayPrior(istTime(14, 21, 30), f.slots, now: testNow);
+      expect(p.keys.toSet(), held);
+      for (final v in p.values) {
+        expect(v, closeTo(PipelineConfig.whatsappDayTau / held.length, 1e-12));
+      }
+      expect(PipelineConfig.whatsappDayTau, 0.25);
+    });
+    test('a cancelled class gets none and the share is re-split', () {
+      final held = heldOnMonday().toList();
+      final p = whatsappDayPrior(
+        istTime(14, 21, 30),
+        f.slots,
+        cancelled: [CancelledSession(held.first, DateTime(2026, 12, 14))],
+        now: testNow,
+      );
+      expect(p.containsKey(held.first), isFalse);
+      expect(p.length, held.length - 1);
+      expect(p.values.first, closeTo(0.25 / (held.length - 1), 1e-12));
+    });
+    test('a day without classes has no prior', () {
+      expect(
+        whatsappDayPrior(istTime(20, 12, 0), f.slots, now: testNow),
+        isEmpty,
+      );
+    });
   });
 }

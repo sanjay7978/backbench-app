@@ -285,8 +285,16 @@ void main() {
     });
 
     test('review_course: study material, two classes overlap', () {
+      // 08:55 is the midpoint of the 08:50-09:00 gap: A1 0.35, F1 0.30 (A3
+      // linear split). The board needs its own text now to count as study
+      // material; the time alone no longer lifts it.
       final o = one(
-        cam('a', istTime(14, 8, 55), labels: [lbl('Whiteboard', 0.9)]),
+        cam(
+          'a',
+          istTime(14, 8, 55),
+          text: 'Public key cryptography: RSA key generation steps and proof',
+          labels: [lbl('Whiteboard', 0.9)],
+        ),
       );
       expect(o.fusion.bucket, PhotoBucket.reviewCourse);
       expect(o.status, MediaStatus.inbox);
@@ -425,6 +433,71 @@ void main() {
       final alone = sortDay([other], ctx)['o']!;
       final out = sortDay([selfie, other], ctx)['o']!;
       expect(out.fusion.topP, closeTo(alone.fusion.topP!, 1e-9));
+    });
+  });
+
+  group('WhatsApp same-day prior (P5)', () {
+    SortItem wa(String id, DateTime t) =>
+        shot(id, t, 'some forwarded note', source: IngestSource.whatsapp);
+
+    test('s_time is tau / n_day, in_slot stays 0, no session', () {
+      final held = {
+        for (final s in f.slots)
+          if (s.weekday == 1 && s.classId != null) s.classId!,
+      };
+      final prep = PhotoPrep(wa('w', istTime(14, 8, 20)), ctx);
+      expect(prep.dayPrior.keys.toSet(), held);
+      expect(prep.live, isEmpty);
+      final o = one(wa('w', istTime(14, 8, 20)));
+      expect(o.features.inSlot, 0);
+      expect(o.features.slotClassId, isNull);
+      expect(o.sessionKey, isNull);
+    });
+
+    test('holiday switches the prior off', () {
+      final holiday = SortContext(
+        classes: f.classes,
+        slots: f.slots,
+        holidays: [DateRange(DateTime(2026, 12, 14), DateTime(2026, 12, 14))],
+        now: testNow,
+      );
+      expect(PhotoPrep(wa('w', istTime(14, 8, 20)), holiday).dayPrior, isEmpty);
+    });
+
+    test('a WhatsApp photo does not join a camera session', () {
+      final cam1 = cam(
+        'c',
+        istTime(14, 8, 20),
+        labels: [lbl('Whiteboard', 0.9)],
+      );
+      final out = sortDay([cam1, wa('w', istTime(14, 8, 22))], ctx);
+      expect(out['c']!.sessionKey, isNotNull);
+      expect(out['w']!.sessionKey, isNull);
+    });
+  });
+
+  group('session propagation switch (P5)', () {
+    test('sessions: false gives no session bonus and no keys', () {
+      final text = 'BCSE305L Software Engineering requirements modelling notes';
+      final strong = cam(
+        'strong',
+        istTime(14, 8, 20),
+        text: text,
+        labels: [lbl('Whiteboard', 0.9)],
+      );
+      final neighbour = cam(
+        'n',
+        istTime(14, 8, 28),
+        labels: [lbl('Whiteboard', 0.9)],
+      );
+      final alone = sortDay([neighbour], ctx)['n']!;
+      final off = sortDay([strong, neighbour], ctx, sessions: false);
+      final on = sortDay([strong, neighbour], ctx);
+      double p(SortOutcome o) =>
+          o.fusion.probs.firstWhere((x) => x.classId == f.id('BCSE305L')).p;
+      expect(off['n']!.sessionKey, isNull);
+      expect(p(off['n']!), closeTo(p(alone), 1e-9));
+      expect(p(on['n']!), greaterThan(p(off['n']!)));
     });
   });
 }

@@ -170,16 +170,21 @@ void main() {
       expect(dbg['quality'], isNotNull); // added by phase 2
     });
 
-    test('overlap (R-D3) gives a second suggestion', () async {
+    test('overlap (R-D3) records both candidates, split by A3', () async {
       // 08:55 Monday: late grace of A1 (ends 08:50) and early grace of F1.
       gallery.assets.add(camera('overlap', istAt(12, 14, 8, 55)));
       await run(scanner.fullScan());
       final r = (await byId())['overlap']!;
-      expect(r.status, MediaStatus.inbox);
-      expect(r.suggestedClassId, isNotNull);
-      expect(r.secondSuggestedClassId, isNotNull);
-      expect(r.secondSuggestedClassId, isNot(r.suggestedClassId));
-      expect(jsonDecode(r.assignDebug!)['rules'], contains('R-D3'));
+      // A3: at the gap midpoint the time score is ~0.3, too weak for an
+      // unread photo to reach the Inbox (it used to be 0.8 / 0.6), so it is
+      // ignored and carries no suggestion. The candidates are still logged.
+      expect(r.status, MediaStatus.ignored);
+      final dbg = jsonDecode(r.assignDebug!) as Map<String, dynamic>;
+      expect(dbg['rules'], contains('R-D3'));
+      final time = dbg['time'] as List;
+      expect(time, hasLength(2));
+      expect(time[0]['score'], closeTo(0.35, 1e-9));
+      expect(time[1]['score'], closeTo(0.30, 1e-9));
     });
 
     test('content-only sources and no-candidate photos are pending', () async {

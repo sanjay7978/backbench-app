@@ -6,6 +6,7 @@ import 'package:timezone/timezone.dart' as tz;
 import '../../../core/time/ist.dart';
 import '../../timetable/domain/schedule.dart';
 import '../ingestion_config.dart';
+import '../pipeline_config.dart';
 import 'source_rules.dart';
 
 enum TimeZoneKind { core, early, late }
@@ -251,19 +252,67 @@ List<TimeCandidate> timeCandidates(
       return b.$3.startMin.compareTo(a.$3.startMin);
     });
   final overlap = ordered.length > 1;
+
+  // A3: a photo in the gap between a class that just ended (late) and the
+  // next one about to start (early) is split by position in the gap instead
+  // of the fixed tie-break: the nearer class gets the larger share.
+  final gapScore = <int, double>{};
+  final li = ordered.indexWhere((o) => o.$1 == TimeZoneKind.late);
+  final ei = ordered.indexWhere((o) => o.$1 == TimeZoneKind.early);
+  if (li >= 0 && ei >= 0) {
+    final e = ordered[li].$3.endMin, s = ordered[ei].$3.startMin;
+    if (s > e) {
+      final width = (s - e).toDouble();
+      gapScore[li] = IngestionConfig.lateScore * (s - minutes) / width;
+      gapScore[ei] = IngestionConfig.earlyScore * (minutes - e) / width;
+    }
+  }
   return [
     for (var i = 0; i < ordered.length; i++)
       TimeCandidate(
         slot: ordered[i].$3,
         zone: ordered[i].$1,
         score:
-            ((base(ordered[i].$1) +
-                        (overlap && i == 0
-                            ? IngestionConfig.overlapTieBreak
-                            : 0)) *
+            ((gapScore[i] ??
+                        base(ordered[i].$1) +
+                            (overlap && i == 0 && gapScore.isEmpty
+                                ? IngestionConfig.overlapTieBreak
+                                : 0)) *
                     factor)
                 .clamp(0.0, 1.0),
         overlap: overlap,
       ),
   ];
+}
+
+/// S2 "Output": a WhatsApp image carries only the day. Each class held on
+/// that weekday (not cancelled that day) gets `tau / n_day`; the rest 0.
+/// The flat part of the prior is the same for every class and cancels in the
+/// softmax, so it is left out. Callers skip academic holidays.
+Map<String, double> whatsappDayPrior(
+  DateTime takenAtUtc,
+  List<ClassSlot> slots, {
+  List<CancelledSession> cancelled = const [],
+  List<SlotOverrideSpec> slotOverrides = const [],
+  DateTime? now,
+}) {
+  if (isClockSuspect(takenAtUtc, now: now)) return const {};
+  final t = tz.TZDateTime.from(takenAtUtc, ist);
+  final held = <String>{
+    for (final s in mergeBlocks(applySlotOverrides(slots, slotOverrides)))
+      if (s.classId != null &&
+          s.weekday == t.weekday &&
+          !cancelled.any(
+            (c) =>
+                c.classId == s.classId &&
+                c.date.year == t.year &&
+                c.date.month == t.month &&
+                c.date.day == t.day,
+          ))
+        s.classId!,
+  };
+  if (held.isEmpty) return const {};
+  return {
+    for (final id in held) id: PipelineConfig.whatsappDayTau / held.length,
+  };
 }

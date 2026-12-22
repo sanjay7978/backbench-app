@@ -39,6 +39,9 @@ const _idsFile = 'eval_ids.txt';
 /// (absent = run without syllabi, e.g. NO_SYLLABUS=1 for an ablation).
 const _syllabusPrefix = 'eval_syllabus_';
 
+/// NO_SESSION=1 (run_on_device.sh): session propagation off, for the ablation.
+const _noSession = bool.fromEnvironment('NO_SESSION');
+
 void main() {
   final binding = IntegrationTestWidgetsFlutterBinding.ensureInitialized();
   // main.dart does this at app start; the scanner's IST helpers need it.
@@ -69,6 +72,7 @@ void main() {
       timetable: TimetableRepository(db),
       deviceSize: views.isEmpty ? null : views.first.physicalSize,
       analyzer: analyzer,
+      sessions: !_noSession,
     );
 
     final sw = Stopwatch()..start();
@@ -110,6 +114,7 @@ void main() {
         'scan_ms': sw.elapsedMilliseconds,
         'n_ids': ids.length,
         'syllabi_loaded': syllabi,
+        'sessions': !_noSession,
         'missing_from_gallery': (await gallery.missing()).toList()..sort(),
         'classes': {
           for (final c in classes)

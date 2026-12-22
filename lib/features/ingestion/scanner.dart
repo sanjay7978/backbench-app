@@ -109,6 +109,7 @@ class Scanner {
     this.deviceSize,
     this.pageSize = 500,
     this.analyzer,
+    this.sessions = true,
   }) : _now = clock ?? DateTime.now,
        _kv = AppKvStore(db);
 
@@ -125,6 +126,9 @@ class Scanner {
 
   /// Reads OCR/labels/faces (phase 3). Null = phase 3 is skipped.
   final ContentAnalyzer? analyzer;
+
+  /// Session propagation on/off; only the eval turns it off (ablation).
+  final bool sessions;
 
   /// First scan, or a re-scan after the timetable changed: everything since
   /// the semester start. Safe to repeat (no duplicates).
@@ -496,7 +500,11 @@ class Scanner {
             if (!have.contains(r.assetId)) r,
         ];
       }
-      final outcomes = sortDay([for (final r in rows) _sortItem(r)], sctx);
+      final outcomes = sortDay(
+        [for (final r in rows) _sortItem(r)],
+        sctx,
+        sessions: sessions,
+      );
       await repo.inTransaction(() async {
         for (final r in rows) {
           final o = outcomes[r.assetId];

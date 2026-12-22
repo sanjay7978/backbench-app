@@ -47,6 +47,16 @@ class PhotoPrep {
             slotOverrides: ctx.overrides,
             now: ctx.now,
           );
+    // S2: WhatsApp has the day only; a soft prior over that day's classes.
+    dayPrior = t == null || onHoliday || item.source != IngestSource.whatsapp
+        ? const {}
+        : whatsappDayPrior(
+            t,
+            ctx.slots,
+            cancelled: ctx.cancelled,
+            slotOverrides: ctx.overrides,
+            now: ctx.now,
+          );
     live = [
       for (final c in cands)
         if (c.score > 0) c,
@@ -85,6 +95,9 @@ class PhotoPrep {
   late final bool onHoliday;
   late final List<TimeCandidate> cands;
   late final List<TimeCandidate> live;
+
+  /// WhatsApp same-day prior per class id (empty for other sources).
+  late final Map<String, double> dayPrior;
   late final int chars;
   late final bool passes;
   late final bool personal;
