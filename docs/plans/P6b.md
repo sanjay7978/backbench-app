@@ -10,7 +10,7 @@ docs/plans/P6a.md. Pipeline version 17 → 18. No schema change.
   pages; ProGuard keep rule for `ai.onnxruntime` if minify is on).
 - Model bundled in the APK: `assets/models/tinyclip_vision_int8.onnx`
   (9 MB, image tower of TinyCLIP-ViT-8M-16-Text-3M-YFCC15M int8, MIT),
-  prompt embeddings `assets/models/scene_prompts.json` (19 scenes × 512,
+  prompt embeddings `assets/models/scene_prompts.json` (20 scenes × 512,
   computed offline by tools/eval/scene/export), licence
   `assets/models/LICENSE-TinyCLIP.txt` registered in the app's licence page.
 - Scene results go in the evidence features JSON; the 512-d embedding is not
@@ -50,7 +50,7 @@ docs/plans/P6a.md. Pipeline version 17 → 18. No schema change.
 
 - Preprocess (size, normalisation on a synthetic image), scoring (a fake
   embedding equal to one scene's text vector → that scene on top; groups
-  sum to 1), asset JSON loads (19 scenes, 512 dims).
+  sum to 1), asset JSON loads (20 scenes, 512 dims).
 - Fallback: classifier returns null → features use ML Kit values.
 - Regression: un-skip the LitCoder cases in
   test/fixtures/sorting/false_positive_cases.json by adding their TinyCLIP
@@ -110,3 +110,15 @@ parallel with OCR/faces (faces ~400–870 ms stay the slowest step).
   screenshot 1000214591 is now auto-filed (P(study) 0.86): TinyCLIP gives it
   "other" (chat/social) ≈ 1.0, but fusion only uses academic and personal,
   and its ML Kit personal penalty is gone.
+
+## Fixes after the first eval (agreed 2026-12-22)
+
+- Scene list: added `menu` ("a restaurant menu", "a food menu board with
+  prices", "a canteen price list"), group personal; 20 scenes now. Offline:
+  food photos' mean academic 0.22 → 0.12; study recall unchanged.
+- `sceneOtherNoAuto`: a screenshot or forward with TinyCLIP "other" ≥ 0.9
+  (`PipelineConfig.sceneOtherNoAuto`, the early-exit cut-off) is never
+  auto-filed; an auto result becomes review_keep (suggestion kept, no
+  announcement flag).
+- Regression fixture refreshed with the 20-scene values; 1000215239 passes
+  again (menu); 1000215764 stays skipped.

@@ -15,10 +15,10 @@ ScenePrompts _prompts() => ScenePrompts.fromJsonString(
 
 void main() {
   group('scene_prompts.json', () {
-    test('19 scenes of 512 dims, unit length, known groups', () {
+    test('20 scenes of 512 dims, unit length, known groups', () {
       final p = _prompts();
-      expect(p.names, hasLength(19));
-      expect(p.textEmbeds, hasLength(19));
+      expect(p.names, hasLength(20));
+      expect(p.textEmbeds, hasLength(20));
       expect(p.size, 224);
       expect(p.logitScale, 100);
       for (final row in p.textEmbeds) {

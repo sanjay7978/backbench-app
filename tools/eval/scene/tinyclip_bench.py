@@ -29,6 +29,7 @@ SCENES = {
     "selfie": ("personal", ["a selfie", "a close-up selfie of a person", "a person taking a selfie"]),
     "group": ("personal", ["a group photo of friends", "a group of people posing for a photo", "people smiling at the camera"]),
     "food": ("personal", ["a photo of food", "a plate of food", "a meal on a table"]),
+    "menu": ("personal", ["a restaurant menu", "a food menu board with prices", "a canteen price list"]),
     "meme": ("other", ["a meme", "a funny meme with text", "an internet meme image"]),
     "chat": ("other", ["a chat screenshot", "a screenshot of a messaging app conversation", "a WhatsApp chat screenshot"]),
     "social": ("other", ["a social media post", "a screenshot of an Instagram post", "a social media feed screenshot"]),

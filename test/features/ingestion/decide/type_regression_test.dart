@@ -19,7 +19,11 @@ void main() {
   ) as Map<String, dynamic>;
   final cases = (raw['cases'] as List).cast<Map<String, dynamic>>();
 
-  FusionDecision decide(Map<String, dynamic> c, {PhotoType? type}) {
+  FusionDecision decide(
+    Map<String, dynamic> c, {
+    PhotoType? type,
+    bool noAuto = false,
+  }) {
     final f = PhotoFeatures.fromJson(
       Map<String, Object?>.from(c['features'] as Map),
     );
@@ -42,6 +46,7 @@ void main() {
       mentioned: const [],
       upper: '',
       photoType: type ?? f.photoType,
+      noAuto: noAuto,
       courseHit: f.userCodeHits > 0 || f.classIdHit || f.specificTitleHits > 0,
     );
   }
@@ -85,5 +90,31 @@ void main() {
     c['features'] = f;
     final r = decide(c);
     expect(r.bucket, PhotoBucket.ignore);
+  });
+
+  test('other scene (P6b): an auto-filed photo goes to review, unflagged', () {
+    final r = decide(cases.first, type: PhotoType.material, noAuto: true);
+    expect(r.bucket, PhotoBucket.reviewKeep);
+    expect(r.decision.status, MediaStatus.inbox);
+    expect(r.decision.classId, isNull);
+    expect(r.decision.suggested, isNotNull);
+    expect(r.flags, isEmpty);
+  });
+
+  test('sceneOtherNoAuto: screenshots and forwards only, at >= 0.9', () {
+    Map<String, Object?> feats(String source, double other) =>
+        Map<String, Object?>.from(cases.first['features'] as Map)
+          ..['source'] = source
+          ..['clip_academic'] = 0.0
+          ..['clip_screen'] = 0.0
+          ..['clip_personal'] = 1 - other
+          ..['clip_other'] = other
+          ..['clip_top'] = 'chat';
+    bool run(String s, double o) =>
+        sceneOtherNoAuto(PhotoFeatures.fromJson(feats(s, o)));
+    expect(run('screenshot', 0.95), isTrue);
+    expect(run('whatsapp', 0.9), isTrue);
+    expect(run('screenshot', 0.85), isFalse);
+    expect(run('camera', 0.99), isFalse);
   });
 }

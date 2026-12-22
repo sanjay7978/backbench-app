@@ -73,6 +73,14 @@ double studyLogit(PhotoFeatures f) {
 
 /// Early exit (P6b): the scene model is sure the photo is personal and there
 /// is no text to say otherwise.
+/// P6b: a screenshot or forward that the scene model is sure is a chat,
+/// social post, meme, payment screen or portal page ("other") is never filed
+/// on its own; at most it goes to review.
+bool sceneOtherNoAuto(PhotoFeatures f) =>
+    f.clip != null &&
+    f.source != 'camera' &&
+    f.clip!.other >= PipelineConfig.sceneOtherNoAuto;
+
 bool sceneEarlyExit(PhotoFeatures f) =>
     f.clip != null &&
     f.clip!.personal >= PipelineConfig.sceneEarlyExitPersonal &&
@@ -200,6 +208,7 @@ FusionDecision decideBucket({
   PhotoType photoType = PhotoType.material,
   bool courseHit = false,
   bool earlyExit = false,
+  bool noAuto = false,
 }) {
   final r = _decideCore(
     earlyExit: earlyExit,
@@ -210,7 +219,8 @@ FusionDecision decideBucket({
     upper: upper,
     photoType: photoType,
   );
-  if (photoType != PhotoType.chat) return r;
+  final chat = photoType == PhotoType.chat;
+  if (!chat && !(noAuto && r.bucket == PhotoBucket.auto)) return r;
   if (r.bucket != PhotoBucket.auto &&
       r.bucket != PhotoBucket.reviewCourse &&
       r.bucket != PhotoBucket.reviewKeep) {
@@ -226,14 +236,16 @@ FusionDecision decideBucket({
       second: d.second,
       confidence: d.confidence,
       source: d.source,
-      reason: 'chat screenshot: ${d.reason}',
+      reason: chat
+          ? 'chat screenshot: ${d.reason}'
+          : 'chat/social/portal scene: ${d.reason}',
     ),
     pStudy: r.pStudy,
     probs: r.probs,
     topClassId: r.topClassId,
     topP: r.topP,
     secondClassId: r.secondClassId,
-    flags: [if (courseHit) announcementCandidate],
+    flags: [if (chat && courseHit) announcementCandidate],
   );
 }
 

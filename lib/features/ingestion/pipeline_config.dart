@@ -47,6 +47,11 @@ abstract final class PipelineConfig {
   /// at least this, with less OCR text than `studyMinChars`, is ignored.
   static const sceneEarlyExitPersonal = 0.9;
 
+  /// A screenshot or forward whose TinyCLIP "other" probability (chat,
+  /// social, meme, payment, poster, portal, ID/receipt) is at least this is
+  /// never auto-filed (same cut-off as the early exit).
+  static const sceneOtherNoAuto = 0.9;
+
   /// OCR term: log(1 + chars) / log(1 + [ocrCharsRef]) (about 0..1).
   static const ocrCharsRef = 400;
 

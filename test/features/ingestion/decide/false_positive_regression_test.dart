@@ -13,9 +13,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// Cases the guard-rails alone cannot bring below studyLow. Weights are not
 /// tuned for them; the feature that keeps each up is named.
 const _skips = <String, String>{
-  // v18: TinyCLIP reads these two screenshots as a whiteboard (0.99), which
-  // was passing with the ML Kit labels. Not tuned away.
-  '1000215239': 'clip_academic 0.998 (screenshot read as a whiteboard)',
+  // v18: TinyCLIP reads this screenshot as a whiteboard (0.99), which was
+  // passing with the ML Kit labels. Not tuned away.
   '1000215764': 'clip_academic 0.994 (screenshot read as a whiteboard)',
   '1000214780':
       'academic_evidence true, text_match 1.68 (names a course); the scene '
