@@ -2,7 +2,13 @@
 """Pick a random eval sample from the phone's gallery and copy it here.
 
     python3 tools/eval/pull_sample.py --db <copy of backbench.sqlite> \
-        [--camera 80 --screenshot 50 --whatsapp 50 --other 20] [--seed 7]
+        [--camera 80 --screenshot 50 --whatsapp 50 --other 20] [--seed 7] \
+        [--after 2026-12-02] [--class-time]
+
+--after keeps photos taken on or after that IST date. --class-time keeps
+only camera photos taken inside a timetable session window (10 min before
+to 15 min after, the R-D1 windows) - a targeted pull of likely class photos;
+it uses the timetable only, never a pipeline decision.
 
 The sample is drawn from the photos the app has already scanned (media_items,
 i.e. inside the semester range), stratified by source and random within each
@@ -28,7 +34,7 @@ import shutil
 import sqlite3
 import subprocess
 import sys
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 PHOTOS = ROOT / "test/fixtures/photos"
@@ -76,11 +82,43 @@ def main() -> int:
     ap.add_argument("--whatsapp", type=int, default=50)
     ap.add_argument("--other", type=int, default=20, help="every other source together")
     ap.add_argument("--seed", type=int, default=7)
+    ap.add_argument("--after", help="IST date YYYY-MM-DD: only photos taken on or after it")
+    ap.add_argument("--class-time", action="store_true",
+                    help="camera photos only inside a timetable session window")
     a = ap.parse_args()
 
     con = sqlite3.connect(f"file:{a.db}?mode=ro", uri=True)
-    rows = con.execute("SELECT asset_id, source FROM media_items ORDER BY asset_id").fetchall()
+    full = con.execute("SELECT asset_id, source, taken_at FROM media_items ORDER BY asset_id").fetchall()
+    sessions = con.execute("SELECT weekday, start_min, end_min FROM sessions").fetchall()
     con.close()
+    rows = [(a_, s_) for a_, s_, _ in full]
+    ist = timezone(timedelta(hours=5, minutes=30))
+
+    def taken_ist(t):
+        # drift stores DateTime as ISO-8601 text here (store_date_time_values_as_text)
+        # or as unix seconds; accept both.
+        if t is None:
+            return None
+        if isinstance(t, (int, float)) or str(t).isdigit():
+            return datetime.fromtimestamp(int(t), ist)
+        return datetime.fromisoformat(str(t).replace("Z", "+00:00")).astimezone(ist)
+
+    def in_class(t):
+        if t is None:
+            return False
+        m = t.hour * 60 + t.minute
+        return any(t.isoweekday() == wd and st - 10 <= m <= en + 15 for wd, st, en in sessions)
+
+    keep = set()
+    after = datetime.strptime(a.after, "%Y-%m-%d").replace(tzinfo=ist) if a.after else None
+    for aid, src, t in full:
+        ti = taken_ist(t)
+        if after and (ti is None or ti < after):
+            continue
+        if a.class_time and src == "camera" and not in_class(ti):
+            continue
+        keep.add(aid)
+    rows = [(a_, s_) for a_, s_ in rows if a_ in keep]
 
     existing: list[dict] = []
     if LABELS.exists():

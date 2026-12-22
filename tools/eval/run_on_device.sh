@@ -41,6 +41,12 @@ BACKUP="build/eval/app_db_backup_$(date +%Y%m%d_%H%M%S).sqlite"
 [ -s "$BACKUP" ] || { echo "app DB backup is empty; not running"; exit 1; }
 echo "eval: app DB backed up to $BACKUP"
 
+# Close the app first. --keep-app-running leaves the last run's test app
+# open; installing over a running app on vivo then makes flutter drive's
+# launch bring the OLD app forward, so the test never starts and drive waits
+# forever.
+"$ADB" -s "$DEVICE" shell am force-stop "$PKG"
+
 flutter drive -d "$DEVICE" --keep-app-running \
   --dart-define-from-file=config/backend.json \
   --driver=test_driver/eval_driver.dart \
