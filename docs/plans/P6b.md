@@ -137,5 +137,6 @@ parallel with OCR/faces (faces ~400–870 ms stay the slowest step).
 v17 → v19: no new failures; fixed the glare slide 1000214543 (lost before)
 and the advice-thread chat 1000214573 (auto-filed since v15). Better: C8 +1,
 C11 +2, C12 +4 pass. Still worse (pass → review, no new fails): C3 4 (text-
-heavy food photos still read as boards: 1000214877, 1000216346; scene photos
-1000214406, 1000215484 read as slides) and C10 1.
+heavy food photos still read as boards: 1000214877, 1000216346, 1000217252;
+WhatsApp scene photos with no text read as slides: 1000214406, 1000215484;
+net 4 after other C3 photos improved) and C10 1.
