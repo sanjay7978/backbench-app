@@ -122,3 +122,20 @@ parallel with OCR/faces (faces ~400–870 ms stay the slowest step).
   announcement flag).
 - Regression fixture refreshed with the 20-scene values; 1000215239 passes
   again (menu); 1000215764 stays skipped.
+
+## Eval after the fixes (2026-12-22, with syllabi; run big_v19_syl, pipeline v19)
+
+| metric | v17 | v18 | v19 |
+|---|---|---|---|
+| study recall | 71.4% | 85.7% | 85.7% |
+| study precision (auto) | 66.7% | 50.0% | 100% |
+| wrong auto-files | 1 | 2 | 0 |
+| course accuracy (auto) | 100% | 100% | 100% |
+| review rate | 17.6% | 18.8% | 18.8% |
+| scan time (316 photos) | ~121 s | 108 s | 112 s |
+
+v17 → v19: no new failures; fixed the glare slide 1000214543 (lost before)
+and the advice-thread chat 1000214573 (auto-filed since v15). Better: C8 +1,
+C11 +2, C12 +4 pass. Still worse (pass → review, no new fails): C3 4 (text-
+heavy food photos still read as boards: 1000214877, 1000216346; scene photos
+1000214406, 1000215484 read as slides) and C10 1.
