@@ -87,3 +87,26 @@ syllabi: v17 vs v18 (+ scan time). No scenario may get worse.
   features. Seven previously skipped cases now end in ignore. Four stay
   skipped; two of them (1000215239, 1000215764) passed before and now fail
   because TinyCLIP reads those screenshots as a whiteboard (0.99). Not tuned.
+
+## Eval (2026-12-22, with syllabi; run big_v18_syl)
+
+| metric | v17 | v18 |
+|---|---|---|
+| study recall | 71.4% | 85.7% |
+| study precision (auto) | 66.7% | 50.0% |
+| course accuracy (auto) | 100% | 100% |
+| review rate | 17.6% | 18.8% |
+| scan time (316 photos) | ~121 s | 108 s |
+
+Scene ran on 270 of 316 photos; ~270–340 ms per photo on the vivo, in
+parallel with OCR/faces (faces ~400–870 ms stay the slowest step).
+
+- Better: the glare-washed Embedded slide 1000214543 is no longer lost
+  (B5/B9); C12 laptop screens +4 pass, C11 +2, C8 +1; food photos with no
+  text are now ignored by the early exit.
+- Worse: C3 (canteen food) 7 pass → review: text-heavy food photos
+  (menus / price boards, 267–584 OCR chars) score whiteboard/blackboard
+  0.99 — the prompt set has no "menu" scene. A12/C10: social-media
+  screenshot 1000214591 is now auto-filed (P(study) 0.86): TinyCLIP gives it
+  "other" (chat/social) ≈ 1.0, but fusion only uses academic and personal,
+  and its ML Kit personal penalty is gone.
