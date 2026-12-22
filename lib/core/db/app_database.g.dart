@@ -8236,6 +8236,2856 @@ class AcademicDaysCompanion extends UpdateCompanion<AcademicDay> {
   }
 }
 
+class $PhotoEvidenceTable extends PhotoEvidence
+    with TableInfo<$PhotoEvidenceTable, PhotoEvidenceRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $PhotoEvidenceTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _assetIdMeta = const VerificationMeta(
+    'assetId',
+  );
+  @override
+  late final GeneratedColumn<String> assetId = GeneratedColumn<String>(
+    'asset_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES media_items (asset_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _pipelineVersionMeta = const VerificationMeta(
+    'pipelineVersion',
+  );
+  @override
+  late final GeneratedColumn<int> pipelineVersion = GeneratedColumn<int>(
+    'pipeline_version',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    true,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sourceMeta = const VerificationMeta('source');
+  @override
+  late final GeneratedColumn<String> source = GeneratedColumn<String>(
+    'source',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _tauMeta = const VerificationMeta('tau');
+  @override
+  late final GeneratedColumn<double> tau = GeneratedColumn<double>(
+    'tau',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _onHolidayMeta = const VerificationMeta(
+    'onHoliday',
+  );
+  @override
+  late final GeneratedColumn<bool> onHoliday = GeneratedColumn<bool>(
+    'on_holiday',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("on_holiday" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _inSlotMeta = const VerificationMeta('inSlot');
+  @override
+  late final GeneratedColumn<double> inSlot = GeneratedColumn<double>(
+    'in_slot',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _slotClassIdMeta = const VerificationMeta(
+    'slotClassId',
+  );
+  @override
+  late final GeneratedColumn<String> slotClassId = GeneratedColumn<String>(
+    'slot_class_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _slotCandidatesMeta = const VerificationMeta(
+    'slotCandidates',
+  );
+  @override
+  late final GeneratedColumn<String> slotCandidates = GeneratedColumn<String>(
+    'slot_candidates',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _sceneAcademicMeta = const VerificationMeta(
+    'sceneAcademic',
+  );
+  @override
+  late final GeneratedColumn<double> sceneAcademic = GeneratedColumn<double>(
+    'scene_academic',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _scenePersonalMeta = const VerificationMeta(
+    'scenePersonal',
+  );
+  @override
+  late final GeneratedColumn<double> scenePersonal = GeneratedColumn<double>(
+    'scene_personal',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _visualTypeMeta = const VerificationMeta(
+    'visualType',
+  );
+  @override
+  late final GeneratedColumn<String> visualType = GeneratedColumn<String>(
+    'visual_type',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _blurMeta = const VerificationMeta('blur');
+  @override
+  late final GeneratedColumn<double> blur = GeneratedColumn<double>(
+    'blur',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _brightnessMeta = const VerificationMeta(
+    'brightness',
+  );
+  @override
+  late final GeneratedColumn<double> brightness = GeneratedColumn<double>(
+    'brightness',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ocrCharsMeta = const VerificationMeta(
+    'ocrChars',
+  );
+  @override
+  late final GeneratedColumn<int> ocrChars = GeneratedColumn<int>(
+    'ocr_chars',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ocrLinesMeta = const VerificationMeta(
+    'ocrLines',
+  );
+  @override
+  late final GeneratedColumn<int> ocrLines = GeneratedColumn<int>(
+    'ocr_lines',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _ocrConfMeta = const VerificationMeta(
+    'ocrConf',
+  );
+  @override
+  late final GeneratedColumn<double> ocrConf = GeneratedColumn<double>(
+    'ocr_conf',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _faceRatioMeta = const VerificationMeta(
+    'faceRatio',
+  );
+  @override
+  late final GeneratedColumn<double> faceRatio = GeneratedColumn<double>(
+    'face_ratio',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _selfieMeta = const VerificationMeta('selfie');
+  @override
+  late final GeneratedColumn<double> selfie = GeneratedColumn<double>(
+    'selfie',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _academicKwHitsMeta = const VerificationMeta(
+    'academicKwHits',
+  );
+  @override
+  late final GeneratedColumn<int> academicKwHits = GeneratedColumn<int>(
+    'academic_kw_hits',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _specificTitleHitsMeta = const VerificationMeta(
+    'specificTitleHits',
+  );
+  @override
+  late final GeneratedColumn<int> specificTitleHits = GeneratedColumn<int>(
+    'specific_title_hits',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _userCodeHitsMeta = const VerificationMeta(
+    'userCodeHits',
+  );
+  @override
+  late final GeneratedColumn<int> userCodeHits = GeneratedColumn<int>(
+    'user_code_hits',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _foreignCodeHitsMeta = const VerificationMeta(
+    'foreignCodeHits',
+  );
+  @override
+  late final GeneratedColumn<int> foreignCodeHits = GeneratedColumn<int>(
+    'foreign_code_hits',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _classIdHitMeta = const VerificationMeta(
+    'classIdHit',
+  );
+  @override
+  late final GeneratedColumn<bool> classIdHit = GeneratedColumn<bool>(
+    'class_id_hit',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("class_id_hit" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _chatCueMeta = const VerificationMeta(
+    'chatCue',
+  );
+  @override
+  late final GeneratedColumn<bool> chatCue = GeneratedColumn<bool>(
+    'chat_cue',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("chat_cue" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _memeCueMeta = const VerificationMeta(
+    'memeCue',
+  );
+  @override
+  late final GeneratedColumn<bool> memeCue = GeneratedColumn<bool>(
+    'meme_cue',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("meme_cue" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _socialCueMeta = const VerificationMeta(
+    'socialCue',
+  );
+  @override
+  late final GeneratedColumn<bool> socialCue = GeneratedColumn<bool>(
+    'social_cue',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("social_cue" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _registrationCueMeta = const VerificationMeta(
+    'registrationCue',
+  );
+  @override
+  late final GeneratedColumn<bool> registrationCue = GeneratedColumn<bool>(
+    'registration_cue',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("registration_cue" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _dayLikelyAbsentMeta = const VerificationMeta(
+    'dayLikelyAbsent',
+  );
+  @override
+  late final GeneratedColumn<bool> dayLikelyAbsent = GeneratedColumn<bool>(
+    'day_likely_absent',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("day_likely_absent" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _clusterConfirmedMeta = const VerificationMeta(
+    'clusterConfirmed',
+  );
+  @override
+  late final GeneratedColumn<bool> clusterConfirmed = GeneratedColumn<bool>(
+    'cluster_confirmed',
+    aliasedName,
+    true,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("cluster_confirmed" IN (0, 1))',
+    ),
+  );
+  static const VerificationMeta _sessionKeyMeta = const VerificationMeta(
+    'sessionKey',
+  );
+  @override
+  late final GeneratedColumn<String> sessionKey = GeneratedColumn<String>(
+    'session_key',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _pStudyMeta = const VerificationMeta('pStudy');
+  @override
+  late final GeneratedColumn<double> pStudy = GeneratedColumn<double>(
+    'p_study',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _courseProbsMeta = const VerificationMeta(
+    'courseProbs',
+  );
+  @override
+  late final GeneratedColumn<String> courseProbs = GeneratedColumn<String>(
+    'course_probs',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _topClassIdMeta = const VerificationMeta(
+    'topClassId',
+  );
+  @override
+  late final GeneratedColumn<String> topClassId = GeneratedColumn<String>(
+    'top_class_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _topPMeta = const VerificationMeta('topP');
+  @override
+  late final GeneratedColumn<double> topP = GeneratedColumn<double>(
+    'top_p',
+    aliasedName,
+    true,
+    type: DriftSqlType.double,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _secondClassIdMeta = const VerificationMeta(
+    'secondClassId',
+  );
+  @override
+  late final GeneratedColumn<String> secondClassId = GeneratedColumn<String>(
+    'second_class_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bucketMeta = const VerificationMeta('bucket');
+  @override
+  late final GeneratedColumn<String> bucket = GeneratedColumn<String>(
+    'bucket',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _featuresMeta = const VerificationMeta(
+    'features',
+  );
+  @override
+  late final GeneratedColumn<String> features = GeneratedColumn<String>(
+    'features',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    assetId,
+    pipelineVersion,
+    updatedAt,
+    source,
+    tau,
+    onHoliday,
+    inSlot,
+    slotClassId,
+    slotCandidates,
+    sceneAcademic,
+    scenePersonal,
+    visualType,
+    blur,
+    brightness,
+    ocrChars,
+    ocrLines,
+    ocrConf,
+    faceRatio,
+    selfie,
+    academicKwHits,
+    specificTitleHits,
+    userCodeHits,
+    foreignCodeHits,
+    classIdHit,
+    chatCue,
+    memeCue,
+    socialCue,
+    registrationCue,
+    dayLikelyAbsent,
+    clusterConfirmed,
+    sessionKey,
+    pStudy,
+    courseProbs,
+    topClassId,
+    topP,
+    secondClassId,
+    bucket,
+    features,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'photo_evidence';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<PhotoEvidenceRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('asset_id')) {
+      context.handle(
+        _assetIdMeta,
+        assetId.isAcceptableOrUnknown(data['asset_id']!, _assetIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_assetIdMeta);
+    }
+    if (data.containsKey('pipeline_version')) {
+      context.handle(
+        _pipelineVersionMeta,
+        pipelineVersion.isAcceptableOrUnknown(
+          data['pipeline_version']!,
+          _pipelineVersionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    }
+    if (data.containsKey('source')) {
+      context.handle(
+        _sourceMeta,
+        source.isAcceptableOrUnknown(data['source']!, _sourceMeta),
+      );
+    }
+    if (data.containsKey('tau')) {
+      context.handle(
+        _tauMeta,
+        tau.isAcceptableOrUnknown(data['tau']!, _tauMeta),
+      );
+    }
+    if (data.containsKey('on_holiday')) {
+      context.handle(
+        _onHolidayMeta,
+        onHoliday.isAcceptableOrUnknown(data['on_holiday']!, _onHolidayMeta),
+      );
+    }
+    if (data.containsKey('in_slot')) {
+      context.handle(
+        _inSlotMeta,
+        inSlot.isAcceptableOrUnknown(data['in_slot']!, _inSlotMeta),
+      );
+    }
+    if (data.containsKey('slot_class_id')) {
+      context.handle(
+        _slotClassIdMeta,
+        slotClassId.isAcceptableOrUnknown(
+          data['slot_class_id']!,
+          _slotClassIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('slot_candidates')) {
+      context.handle(
+        _slotCandidatesMeta,
+        slotCandidates.isAcceptableOrUnknown(
+          data['slot_candidates']!,
+          _slotCandidatesMeta,
+        ),
+      );
+    }
+    if (data.containsKey('scene_academic')) {
+      context.handle(
+        _sceneAcademicMeta,
+        sceneAcademic.isAcceptableOrUnknown(
+          data['scene_academic']!,
+          _sceneAcademicMeta,
+        ),
+      );
+    }
+    if (data.containsKey('scene_personal')) {
+      context.handle(
+        _scenePersonalMeta,
+        scenePersonal.isAcceptableOrUnknown(
+          data['scene_personal']!,
+          _scenePersonalMeta,
+        ),
+      );
+    }
+    if (data.containsKey('visual_type')) {
+      context.handle(
+        _visualTypeMeta,
+        visualType.isAcceptableOrUnknown(data['visual_type']!, _visualTypeMeta),
+      );
+    }
+    if (data.containsKey('blur')) {
+      context.handle(
+        _blurMeta,
+        blur.isAcceptableOrUnknown(data['blur']!, _blurMeta),
+      );
+    }
+    if (data.containsKey('brightness')) {
+      context.handle(
+        _brightnessMeta,
+        brightness.isAcceptableOrUnknown(data['brightness']!, _brightnessMeta),
+      );
+    }
+    if (data.containsKey('ocr_chars')) {
+      context.handle(
+        _ocrCharsMeta,
+        ocrChars.isAcceptableOrUnknown(data['ocr_chars']!, _ocrCharsMeta),
+      );
+    }
+    if (data.containsKey('ocr_lines')) {
+      context.handle(
+        _ocrLinesMeta,
+        ocrLines.isAcceptableOrUnknown(data['ocr_lines']!, _ocrLinesMeta),
+      );
+    }
+    if (data.containsKey('ocr_conf')) {
+      context.handle(
+        _ocrConfMeta,
+        ocrConf.isAcceptableOrUnknown(data['ocr_conf']!, _ocrConfMeta),
+      );
+    }
+    if (data.containsKey('face_ratio')) {
+      context.handle(
+        _faceRatioMeta,
+        faceRatio.isAcceptableOrUnknown(data['face_ratio']!, _faceRatioMeta),
+      );
+    }
+    if (data.containsKey('selfie')) {
+      context.handle(
+        _selfieMeta,
+        selfie.isAcceptableOrUnknown(data['selfie']!, _selfieMeta),
+      );
+    }
+    if (data.containsKey('academic_kw_hits')) {
+      context.handle(
+        _academicKwHitsMeta,
+        academicKwHits.isAcceptableOrUnknown(
+          data['academic_kw_hits']!,
+          _academicKwHitsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('specific_title_hits')) {
+      context.handle(
+        _specificTitleHitsMeta,
+        specificTitleHits.isAcceptableOrUnknown(
+          data['specific_title_hits']!,
+          _specificTitleHitsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('user_code_hits')) {
+      context.handle(
+        _userCodeHitsMeta,
+        userCodeHits.isAcceptableOrUnknown(
+          data['user_code_hits']!,
+          _userCodeHitsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('foreign_code_hits')) {
+      context.handle(
+        _foreignCodeHitsMeta,
+        foreignCodeHits.isAcceptableOrUnknown(
+          data['foreign_code_hits']!,
+          _foreignCodeHitsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('class_id_hit')) {
+      context.handle(
+        _classIdHitMeta,
+        classIdHit.isAcceptableOrUnknown(
+          data['class_id_hit']!,
+          _classIdHitMeta,
+        ),
+      );
+    }
+    if (data.containsKey('chat_cue')) {
+      context.handle(
+        _chatCueMeta,
+        chatCue.isAcceptableOrUnknown(data['chat_cue']!, _chatCueMeta),
+      );
+    }
+    if (data.containsKey('meme_cue')) {
+      context.handle(
+        _memeCueMeta,
+        memeCue.isAcceptableOrUnknown(data['meme_cue']!, _memeCueMeta),
+      );
+    }
+    if (data.containsKey('social_cue')) {
+      context.handle(
+        _socialCueMeta,
+        socialCue.isAcceptableOrUnknown(data['social_cue']!, _socialCueMeta),
+      );
+    }
+    if (data.containsKey('registration_cue')) {
+      context.handle(
+        _registrationCueMeta,
+        registrationCue.isAcceptableOrUnknown(
+          data['registration_cue']!,
+          _registrationCueMeta,
+        ),
+      );
+    }
+    if (data.containsKey('day_likely_absent')) {
+      context.handle(
+        _dayLikelyAbsentMeta,
+        dayLikelyAbsent.isAcceptableOrUnknown(
+          data['day_likely_absent']!,
+          _dayLikelyAbsentMeta,
+        ),
+      );
+    }
+    if (data.containsKey('cluster_confirmed')) {
+      context.handle(
+        _clusterConfirmedMeta,
+        clusterConfirmed.isAcceptableOrUnknown(
+          data['cluster_confirmed']!,
+          _clusterConfirmedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('session_key')) {
+      context.handle(
+        _sessionKeyMeta,
+        sessionKey.isAcceptableOrUnknown(data['session_key']!, _sessionKeyMeta),
+      );
+    }
+    if (data.containsKey('p_study')) {
+      context.handle(
+        _pStudyMeta,
+        pStudy.isAcceptableOrUnknown(data['p_study']!, _pStudyMeta),
+      );
+    }
+    if (data.containsKey('course_probs')) {
+      context.handle(
+        _courseProbsMeta,
+        courseProbs.isAcceptableOrUnknown(
+          data['course_probs']!,
+          _courseProbsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('top_class_id')) {
+      context.handle(
+        _topClassIdMeta,
+        topClassId.isAcceptableOrUnknown(
+          data['top_class_id']!,
+          _topClassIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('top_p')) {
+      context.handle(
+        _topPMeta,
+        topP.isAcceptableOrUnknown(data['top_p']!, _topPMeta),
+      );
+    }
+    if (data.containsKey('second_class_id')) {
+      context.handle(
+        _secondClassIdMeta,
+        secondClassId.isAcceptableOrUnknown(
+          data['second_class_id']!,
+          _secondClassIdMeta,
+        ),
+      );
+    }
+    if (data.containsKey('bucket')) {
+      context.handle(
+        _bucketMeta,
+        bucket.isAcceptableOrUnknown(data['bucket']!, _bucketMeta),
+      );
+    }
+    if (data.containsKey('features')) {
+      context.handle(
+        _featuresMeta,
+        features.isAcceptableOrUnknown(data['features']!, _featuresMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {assetId};
+  @override
+  PhotoEvidenceRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return PhotoEvidenceRow(
+      assetId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}asset_id'],
+      )!,
+      pipelineVersion: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pipeline_version'],
+      ),
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      ),
+      source: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}source'],
+      ),
+      tau: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}tau'],
+      ),
+      onHoliday: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}on_holiday'],
+      ),
+      inSlot: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}in_slot'],
+      ),
+      slotClassId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slot_class_id'],
+      ),
+      slotCandidates: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}slot_candidates'],
+      ),
+      sceneAcademic: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}scene_academic'],
+      ),
+      scenePersonal: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}scene_personal'],
+      ),
+      visualType: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}visual_type'],
+      ),
+      blur: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}blur'],
+      ),
+      brightness: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}brightness'],
+      ),
+      ocrChars: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ocr_chars'],
+      ),
+      ocrLines: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ocr_lines'],
+      ),
+      ocrConf: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}ocr_conf'],
+      ),
+      faceRatio: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}face_ratio'],
+      ),
+      selfie: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}selfie'],
+      ),
+      academicKwHits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}academic_kw_hits'],
+      ),
+      specificTitleHits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}specific_title_hits'],
+      ),
+      userCodeHits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}user_code_hits'],
+      ),
+      foreignCodeHits: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}foreign_code_hits'],
+      ),
+      classIdHit: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}class_id_hit'],
+      ),
+      chatCue: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}chat_cue'],
+      ),
+      memeCue: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}meme_cue'],
+      ),
+      socialCue: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}social_cue'],
+      ),
+      registrationCue: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}registration_cue'],
+      ),
+      dayLikelyAbsent: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}day_likely_absent'],
+      ),
+      clusterConfirmed: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}cluster_confirmed'],
+      ),
+      sessionKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_key'],
+      ),
+      pStudy: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}p_study'],
+      ),
+      courseProbs: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}course_probs'],
+      ),
+      topClassId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}top_class_id'],
+      ),
+      topP: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}top_p'],
+      ),
+      secondClassId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}second_class_id'],
+      ),
+      bucket: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}bucket'],
+      ),
+      features: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}features'],
+      ),
+    );
+  }
+
+  @override
+  $PhotoEvidenceTable createAlias(String alias) {
+    return $PhotoEvidenceTable(attachedDatabase, alias);
+  }
+}
+
+class PhotoEvidenceRow extends DataClass
+    implements Insertable<PhotoEvidenceRow> {
+  final String assetId;
+  final int? pipelineVersion;
+  final DateTime? updatedAt;
+  final String? source;
+  final double? tau;
+  final bool? onHoliday;
+  final double? inSlot;
+  final String? slotClassId;
+
+  /// JSON `[{classId, score, zone}]`.
+  final String? slotCandidates;
+  final double? sceneAcademic;
+  final double? scenePersonal;
+  final String? visualType;
+  final double? blur;
+  final double? brightness;
+  final int? ocrChars;
+  final int? ocrLines;
+  final double? ocrConf;
+  final double? faceRatio;
+  final double? selfie;
+  final int? academicKwHits;
+  final int? specificTitleHits;
+  final int? userCodeHits;
+  final int? foreignCodeHits;
+  final bool? classIdHit;
+  final bool? chatCue;
+  final bool? memeCue;
+  final bool? socialCue;
+  final bool? registrationCue;
+  final bool? dayLikelyAbsent;
+  final bool? clusterConfirmed;
+  final String? sessionKey;
+  final double? pStudy;
+
+  /// JSON `[{classId, score, p}]`, top 5 plus `other_study`.
+  final String? courseProbs;
+  final String? topClassId;
+  final double? topP;
+  final String? secondClassId;
+
+  /// auto, review_course, review_keep, ignore, general, excluded, duplicate.
+  final String? bucket;
+
+  /// JSON of every feature value fed to the two models.
+  final String? features;
+  const PhotoEvidenceRow({
+    required this.assetId,
+    this.pipelineVersion,
+    this.updatedAt,
+    this.source,
+    this.tau,
+    this.onHoliday,
+    this.inSlot,
+    this.slotClassId,
+    this.slotCandidates,
+    this.sceneAcademic,
+    this.scenePersonal,
+    this.visualType,
+    this.blur,
+    this.brightness,
+    this.ocrChars,
+    this.ocrLines,
+    this.ocrConf,
+    this.faceRatio,
+    this.selfie,
+    this.academicKwHits,
+    this.specificTitleHits,
+    this.userCodeHits,
+    this.foreignCodeHits,
+    this.classIdHit,
+    this.chatCue,
+    this.memeCue,
+    this.socialCue,
+    this.registrationCue,
+    this.dayLikelyAbsent,
+    this.clusterConfirmed,
+    this.sessionKey,
+    this.pStudy,
+    this.courseProbs,
+    this.topClassId,
+    this.topP,
+    this.secondClassId,
+    this.bucket,
+    this.features,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['asset_id'] = Variable<String>(assetId);
+    if (!nullToAbsent || pipelineVersion != null) {
+      map['pipeline_version'] = Variable<int>(pipelineVersion);
+    }
+    if (!nullToAbsent || updatedAt != null) {
+      map['updated_at'] = Variable<DateTime>(updatedAt);
+    }
+    if (!nullToAbsent || source != null) {
+      map['source'] = Variable<String>(source);
+    }
+    if (!nullToAbsent || tau != null) {
+      map['tau'] = Variable<double>(tau);
+    }
+    if (!nullToAbsent || onHoliday != null) {
+      map['on_holiday'] = Variable<bool>(onHoliday);
+    }
+    if (!nullToAbsent || inSlot != null) {
+      map['in_slot'] = Variable<double>(inSlot);
+    }
+    if (!nullToAbsent || slotClassId != null) {
+      map['slot_class_id'] = Variable<String>(slotClassId);
+    }
+    if (!nullToAbsent || slotCandidates != null) {
+      map['slot_candidates'] = Variable<String>(slotCandidates);
+    }
+    if (!nullToAbsent || sceneAcademic != null) {
+      map['scene_academic'] = Variable<double>(sceneAcademic);
+    }
+    if (!nullToAbsent || scenePersonal != null) {
+      map['scene_personal'] = Variable<double>(scenePersonal);
+    }
+    if (!nullToAbsent || visualType != null) {
+      map['visual_type'] = Variable<String>(visualType);
+    }
+    if (!nullToAbsent || blur != null) {
+      map['blur'] = Variable<double>(blur);
+    }
+    if (!nullToAbsent || brightness != null) {
+      map['brightness'] = Variable<double>(brightness);
+    }
+    if (!nullToAbsent || ocrChars != null) {
+      map['ocr_chars'] = Variable<int>(ocrChars);
+    }
+    if (!nullToAbsent || ocrLines != null) {
+      map['ocr_lines'] = Variable<int>(ocrLines);
+    }
+    if (!nullToAbsent || ocrConf != null) {
+      map['ocr_conf'] = Variable<double>(ocrConf);
+    }
+    if (!nullToAbsent || faceRatio != null) {
+      map['face_ratio'] = Variable<double>(faceRatio);
+    }
+    if (!nullToAbsent || selfie != null) {
+      map['selfie'] = Variable<double>(selfie);
+    }
+    if (!nullToAbsent || academicKwHits != null) {
+      map['academic_kw_hits'] = Variable<int>(academicKwHits);
+    }
+    if (!nullToAbsent || specificTitleHits != null) {
+      map['specific_title_hits'] = Variable<int>(specificTitleHits);
+    }
+    if (!nullToAbsent || userCodeHits != null) {
+      map['user_code_hits'] = Variable<int>(userCodeHits);
+    }
+    if (!nullToAbsent || foreignCodeHits != null) {
+      map['foreign_code_hits'] = Variable<int>(foreignCodeHits);
+    }
+    if (!nullToAbsent || classIdHit != null) {
+      map['class_id_hit'] = Variable<bool>(classIdHit);
+    }
+    if (!nullToAbsent || chatCue != null) {
+      map['chat_cue'] = Variable<bool>(chatCue);
+    }
+    if (!nullToAbsent || memeCue != null) {
+      map['meme_cue'] = Variable<bool>(memeCue);
+    }
+    if (!nullToAbsent || socialCue != null) {
+      map['social_cue'] = Variable<bool>(socialCue);
+    }
+    if (!nullToAbsent || registrationCue != null) {
+      map['registration_cue'] = Variable<bool>(registrationCue);
+    }
+    if (!nullToAbsent || dayLikelyAbsent != null) {
+      map['day_likely_absent'] = Variable<bool>(dayLikelyAbsent);
+    }
+    if (!nullToAbsent || clusterConfirmed != null) {
+      map['cluster_confirmed'] = Variable<bool>(clusterConfirmed);
+    }
+    if (!nullToAbsent || sessionKey != null) {
+      map['session_key'] = Variable<String>(sessionKey);
+    }
+    if (!nullToAbsent || pStudy != null) {
+      map['p_study'] = Variable<double>(pStudy);
+    }
+    if (!nullToAbsent || courseProbs != null) {
+      map['course_probs'] = Variable<String>(courseProbs);
+    }
+    if (!nullToAbsent || topClassId != null) {
+      map['top_class_id'] = Variable<String>(topClassId);
+    }
+    if (!nullToAbsent || topP != null) {
+      map['top_p'] = Variable<double>(topP);
+    }
+    if (!nullToAbsent || secondClassId != null) {
+      map['second_class_id'] = Variable<String>(secondClassId);
+    }
+    if (!nullToAbsent || bucket != null) {
+      map['bucket'] = Variable<String>(bucket);
+    }
+    if (!nullToAbsent || features != null) {
+      map['features'] = Variable<String>(features);
+    }
+    return map;
+  }
+
+  PhotoEvidenceCompanion toCompanion(bool nullToAbsent) {
+    return PhotoEvidenceCompanion(
+      assetId: Value(assetId),
+      pipelineVersion: pipelineVersion == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pipelineVersion),
+      updatedAt: updatedAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(updatedAt),
+      source: source == null && nullToAbsent
+          ? const Value.absent()
+          : Value(source),
+      tau: tau == null && nullToAbsent ? const Value.absent() : Value(tau),
+      onHoliday: onHoliday == null && nullToAbsent
+          ? const Value.absent()
+          : Value(onHoliday),
+      inSlot: inSlot == null && nullToAbsent
+          ? const Value.absent()
+          : Value(inSlot),
+      slotClassId: slotClassId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(slotClassId),
+      slotCandidates: slotCandidates == null && nullToAbsent
+          ? const Value.absent()
+          : Value(slotCandidates),
+      sceneAcademic: sceneAcademic == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sceneAcademic),
+      scenePersonal: scenePersonal == null && nullToAbsent
+          ? const Value.absent()
+          : Value(scenePersonal),
+      visualType: visualType == null && nullToAbsent
+          ? const Value.absent()
+          : Value(visualType),
+      blur: blur == null && nullToAbsent ? const Value.absent() : Value(blur),
+      brightness: brightness == null && nullToAbsent
+          ? const Value.absent()
+          : Value(brightness),
+      ocrChars: ocrChars == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ocrChars),
+      ocrLines: ocrLines == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ocrLines),
+      ocrConf: ocrConf == null && nullToAbsent
+          ? const Value.absent()
+          : Value(ocrConf),
+      faceRatio: faceRatio == null && nullToAbsent
+          ? const Value.absent()
+          : Value(faceRatio),
+      selfie: selfie == null && nullToAbsent
+          ? const Value.absent()
+          : Value(selfie),
+      academicKwHits: academicKwHits == null && nullToAbsent
+          ? const Value.absent()
+          : Value(academicKwHits),
+      specificTitleHits: specificTitleHits == null && nullToAbsent
+          ? const Value.absent()
+          : Value(specificTitleHits),
+      userCodeHits: userCodeHits == null && nullToAbsent
+          ? const Value.absent()
+          : Value(userCodeHits),
+      foreignCodeHits: foreignCodeHits == null && nullToAbsent
+          ? const Value.absent()
+          : Value(foreignCodeHits),
+      classIdHit: classIdHit == null && nullToAbsent
+          ? const Value.absent()
+          : Value(classIdHit),
+      chatCue: chatCue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(chatCue),
+      memeCue: memeCue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(memeCue),
+      socialCue: socialCue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(socialCue),
+      registrationCue: registrationCue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(registrationCue),
+      dayLikelyAbsent: dayLikelyAbsent == null && nullToAbsent
+          ? const Value.absent()
+          : Value(dayLikelyAbsent),
+      clusterConfirmed: clusterConfirmed == null && nullToAbsent
+          ? const Value.absent()
+          : Value(clusterConfirmed),
+      sessionKey: sessionKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(sessionKey),
+      pStudy: pStudy == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pStudy),
+      courseProbs: courseProbs == null && nullToAbsent
+          ? const Value.absent()
+          : Value(courseProbs),
+      topClassId: topClassId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(topClassId),
+      topP: topP == null && nullToAbsent ? const Value.absent() : Value(topP),
+      secondClassId: secondClassId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(secondClassId),
+      bucket: bucket == null && nullToAbsent
+          ? const Value.absent()
+          : Value(bucket),
+      features: features == null && nullToAbsent
+          ? const Value.absent()
+          : Value(features),
+    );
+  }
+
+  factory PhotoEvidenceRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return PhotoEvidenceRow(
+      assetId: serializer.fromJson<String>(json['assetId']),
+      pipelineVersion: serializer.fromJson<int?>(json['pipelineVersion']),
+      updatedAt: serializer.fromJson<DateTime?>(json['updatedAt']),
+      source: serializer.fromJson<String?>(json['source']),
+      tau: serializer.fromJson<double?>(json['tau']),
+      onHoliday: serializer.fromJson<bool?>(json['onHoliday']),
+      inSlot: serializer.fromJson<double?>(json['inSlot']),
+      slotClassId: serializer.fromJson<String?>(json['slotClassId']),
+      slotCandidates: serializer.fromJson<String?>(json['slotCandidates']),
+      sceneAcademic: serializer.fromJson<double?>(json['sceneAcademic']),
+      scenePersonal: serializer.fromJson<double?>(json['scenePersonal']),
+      visualType: serializer.fromJson<String?>(json['visualType']),
+      blur: serializer.fromJson<double?>(json['blur']),
+      brightness: serializer.fromJson<double?>(json['brightness']),
+      ocrChars: serializer.fromJson<int?>(json['ocrChars']),
+      ocrLines: serializer.fromJson<int?>(json['ocrLines']),
+      ocrConf: serializer.fromJson<double?>(json['ocrConf']),
+      faceRatio: serializer.fromJson<double?>(json['faceRatio']),
+      selfie: serializer.fromJson<double?>(json['selfie']),
+      academicKwHits: serializer.fromJson<int?>(json['academicKwHits']),
+      specificTitleHits: serializer.fromJson<int?>(json['specificTitleHits']),
+      userCodeHits: serializer.fromJson<int?>(json['userCodeHits']),
+      foreignCodeHits: serializer.fromJson<int?>(json['foreignCodeHits']),
+      classIdHit: serializer.fromJson<bool?>(json['classIdHit']),
+      chatCue: serializer.fromJson<bool?>(json['chatCue']),
+      memeCue: serializer.fromJson<bool?>(json['memeCue']),
+      socialCue: serializer.fromJson<bool?>(json['socialCue']),
+      registrationCue: serializer.fromJson<bool?>(json['registrationCue']),
+      dayLikelyAbsent: serializer.fromJson<bool?>(json['dayLikelyAbsent']),
+      clusterConfirmed: serializer.fromJson<bool?>(json['clusterConfirmed']),
+      sessionKey: serializer.fromJson<String?>(json['sessionKey']),
+      pStudy: serializer.fromJson<double?>(json['pStudy']),
+      courseProbs: serializer.fromJson<String?>(json['courseProbs']),
+      topClassId: serializer.fromJson<String?>(json['topClassId']),
+      topP: serializer.fromJson<double?>(json['topP']),
+      secondClassId: serializer.fromJson<String?>(json['secondClassId']),
+      bucket: serializer.fromJson<String?>(json['bucket']),
+      features: serializer.fromJson<String?>(json['features']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'assetId': serializer.toJson<String>(assetId),
+      'pipelineVersion': serializer.toJson<int?>(pipelineVersion),
+      'updatedAt': serializer.toJson<DateTime?>(updatedAt),
+      'source': serializer.toJson<String?>(source),
+      'tau': serializer.toJson<double?>(tau),
+      'onHoliday': serializer.toJson<bool?>(onHoliday),
+      'inSlot': serializer.toJson<double?>(inSlot),
+      'slotClassId': serializer.toJson<String?>(slotClassId),
+      'slotCandidates': serializer.toJson<String?>(slotCandidates),
+      'sceneAcademic': serializer.toJson<double?>(sceneAcademic),
+      'scenePersonal': serializer.toJson<double?>(scenePersonal),
+      'visualType': serializer.toJson<String?>(visualType),
+      'blur': serializer.toJson<double?>(blur),
+      'brightness': serializer.toJson<double?>(brightness),
+      'ocrChars': serializer.toJson<int?>(ocrChars),
+      'ocrLines': serializer.toJson<int?>(ocrLines),
+      'ocrConf': serializer.toJson<double?>(ocrConf),
+      'faceRatio': serializer.toJson<double?>(faceRatio),
+      'selfie': serializer.toJson<double?>(selfie),
+      'academicKwHits': serializer.toJson<int?>(academicKwHits),
+      'specificTitleHits': serializer.toJson<int?>(specificTitleHits),
+      'userCodeHits': serializer.toJson<int?>(userCodeHits),
+      'foreignCodeHits': serializer.toJson<int?>(foreignCodeHits),
+      'classIdHit': serializer.toJson<bool?>(classIdHit),
+      'chatCue': serializer.toJson<bool?>(chatCue),
+      'memeCue': serializer.toJson<bool?>(memeCue),
+      'socialCue': serializer.toJson<bool?>(socialCue),
+      'registrationCue': serializer.toJson<bool?>(registrationCue),
+      'dayLikelyAbsent': serializer.toJson<bool?>(dayLikelyAbsent),
+      'clusterConfirmed': serializer.toJson<bool?>(clusterConfirmed),
+      'sessionKey': serializer.toJson<String?>(sessionKey),
+      'pStudy': serializer.toJson<double?>(pStudy),
+      'courseProbs': serializer.toJson<String?>(courseProbs),
+      'topClassId': serializer.toJson<String?>(topClassId),
+      'topP': serializer.toJson<double?>(topP),
+      'secondClassId': serializer.toJson<String?>(secondClassId),
+      'bucket': serializer.toJson<String?>(bucket),
+      'features': serializer.toJson<String?>(features),
+    };
+  }
+
+  PhotoEvidenceRow copyWith({
+    String? assetId,
+    Value<int?> pipelineVersion = const Value.absent(),
+    Value<DateTime?> updatedAt = const Value.absent(),
+    Value<String?> source = const Value.absent(),
+    Value<double?> tau = const Value.absent(),
+    Value<bool?> onHoliday = const Value.absent(),
+    Value<double?> inSlot = const Value.absent(),
+    Value<String?> slotClassId = const Value.absent(),
+    Value<String?> slotCandidates = const Value.absent(),
+    Value<double?> sceneAcademic = const Value.absent(),
+    Value<double?> scenePersonal = const Value.absent(),
+    Value<String?> visualType = const Value.absent(),
+    Value<double?> blur = const Value.absent(),
+    Value<double?> brightness = const Value.absent(),
+    Value<int?> ocrChars = const Value.absent(),
+    Value<int?> ocrLines = const Value.absent(),
+    Value<double?> ocrConf = const Value.absent(),
+    Value<double?> faceRatio = const Value.absent(),
+    Value<double?> selfie = const Value.absent(),
+    Value<int?> academicKwHits = const Value.absent(),
+    Value<int?> specificTitleHits = const Value.absent(),
+    Value<int?> userCodeHits = const Value.absent(),
+    Value<int?> foreignCodeHits = const Value.absent(),
+    Value<bool?> classIdHit = const Value.absent(),
+    Value<bool?> chatCue = const Value.absent(),
+    Value<bool?> memeCue = const Value.absent(),
+    Value<bool?> socialCue = const Value.absent(),
+    Value<bool?> registrationCue = const Value.absent(),
+    Value<bool?> dayLikelyAbsent = const Value.absent(),
+    Value<bool?> clusterConfirmed = const Value.absent(),
+    Value<String?> sessionKey = const Value.absent(),
+    Value<double?> pStudy = const Value.absent(),
+    Value<String?> courseProbs = const Value.absent(),
+    Value<String?> topClassId = const Value.absent(),
+    Value<double?> topP = const Value.absent(),
+    Value<String?> secondClassId = const Value.absent(),
+    Value<String?> bucket = const Value.absent(),
+    Value<String?> features = const Value.absent(),
+  }) => PhotoEvidenceRow(
+    assetId: assetId ?? this.assetId,
+    pipelineVersion: pipelineVersion.present
+        ? pipelineVersion.value
+        : this.pipelineVersion,
+    updatedAt: updatedAt.present ? updatedAt.value : this.updatedAt,
+    source: source.present ? source.value : this.source,
+    tau: tau.present ? tau.value : this.tau,
+    onHoliday: onHoliday.present ? onHoliday.value : this.onHoliday,
+    inSlot: inSlot.present ? inSlot.value : this.inSlot,
+    slotClassId: slotClassId.present ? slotClassId.value : this.slotClassId,
+    slotCandidates: slotCandidates.present
+        ? slotCandidates.value
+        : this.slotCandidates,
+    sceneAcademic: sceneAcademic.present
+        ? sceneAcademic.value
+        : this.sceneAcademic,
+    scenePersonal: scenePersonal.present
+        ? scenePersonal.value
+        : this.scenePersonal,
+    visualType: visualType.present ? visualType.value : this.visualType,
+    blur: blur.present ? blur.value : this.blur,
+    brightness: brightness.present ? brightness.value : this.brightness,
+    ocrChars: ocrChars.present ? ocrChars.value : this.ocrChars,
+    ocrLines: ocrLines.present ? ocrLines.value : this.ocrLines,
+    ocrConf: ocrConf.present ? ocrConf.value : this.ocrConf,
+    faceRatio: faceRatio.present ? faceRatio.value : this.faceRatio,
+    selfie: selfie.present ? selfie.value : this.selfie,
+    academicKwHits: academicKwHits.present
+        ? academicKwHits.value
+        : this.academicKwHits,
+    specificTitleHits: specificTitleHits.present
+        ? specificTitleHits.value
+        : this.specificTitleHits,
+    userCodeHits: userCodeHits.present ? userCodeHits.value : this.userCodeHits,
+    foreignCodeHits: foreignCodeHits.present
+        ? foreignCodeHits.value
+        : this.foreignCodeHits,
+    classIdHit: classIdHit.present ? classIdHit.value : this.classIdHit,
+    chatCue: chatCue.present ? chatCue.value : this.chatCue,
+    memeCue: memeCue.present ? memeCue.value : this.memeCue,
+    socialCue: socialCue.present ? socialCue.value : this.socialCue,
+    registrationCue: registrationCue.present
+        ? registrationCue.value
+        : this.registrationCue,
+    dayLikelyAbsent: dayLikelyAbsent.present
+        ? dayLikelyAbsent.value
+        : this.dayLikelyAbsent,
+    clusterConfirmed: clusterConfirmed.present
+        ? clusterConfirmed.value
+        : this.clusterConfirmed,
+    sessionKey: sessionKey.present ? sessionKey.value : this.sessionKey,
+    pStudy: pStudy.present ? pStudy.value : this.pStudy,
+    courseProbs: courseProbs.present ? courseProbs.value : this.courseProbs,
+    topClassId: topClassId.present ? topClassId.value : this.topClassId,
+    topP: topP.present ? topP.value : this.topP,
+    secondClassId: secondClassId.present
+        ? secondClassId.value
+        : this.secondClassId,
+    bucket: bucket.present ? bucket.value : this.bucket,
+    features: features.present ? features.value : this.features,
+  );
+  PhotoEvidenceRow copyWithCompanion(PhotoEvidenceCompanion data) {
+    return PhotoEvidenceRow(
+      assetId: data.assetId.present ? data.assetId.value : this.assetId,
+      pipelineVersion: data.pipelineVersion.present
+          ? data.pipelineVersion.value
+          : this.pipelineVersion,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      source: data.source.present ? data.source.value : this.source,
+      tau: data.tau.present ? data.tau.value : this.tau,
+      onHoliday: data.onHoliday.present ? data.onHoliday.value : this.onHoliday,
+      inSlot: data.inSlot.present ? data.inSlot.value : this.inSlot,
+      slotClassId: data.slotClassId.present
+          ? data.slotClassId.value
+          : this.slotClassId,
+      slotCandidates: data.slotCandidates.present
+          ? data.slotCandidates.value
+          : this.slotCandidates,
+      sceneAcademic: data.sceneAcademic.present
+          ? data.sceneAcademic.value
+          : this.sceneAcademic,
+      scenePersonal: data.scenePersonal.present
+          ? data.scenePersonal.value
+          : this.scenePersonal,
+      visualType: data.visualType.present
+          ? data.visualType.value
+          : this.visualType,
+      blur: data.blur.present ? data.blur.value : this.blur,
+      brightness: data.brightness.present
+          ? data.brightness.value
+          : this.brightness,
+      ocrChars: data.ocrChars.present ? data.ocrChars.value : this.ocrChars,
+      ocrLines: data.ocrLines.present ? data.ocrLines.value : this.ocrLines,
+      ocrConf: data.ocrConf.present ? data.ocrConf.value : this.ocrConf,
+      faceRatio: data.faceRatio.present ? data.faceRatio.value : this.faceRatio,
+      selfie: data.selfie.present ? data.selfie.value : this.selfie,
+      academicKwHits: data.academicKwHits.present
+          ? data.academicKwHits.value
+          : this.academicKwHits,
+      specificTitleHits: data.specificTitleHits.present
+          ? data.specificTitleHits.value
+          : this.specificTitleHits,
+      userCodeHits: data.userCodeHits.present
+          ? data.userCodeHits.value
+          : this.userCodeHits,
+      foreignCodeHits: data.foreignCodeHits.present
+          ? data.foreignCodeHits.value
+          : this.foreignCodeHits,
+      classIdHit: data.classIdHit.present
+          ? data.classIdHit.value
+          : this.classIdHit,
+      chatCue: data.chatCue.present ? data.chatCue.value : this.chatCue,
+      memeCue: data.memeCue.present ? data.memeCue.value : this.memeCue,
+      socialCue: data.socialCue.present ? data.socialCue.value : this.socialCue,
+      registrationCue: data.registrationCue.present
+          ? data.registrationCue.value
+          : this.registrationCue,
+      dayLikelyAbsent: data.dayLikelyAbsent.present
+          ? data.dayLikelyAbsent.value
+          : this.dayLikelyAbsent,
+      clusterConfirmed: data.clusterConfirmed.present
+          ? data.clusterConfirmed.value
+          : this.clusterConfirmed,
+      sessionKey: data.sessionKey.present
+          ? data.sessionKey.value
+          : this.sessionKey,
+      pStudy: data.pStudy.present ? data.pStudy.value : this.pStudy,
+      courseProbs: data.courseProbs.present
+          ? data.courseProbs.value
+          : this.courseProbs,
+      topClassId: data.topClassId.present
+          ? data.topClassId.value
+          : this.topClassId,
+      topP: data.topP.present ? data.topP.value : this.topP,
+      secondClassId: data.secondClassId.present
+          ? data.secondClassId.value
+          : this.secondClassId,
+      bucket: data.bucket.present ? data.bucket.value : this.bucket,
+      features: data.features.present ? data.features.value : this.features,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhotoEvidenceRow(')
+          ..write('assetId: $assetId, ')
+          ..write('pipelineVersion: $pipelineVersion, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source, ')
+          ..write('tau: $tau, ')
+          ..write('onHoliday: $onHoliday, ')
+          ..write('inSlot: $inSlot, ')
+          ..write('slotClassId: $slotClassId, ')
+          ..write('slotCandidates: $slotCandidates, ')
+          ..write('sceneAcademic: $sceneAcademic, ')
+          ..write('scenePersonal: $scenePersonal, ')
+          ..write('visualType: $visualType, ')
+          ..write('blur: $blur, ')
+          ..write('brightness: $brightness, ')
+          ..write('ocrChars: $ocrChars, ')
+          ..write('ocrLines: $ocrLines, ')
+          ..write('ocrConf: $ocrConf, ')
+          ..write('faceRatio: $faceRatio, ')
+          ..write('selfie: $selfie, ')
+          ..write('academicKwHits: $academicKwHits, ')
+          ..write('specificTitleHits: $specificTitleHits, ')
+          ..write('userCodeHits: $userCodeHits, ')
+          ..write('foreignCodeHits: $foreignCodeHits, ')
+          ..write('classIdHit: $classIdHit, ')
+          ..write('chatCue: $chatCue, ')
+          ..write('memeCue: $memeCue, ')
+          ..write('socialCue: $socialCue, ')
+          ..write('registrationCue: $registrationCue, ')
+          ..write('dayLikelyAbsent: $dayLikelyAbsent, ')
+          ..write('clusterConfirmed: $clusterConfirmed, ')
+          ..write('sessionKey: $sessionKey, ')
+          ..write('pStudy: $pStudy, ')
+          ..write('courseProbs: $courseProbs, ')
+          ..write('topClassId: $topClassId, ')
+          ..write('topP: $topP, ')
+          ..write('secondClassId: $secondClassId, ')
+          ..write('bucket: $bucket, ')
+          ..write('features: $features')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hashAll([
+    assetId,
+    pipelineVersion,
+    updatedAt,
+    source,
+    tau,
+    onHoliday,
+    inSlot,
+    slotClassId,
+    slotCandidates,
+    sceneAcademic,
+    scenePersonal,
+    visualType,
+    blur,
+    brightness,
+    ocrChars,
+    ocrLines,
+    ocrConf,
+    faceRatio,
+    selfie,
+    academicKwHits,
+    specificTitleHits,
+    userCodeHits,
+    foreignCodeHits,
+    classIdHit,
+    chatCue,
+    memeCue,
+    socialCue,
+    registrationCue,
+    dayLikelyAbsent,
+    clusterConfirmed,
+    sessionKey,
+    pStudy,
+    courseProbs,
+    topClassId,
+    topP,
+    secondClassId,
+    bucket,
+    features,
+  ]);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is PhotoEvidenceRow &&
+          other.assetId == this.assetId &&
+          other.pipelineVersion == this.pipelineVersion &&
+          other.updatedAt == this.updatedAt &&
+          other.source == this.source &&
+          other.tau == this.tau &&
+          other.onHoliday == this.onHoliday &&
+          other.inSlot == this.inSlot &&
+          other.slotClassId == this.slotClassId &&
+          other.slotCandidates == this.slotCandidates &&
+          other.sceneAcademic == this.sceneAcademic &&
+          other.scenePersonal == this.scenePersonal &&
+          other.visualType == this.visualType &&
+          other.blur == this.blur &&
+          other.brightness == this.brightness &&
+          other.ocrChars == this.ocrChars &&
+          other.ocrLines == this.ocrLines &&
+          other.ocrConf == this.ocrConf &&
+          other.faceRatio == this.faceRatio &&
+          other.selfie == this.selfie &&
+          other.academicKwHits == this.academicKwHits &&
+          other.specificTitleHits == this.specificTitleHits &&
+          other.userCodeHits == this.userCodeHits &&
+          other.foreignCodeHits == this.foreignCodeHits &&
+          other.classIdHit == this.classIdHit &&
+          other.chatCue == this.chatCue &&
+          other.memeCue == this.memeCue &&
+          other.socialCue == this.socialCue &&
+          other.registrationCue == this.registrationCue &&
+          other.dayLikelyAbsent == this.dayLikelyAbsent &&
+          other.clusterConfirmed == this.clusterConfirmed &&
+          other.sessionKey == this.sessionKey &&
+          other.pStudy == this.pStudy &&
+          other.courseProbs == this.courseProbs &&
+          other.topClassId == this.topClassId &&
+          other.topP == this.topP &&
+          other.secondClassId == this.secondClassId &&
+          other.bucket == this.bucket &&
+          other.features == this.features);
+}
+
+class PhotoEvidenceCompanion extends UpdateCompanion<PhotoEvidenceRow> {
+  final Value<String> assetId;
+  final Value<int?> pipelineVersion;
+  final Value<DateTime?> updatedAt;
+  final Value<String?> source;
+  final Value<double?> tau;
+  final Value<bool?> onHoliday;
+  final Value<double?> inSlot;
+  final Value<String?> slotClassId;
+  final Value<String?> slotCandidates;
+  final Value<double?> sceneAcademic;
+  final Value<double?> scenePersonal;
+  final Value<String?> visualType;
+  final Value<double?> blur;
+  final Value<double?> brightness;
+  final Value<int?> ocrChars;
+  final Value<int?> ocrLines;
+  final Value<double?> ocrConf;
+  final Value<double?> faceRatio;
+  final Value<double?> selfie;
+  final Value<int?> academicKwHits;
+  final Value<int?> specificTitleHits;
+  final Value<int?> userCodeHits;
+  final Value<int?> foreignCodeHits;
+  final Value<bool?> classIdHit;
+  final Value<bool?> chatCue;
+  final Value<bool?> memeCue;
+  final Value<bool?> socialCue;
+  final Value<bool?> registrationCue;
+  final Value<bool?> dayLikelyAbsent;
+  final Value<bool?> clusterConfirmed;
+  final Value<String?> sessionKey;
+  final Value<double?> pStudy;
+  final Value<String?> courseProbs;
+  final Value<String?> topClassId;
+  final Value<double?> topP;
+  final Value<String?> secondClassId;
+  final Value<String?> bucket;
+  final Value<String?> features;
+  final Value<int> rowid;
+  const PhotoEvidenceCompanion({
+    this.assetId = const Value.absent(),
+    this.pipelineVersion = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.tau = const Value.absent(),
+    this.onHoliday = const Value.absent(),
+    this.inSlot = const Value.absent(),
+    this.slotClassId = const Value.absent(),
+    this.slotCandidates = const Value.absent(),
+    this.sceneAcademic = const Value.absent(),
+    this.scenePersonal = const Value.absent(),
+    this.visualType = const Value.absent(),
+    this.blur = const Value.absent(),
+    this.brightness = const Value.absent(),
+    this.ocrChars = const Value.absent(),
+    this.ocrLines = const Value.absent(),
+    this.ocrConf = const Value.absent(),
+    this.faceRatio = const Value.absent(),
+    this.selfie = const Value.absent(),
+    this.academicKwHits = const Value.absent(),
+    this.specificTitleHits = const Value.absent(),
+    this.userCodeHits = const Value.absent(),
+    this.foreignCodeHits = const Value.absent(),
+    this.classIdHit = const Value.absent(),
+    this.chatCue = const Value.absent(),
+    this.memeCue = const Value.absent(),
+    this.socialCue = const Value.absent(),
+    this.registrationCue = const Value.absent(),
+    this.dayLikelyAbsent = const Value.absent(),
+    this.clusterConfirmed = const Value.absent(),
+    this.sessionKey = const Value.absent(),
+    this.pStudy = const Value.absent(),
+    this.courseProbs = const Value.absent(),
+    this.topClassId = const Value.absent(),
+    this.topP = const Value.absent(),
+    this.secondClassId = const Value.absent(),
+    this.bucket = const Value.absent(),
+    this.features = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  PhotoEvidenceCompanion.insert({
+    required String assetId,
+    this.pipelineVersion = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.source = const Value.absent(),
+    this.tau = const Value.absent(),
+    this.onHoliday = const Value.absent(),
+    this.inSlot = const Value.absent(),
+    this.slotClassId = const Value.absent(),
+    this.slotCandidates = const Value.absent(),
+    this.sceneAcademic = const Value.absent(),
+    this.scenePersonal = const Value.absent(),
+    this.visualType = const Value.absent(),
+    this.blur = const Value.absent(),
+    this.brightness = const Value.absent(),
+    this.ocrChars = const Value.absent(),
+    this.ocrLines = const Value.absent(),
+    this.ocrConf = const Value.absent(),
+    this.faceRatio = const Value.absent(),
+    this.selfie = const Value.absent(),
+    this.academicKwHits = const Value.absent(),
+    this.specificTitleHits = const Value.absent(),
+    this.userCodeHits = const Value.absent(),
+    this.foreignCodeHits = const Value.absent(),
+    this.classIdHit = const Value.absent(),
+    this.chatCue = const Value.absent(),
+    this.memeCue = const Value.absent(),
+    this.socialCue = const Value.absent(),
+    this.registrationCue = const Value.absent(),
+    this.dayLikelyAbsent = const Value.absent(),
+    this.clusterConfirmed = const Value.absent(),
+    this.sessionKey = const Value.absent(),
+    this.pStudy = const Value.absent(),
+    this.courseProbs = const Value.absent(),
+    this.topClassId = const Value.absent(),
+    this.topP = const Value.absent(),
+    this.secondClassId = const Value.absent(),
+    this.bucket = const Value.absent(),
+    this.features = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : assetId = Value(assetId);
+  static Insertable<PhotoEvidenceRow> custom({
+    Expression<String>? assetId,
+    Expression<int>? pipelineVersion,
+    Expression<DateTime>? updatedAt,
+    Expression<String>? source,
+    Expression<double>? tau,
+    Expression<bool>? onHoliday,
+    Expression<double>? inSlot,
+    Expression<String>? slotClassId,
+    Expression<String>? slotCandidates,
+    Expression<double>? sceneAcademic,
+    Expression<double>? scenePersonal,
+    Expression<String>? visualType,
+    Expression<double>? blur,
+    Expression<double>? brightness,
+    Expression<int>? ocrChars,
+    Expression<int>? ocrLines,
+    Expression<double>? ocrConf,
+    Expression<double>? faceRatio,
+    Expression<double>? selfie,
+    Expression<int>? academicKwHits,
+    Expression<int>? specificTitleHits,
+    Expression<int>? userCodeHits,
+    Expression<int>? foreignCodeHits,
+    Expression<bool>? classIdHit,
+    Expression<bool>? chatCue,
+    Expression<bool>? memeCue,
+    Expression<bool>? socialCue,
+    Expression<bool>? registrationCue,
+    Expression<bool>? dayLikelyAbsent,
+    Expression<bool>? clusterConfirmed,
+    Expression<String>? sessionKey,
+    Expression<double>? pStudy,
+    Expression<String>? courseProbs,
+    Expression<String>? topClassId,
+    Expression<double>? topP,
+    Expression<String>? secondClassId,
+    Expression<String>? bucket,
+    Expression<String>? features,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (assetId != null) 'asset_id': assetId,
+      if (pipelineVersion != null) 'pipeline_version': pipelineVersion,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (source != null) 'source': source,
+      if (tau != null) 'tau': tau,
+      if (onHoliday != null) 'on_holiday': onHoliday,
+      if (inSlot != null) 'in_slot': inSlot,
+      if (slotClassId != null) 'slot_class_id': slotClassId,
+      if (slotCandidates != null) 'slot_candidates': slotCandidates,
+      if (sceneAcademic != null) 'scene_academic': sceneAcademic,
+      if (scenePersonal != null) 'scene_personal': scenePersonal,
+      if (visualType != null) 'visual_type': visualType,
+      if (blur != null) 'blur': blur,
+      if (brightness != null) 'brightness': brightness,
+      if (ocrChars != null) 'ocr_chars': ocrChars,
+      if (ocrLines != null) 'ocr_lines': ocrLines,
+      if (ocrConf != null) 'ocr_conf': ocrConf,
+      if (faceRatio != null) 'face_ratio': faceRatio,
+      if (selfie != null) 'selfie': selfie,
+      if (academicKwHits != null) 'academic_kw_hits': academicKwHits,
+      if (specificTitleHits != null) 'specific_title_hits': specificTitleHits,
+      if (userCodeHits != null) 'user_code_hits': userCodeHits,
+      if (foreignCodeHits != null) 'foreign_code_hits': foreignCodeHits,
+      if (classIdHit != null) 'class_id_hit': classIdHit,
+      if (chatCue != null) 'chat_cue': chatCue,
+      if (memeCue != null) 'meme_cue': memeCue,
+      if (socialCue != null) 'social_cue': socialCue,
+      if (registrationCue != null) 'registration_cue': registrationCue,
+      if (dayLikelyAbsent != null) 'day_likely_absent': dayLikelyAbsent,
+      if (clusterConfirmed != null) 'cluster_confirmed': clusterConfirmed,
+      if (sessionKey != null) 'session_key': sessionKey,
+      if (pStudy != null) 'p_study': pStudy,
+      if (courseProbs != null) 'course_probs': courseProbs,
+      if (topClassId != null) 'top_class_id': topClassId,
+      if (topP != null) 'top_p': topP,
+      if (secondClassId != null) 'second_class_id': secondClassId,
+      if (bucket != null) 'bucket': bucket,
+      if (features != null) 'features': features,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  PhotoEvidenceCompanion copyWith({
+    Value<String>? assetId,
+    Value<int?>? pipelineVersion,
+    Value<DateTime?>? updatedAt,
+    Value<String?>? source,
+    Value<double?>? tau,
+    Value<bool?>? onHoliday,
+    Value<double?>? inSlot,
+    Value<String?>? slotClassId,
+    Value<String?>? slotCandidates,
+    Value<double?>? sceneAcademic,
+    Value<double?>? scenePersonal,
+    Value<String?>? visualType,
+    Value<double?>? blur,
+    Value<double?>? brightness,
+    Value<int?>? ocrChars,
+    Value<int?>? ocrLines,
+    Value<double?>? ocrConf,
+    Value<double?>? faceRatio,
+    Value<double?>? selfie,
+    Value<int?>? academicKwHits,
+    Value<int?>? specificTitleHits,
+    Value<int?>? userCodeHits,
+    Value<int?>? foreignCodeHits,
+    Value<bool?>? classIdHit,
+    Value<bool?>? chatCue,
+    Value<bool?>? memeCue,
+    Value<bool?>? socialCue,
+    Value<bool?>? registrationCue,
+    Value<bool?>? dayLikelyAbsent,
+    Value<bool?>? clusterConfirmed,
+    Value<String?>? sessionKey,
+    Value<double?>? pStudy,
+    Value<String?>? courseProbs,
+    Value<String?>? topClassId,
+    Value<double?>? topP,
+    Value<String?>? secondClassId,
+    Value<String?>? bucket,
+    Value<String?>? features,
+    Value<int>? rowid,
+  }) {
+    return PhotoEvidenceCompanion(
+      assetId: assetId ?? this.assetId,
+      pipelineVersion: pipelineVersion ?? this.pipelineVersion,
+      updatedAt: updatedAt ?? this.updatedAt,
+      source: source ?? this.source,
+      tau: tau ?? this.tau,
+      onHoliday: onHoliday ?? this.onHoliday,
+      inSlot: inSlot ?? this.inSlot,
+      slotClassId: slotClassId ?? this.slotClassId,
+      slotCandidates: slotCandidates ?? this.slotCandidates,
+      sceneAcademic: sceneAcademic ?? this.sceneAcademic,
+      scenePersonal: scenePersonal ?? this.scenePersonal,
+      visualType: visualType ?? this.visualType,
+      blur: blur ?? this.blur,
+      brightness: brightness ?? this.brightness,
+      ocrChars: ocrChars ?? this.ocrChars,
+      ocrLines: ocrLines ?? this.ocrLines,
+      ocrConf: ocrConf ?? this.ocrConf,
+      faceRatio: faceRatio ?? this.faceRatio,
+      selfie: selfie ?? this.selfie,
+      academicKwHits: academicKwHits ?? this.academicKwHits,
+      specificTitleHits: specificTitleHits ?? this.specificTitleHits,
+      userCodeHits: userCodeHits ?? this.userCodeHits,
+      foreignCodeHits: foreignCodeHits ?? this.foreignCodeHits,
+      classIdHit: classIdHit ?? this.classIdHit,
+      chatCue: chatCue ?? this.chatCue,
+      memeCue: memeCue ?? this.memeCue,
+      socialCue: socialCue ?? this.socialCue,
+      registrationCue: registrationCue ?? this.registrationCue,
+      dayLikelyAbsent: dayLikelyAbsent ?? this.dayLikelyAbsent,
+      clusterConfirmed: clusterConfirmed ?? this.clusterConfirmed,
+      sessionKey: sessionKey ?? this.sessionKey,
+      pStudy: pStudy ?? this.pStudy,
+      courseProbs: courseProbs ?? this.courseProbs,
+      topClassId: topClassId ?? this.topClassId,
+      topP: topP ?? this.topP,
+      secondClassId: secondClassId ?? this.secondClassId,
+      bucket: bucket ?? this.bucket,
+      features: features ?? this.features,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (assetId.present) {
+      map['asset_id'] = Variable<String>(assetId.value);
+    }
+    if (pipelineVersion.present) {
+      map['pipeline_version'] = Variable<int>(pipelineVersion.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (source.present) {
+      map['source'] = Variable<String>(source.value);
+    }
+    if (tau.present) {
+      map['tau'] = Variable<double>(tau.value);
+    }
+    if (onHoliday.present) {
+      map['on_holiday'] = Variable<bool>(onHoliday.value);
+    }
+    if (inSlot.present) {
+      map['in_slot'] = Variable<double>(inSlot.value);
+    }
+    if (slotClassId.present) {
+      map['slot_class_id'] = Variable<String>(slotClassId.value);
+    }
+    if (slotCandidates.present) {
+      map['slot_candidates'] = Variable<String>(slotCandidates.value);
+    }
+    if (sceneAcademic.present) {
+      map['scene_academic'] = Variable<double>(sceneAcademic.value);
+    }
+    if (scenePersonal.present) {
+      map['scene_personal'] = Variable<double>(scenePersonal.value);
+    }
+    if (visualType.present) {
+      map['visual_type'] = Variable<String>(visualType.value);
+    }
+    if (blur.present) {
+      map['blur'] = Variable<double>(blur.value);
+    }
+    if (brightness.present) {
+      map['brightness'] = Variable<double>(brightness.value);
+    }
+    if (ocrChars.present) {
+      map['ocr_chars'] = Variable<int>(ocrChars.value);
+    }
+    if (ocrLines.present) {
+      map['ocr_lines'] = Variable<int>(ocrLines.value);
+    }
+    if (ocrConf.present) {
+      map['ocr_conf'] = Variable<double>(ocrConf.value);
+    }
+    if (faceRatio.present) {
+      map['face_ratio'] = Variable<double>(faceRatio.value);
+    }
+    if (selfie.present) {
+      map['selfie'] = Variable<double>(selfie.value);
+    }
+    if (academicKwHits.present) {
+      map['academic_kw_hits'] = Variable<int>(academicKwHits.value);
+    }
+    if (specificTitleHits.present) {
+      map['specific_title_hits'] = Variable<int>(specificTitleHits.value);
+    }
+    if (userCodeHits.present) {
+      map['user_code_hits'] = Variable<int>(userCodeHits.value);
+    }
+    if (foreignCodeHits.present) {
+      map['foreign_code_hits'] = Variable<int>(foreignCodeHits.value);
+    }
+    if (classIdHit.present) {
+      map['class_id_hit'] = Variable<bool>(classIdHit.value);
+    }
+    if (chatCue.present) {
+      map['chat_cue'] = Variable<bool>(chatCue.value);
+    }
+    if (memeCue.present) {
+      map['meme_cue'] = Variable<bool>(memeCue.value);
+    }
+    if (socialCue.present) {
+      map['social_cue'] = Variable<bool>(socialCue.value);
+    }
+    if (registrationCue.present) {
+      map['registration_cue'] = Variable<bool>(registrationCue.value);
+    }
+    if (dayLikelyAbsent.present) {
+      map['day_likely_absent'] = Variable<bool>(dayLikelyAbsent.value);
+    }
+    if (clusterConfirmed.present) {
+      map['cluster_confirmed'] = Variable<bool>(clusterConfirmed.value);
+    }
+    if (sessionKey.present) {
+      map['session_key'] = Variable<String>(sessionKey.value);
+    }
+    if (pStudy.present) {
+      map['p_study'] = Variable<double>(pStudy.value);
+    }
+    if (courseProbs.present) {
+      map['course_probs'] = Variable<String>(courseProbs.value);
+    }
+    if (topClassId.present) {
+      map['top_class_id'] = Variable<String>(topClassId.value);
+    }
+    if (topP.present) {
+      map['top_p'] = Variable<double>(topP.value);
+    }
+    if (secondClassId.present) {
+      map['second_class_id'] = Variable<String>(secondClassId.value);
+    }
+    if (bucket.present) {
+      map['bucket'] = Variable<String>(bucket.value);
+    }
+    if (features.present) {
+      map['features'] = Variable<String>(features.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('PhotoEvidenceCompanion(')
+          ..write('assetId: $assetId, ')
+          ..write('pipelineVersion: $pipelineVersion, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('source: $source, ')
+          ..write('tau: $tau, ')
+          ..write('onHoliday: $onHoliday, ')
+          ..write('inSlot: $inSlot, ')
+          ..write('slotClassId: $slotClassId, ')
+          ..write('slotCandidates: $slotCandidates, ')
+          ..write('sceneAcademic: $sceneAcademic, ')
+          ..write('scenePersonal: $scenePersonal, ')
+          ..write('visualType: $visualType, ')
+          ..write('blur: $blur, ')
+          ..write('brightness: $brightness, ')
+          ..write('ocrChars: $ocrChars, ')
+          ..write('ocrLines: $ocrLines, ')
+          ..write('ocrConf: $ocrConf, ')
+          ..write('faceRatio: $faceRatio, ')
+          ..write('selfie: $selfie, ')
+          ..write('academicKwHits: $academicKwHits, ')
+          ..write('specificTitleHits: $specificTitleHits, ')
+          ..write('userCodeHits: $userCodeHits, ')
+          ..write('foreignCodeHits: $foreignCodeHits, ')
+          ..write('classIdHit: $classIdHit, ')
+          ..write('chatCue: $chatCue, ')
+          ..write('memeCue: $memeCue, ')
+          ..write('socialCue: $socialCue, ')
+          ..write('registrationCue: $registrationCue, ')
+          ..write('dayLikelyAbsent: $dayLikelyAbsent, ')
+          ..write('clusterConfirmed: $clusterConfirmed, ')
+          ..write('sessionKey: $sessionKey, ')
+          ..write('pStudy: $pStudy, ')
+          ..write('courseProbs: $courseProbs, ')
+          ..write('topClassId: $topClassId, ')
+          ..write('topP: $topP, ')
+          ..write('secondClassId: $secondClassId, ')
+          ..write('bucket: $bucket, ')
+          ..write('features: $features, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $CourseProfilesTable extends CourseProfiles
+    with TableInfo<$CourseProfilesTable, CourseProfile> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CourseProfilesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _classIdMeta = const VerificationMeta(
+    'classId',
+  );
+  @override
+  late final GeneratedColumn<String> classId = GeneratedColumn<String>(
+    'class_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'REFERENCES class_sections (class_id) ON DELETE CASCADE',
+    ),
+  );
+  static const VerificationMeta _courseCodeMeta = const VerificationMeta(
+    'courseCode',
+  );
+  @override
+  late final GeneratedColumn<String> courseCode = GeneratedColumn<String>(
+    'course_code',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _componentMeta = const VerificationMeta(
+    'component',
+  );
+  @override
+  late final GeneratedColumn<String> component = GeneratedColumn<String>(
+    'component',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _facultyMeta = const VerificationMeta(
+    'faculty',
+  );
+  @override
+  late final GeneratedColumn<String> faculty = GeneratedColumn<String>(
+    'faculty',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _venueMeta = const VerificationMeta('venue');
+  @override
+  late final GeneratedColumn<String> venue = GeneratedColumn<String>(
+    'venue',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _facultySharedMeta = const VerificationMeta(
+    'facultyShared',
+  );
+  @override
+  late final GeneratedColumn<bool> facultyShared = GeneratedColumn<bool>(
+    'faculty_shared',
+    aliasedName,
+    false,
+    type: DriftSqlType.bool,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'CHECK ("faculty_shared" IN (0, 1))',
+    ),
+    defaultValue: const Constant(false),
+  );
+  static const VerificationMeta _syllabusRawMeta = const VerificationMeta(
+    'syllabusRaw',
+  );
+  @override
+  late final GeneratedColumn<String> syllabusRaw = GeneratedColumn<String>(
+    'syllabus_raw',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _modulesMeta = const VerificationMeta(
+    'modules',
+  );
+  @override
+  late final GeneratedColumn<String> modules = GeneratedColumn<String>(
+    'modules',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  static const VerificationMeta _learnedTermsMeta = const VerificationMeta(
+    'learnedTerms',
+  );
+  @override
+  late final GeneratedColumn<String> learnedTerms = GeneratedColumn<String>(
+    'learned_terms',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('{}'),
+  );
+  static const VerificationMeta _updatedAtMeta = const VerificationMeta(
+    'updatedAt',
+  );
+  @override
+  late final GeneratedColumn<DateTime> updatedAt = GeneratedColumn<DateTime>(
+    'updated_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.dateTime,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _versionMeta = const VerificationMeta(
+    'version',
+  );
+  @override
+  late final GeneratedColumn<int> version = GeneratedColumn<int>(
+    'version',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(1),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    classId,
+    courseCode,
+    title,
+    component,
+    faculty,
+    venue,
+    facultyShared,
+    syllabusRaw,
+    modules,
+    learnedTerms,
+    updatedAt,
+    version,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'course_profiles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CourseProfile> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('class_id')) {
+      context.handle(
+        _classIdMeta,
+        classId.isAcceptableOrUnknown(data['class_id']!, _classIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_classIdMeta);
+    }
+    if (data.containsKey('course_code')) {
+      context.handle(
+        _courseCodeMeta,
+        courseCode.isAcceptableOrUnknown(data['course_code']!, _courseCodeMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_courseCodeMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('component')) {
+      context.handle(
+        _componentMeta,
+        component.isAcceptableOrUnknown(data['component']!, _componentMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_componentMeta);
+    }
+    if (data.containsKey('faculty')) {
+      context.handle(
+        _facultyMeta,
+        faculty.isAcceptableOrUnknown(data['faculty']!, _facultyMeta),
+      );
+    }
+    if (data.containsKey('venue')) {
+      context.handle(
+        _venueMeta,
+        venue.isAcceptableOrUnknown(data['venue']!, _venueMeta),
+      );
+    }
+    if (data.containsKey('faculty_shared')) {
+      context.handle(
+        _facultySharedMeta,
+        facultyShared.isAcceptableOrUnknown(
+          data['faculty_shared']!,
+          _facultySharedMeta,
+        ),
+      );
+    }
+    if (data.containsKey('syllabus_raw')) {
+      context.handle(
+        _syllabusRawMeta,
+        syllabusRaw.isAcceptableOrUnknown(
+          data['syllabus_raw']!,
+          _syllabusRawMeta,
+        ),
+      );
+    }
+    if (data.containsKey('modules')) {
+      context.handle(
+        _modulesMeta,
+        modules.isAcceptableOrUnknown(data['modules']!, _modulesMeta),
+      );
+    }
+    if (data.containsKey('learned_terms')) {
+      context.handle(
+        _learnedTermsMeta,
+        learnedTerms.isAcceptableOrUnknown(
+          data['learned_terms']!,
+          _learnedTermsMeta,
+        ),
+      );
+    }
+    if (data.containsKey('updated_at')) {
+      context.handle(
+        _updatedAtMeta,
+        updatedAt.isAcceptableOrUnknown(data['updated_at']!, _updatedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_updatedAtMeta);
+    }
+    if (data.containsKey('version')) {
+      context.handle(
+        _versionMeta,
+        version.isAcceptableOrUnknown(data['version']!, _versionMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {classId};
+  @override
+  CourseProfile map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CourseProfile(
+      classId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}class_id'],
+      )!,
+      courseCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}course_code'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      component: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}component'],
+      )!,
+      faculty: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}faculty'],
+      ),
+      venue: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}venue'],
+      ),
+      facultyShared: attachedDatabase.typeMapping.read(
+        DriftSqlType.bool,
+        data['${effectivePrefix}faculty_shared'],
+      )!,
+      syllabusRaw: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}syllabus_raw'],
+      ),
+      modules: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}modules'],
+      )!,
+      learnedTerms: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}learned_terms'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.dateTime,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      version: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}version'],
+      )!,
+    );
+  }
+
+  @override
+  $CourseProfilesTable createAlias(String alias) {
+    return $CourseProfilesTable(attachedDatabase, alias);
+  }
+}
+
+class CourseProfile extends DataClass implements Insertable<CourseProfile> {
+  final String classId;
+  final String courseCode;
+  final String title;
+
+  /// 'theory', 'lab', 'soft_skill' or 'other' (from the course type).
+  final String component;
+  final String? faculty;
+  final String? venue;
+
+  /// The faculty teaches 2+ of the user's courses (a name then narrows less).
+  final bool facultyShared;
+
+  /// The pasted syllabus text, kept so it can be re-parsed later.
+  final String? syllabusRaw;
+
+  /// JSON `[{n, title, topics: [phrase...]}]`; a lab's experiments are the
+  /// topics of one module "Experiments".
+  final String modules;
+
+  /// JSON `{term: weight}`, at most 60 terms, copied from `class_keywords`.
+  final String learnedTerms;
+  final DateTime updatedAt;
+  final int version;
+  const CourseProfile({
+    required this.classId,
+    required this.courseCode,
+    required this.title,
+    required this.component,
+    this.faculty,
+    this.venue,
+    required this.facultyShared,
+    this.syllabusRaw,
+    required this.modules,
+    required this.learnedTerms,
+    required this.updatedAt,
+    required this.version,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['class_id'] = Variable<String>(classId);
+    map['course_code'] = Variable<String>(courseCode);
+    map['title'] = Variable<String>(title);
+    map['component'] = Variable<String>(component);
+    if (!nullToAbsent || faculty != null) {
+      map['faculty'] = Variable<String>(faculty);
+    }
+    if (!nullToAbsent || venue != null) {
+      map['venue'] = Variable<String>(venue);
+    }
+    map['faculty_shared'] = Variable<bool>(facultyShared);
+    if (!nullToAbsent || syllabusRaw != null) {
+      map['syllabus_raw'] = Variable<String>(syllabusRaw);
+    }
+    map['modules'] = Variable<String>(modules);
+    map['learned_terms'] = Variable<String>(learnedTerms);
+    map['updated_at'] = Variable<DateTime>(updatedAt);
+    map['version'] = Variable<int>(version);
+    return map;
+  }
+
+  CourseProfilesCompanion toCompanion(bool nullToAbsent) {
+    return CourseProfilesCompanion(
+      classId: Value(classId),
+      courseCode: Value(courseCode),
+      title: Value(title),
+      component: Value(component),
+      faculty: faculty == null && nullToAbsent
+          ? const Value.absent()
+          : Value(faculty),
+      venue: venue == null && nullToAbsent
+          ? const Value.absent()
+          : Value(venue),
+      facultyShared: Value(facultyShared),
+      syllabusRaw: syllabusRaw == null && nullToAbsent
+          ? const Value.absent()
+          : Value(syllabusRaw),
+      modules: Value(modules),
+      learnedTerms: Value(learnedTerms),
+      updatedAt: Value(updatedAt),
+      version: Value(version),
+    );
+  }
+
+  factory CourseProfile.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CourseProfile(
+      classId: serializer.fromJson<String>(json['classId']),
+      courseCode: serializer.fromJson<String>(json['courseCode']),
+      title: serializer.fromJson<String>(json['title']),
+      component: serializer.fromJson<String>(json['component']),
+      faculty: serializer.fromJson<String?>(json['faculty']),
+      venue: serializer.fromJson<String?>(json['venue']),
+      facultyShared: serializer.fromJson<bool>(json['facultyShared']),
+      syllabusRaw: serializer.fromJson<String?>(json['syllabusRaw']),
+      modules: serializer.fromJson<String>(json['modules']),
+      learnedTerms: serializer.fromJson<String>(json['learnedTerms']),
+      updatedAt: serializer.fromJson<DateTime>(json['updatedAt']),
+      version: serializer.fromJson<int>(json['version']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'classId': serializer.toJson<String>(classId),
+      'courseCode': serializer.toJson<String>(courseCode),
+      'title': serializer.toJson<String>(title),
+      'component': serializer.toJson<String>(component),
+      'faculty': serializer.toJson<String?>(faculty),
+      'venue': serializer.toJson<String?>(venue),
+      'facultyShared': serializer.toJson<bool>(facultyShared),
+      'syllabusRaw': serializer.toJson<String?>(syllabusRaw),
+      'modules': serializer.toJson<String>(modules),
+      'learnedTerms': serializer.toJson<String>(learnedTerms),
+      'updatedAt': serializer.toJson<DateTime>(updatedAt),
+      'version': serializer.toJson<int>(version),
+    };
+  }
+
+  CourseProfile copyWith({
+    String? classId,
+    String? courseCode,
+    String? title,
+    String? component,
+    Value<String?> faculty = const Value.absent(),
+    Value<String?> venue = const Value.absent(),
+    bool? facultyShared,
+    Value<String?> syllabusRaw = const Value.absent(),
+    String? modules,
+    String? learnedTerms,
+    DateTime? updatedAt,
+    int? version,
+  }) => CourseProfile(
+    classId: classId ?? this.classId,
+    courseCode: courseCode ?? this.courseCode,
+    title: title ?? this.title,
+    component: component ?? this.component,
+    faculty: faculty.present ? faculty.value : this.faculty,
+    venue: venue.present ? venue.value : this.venue,
+    facultyShared: facultyShared ?? this.facultyShared,
+    syllabusRaw: syllabusRaw.present ? syllabusRaw.value : this.syllabusRaw,
+    modules: modules ?? this.modules,
+    learnedTerms: learnedTerms ?? this.learnedTerms,
+    updatedAt: updatedAt ?? this.updatedAt,
+    version: version ?? this.version,
+  );
+  CourseProfile copyWithCompanion(CourseProfilesCompanion data) {
+    return CourseProfile(
+      classId: data.classId.present ? data.classId.value : this.classId,
+      courseCode: data.courseCode.present
+          ? data.courseCode.value
+          : this.courseCode,
+      title: data.title.present ? data.title.value : this.title,
+      component: data.component.present ? data.component.value : this.component,
+      faculty: data.faculty.present ? data.faculty.value : this.faculty,
+      venue: data.venue.present ? data.venue.value : this.venue,
+      facultyShared: data.facultyShared.present
+          ? data.facultyShared.value
+          : this.facultyShared,
+      syllabusRaw: data.syllabusRaw.present
+          ? data.syllabusRaw.value
+          : this.syllabusRaw,
+      modules: data.modules.present ? data.modules.value : this.modules,
+      learnedTerms: data.learnedTerms.present
+          ? data.learnedTerms.value
+          : this.learnedTerms,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      version: data.version.present ? data.version.value : this.version,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CourseProfile(')
+          ..write('classId: $classId, ')
+          ..write('courseCode: $courseCode, ')
+          ..write('title: $title, ')
+          ..write('component: $component, ')
+          ..write('faculty: $faculty, ')
+          ..write('venue: $venue, ')
+          ..write('facultyShared: $facultyShared, ')
+          ..write('syllabusRaw: $syllabusRaw, ')
+          ..write('modules: $modules, ')
+          ..write('learnedTerms: $learnedTerms, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    classId,
+    courseCode,
+    title,
+    component,
+    faculty,
+    venue,
+    facultyShared,
+    syllabusRaw,
+    modules,
+    learnedTerms,
+    updatedAt,
+    version,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CourseProfile &&
+          other.classId == this.classId &&
+          other.courseCode == this.courseCode &&
+          other.title == this.title &&
+          other.component == this.component &&
+          other.faculty == this.faculty &&
+          other.venue == this.venue &&
+          other.facultyShared == this.facultyShared &&
+          other.syllabusRaw == this.syllabusRaw &&
+          other.modules == this.modules &&
+          other.learnedTerms == this.learnedTerms &&
+          other.updatedAt == this.updatedAt &&
+          other.version == this.version);
+}
+
+class CourseProfilesCompanion extends UpdateCompanion<CourseProfile> {
+  final Value<String> classId;
+  final Value<String> courseCode;
+  final Value<String> title;
+  final Value<String> component;
+  final Value<String?> faculty;
+  final Value<String?> venue;
+  final Value<bool> facultyShared;
+  final Value<String?> syllabusRaw;
+  final Value<String> modules;
+  final Value<String> learnedTerms;
+  final Value<DateTime> updatedAt;
+  final Value<int> version;
+  final Value<int> rowid;
+  const CourseProfilesCompanion({
+    this.classId = const Value.absent(),
+    this.courseCode = const Value.absent(),
+    this.title = const Value.absent(),
+    this.component = const Value.absent(),
+    this.faculty = const Value.absent(),
+    this.venue = const Value.absent(),
+    this.facultyShared = const Value.absent(),
+    this.syllabusRaw = const Value.absent(),
+    this.modules = const Value.absent(),
+    this.learnedTerms = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CourseProfilesCompanion.insert({
+    required String classId,
+    required String courseCode,
+    required String title,
+    required String component,
+    this.faculty = const Value.absent(),
+    this.venue = const Value.absent(),
+    this.facultyShared = const Value.absent(),
+    this.syllabusRaw = const Value.absent(),
+    this.modules = const Value.absent(),
+    this.learnedTerms = const Value.absent(),
+    required DateTime updatedAt,
+    this.version = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : classId = Value(classId),
+       courseCode = Value(courseCode),
+       title = Value(title),
+       component = Value(component),
+       updatedAt = Value(updatedAt);
+  static Insertable<CourseProfile> custom({
+    Expression<String>? classId,
+    Expression<String>? courseCode,
+    Expression<String>? title,
+    Expression<String>? component,
+    Expression<String>? faculty,
+    Expression<String>? venue,
+    Expression<bool>? facultyShared,
+    Expression<String>? syllabusRaw,
+    Expression<String>? modules,
+    Expression<String>? learnedTerms,
+    Expression<DateTime>? updatedAt,
+    Expression<int>? version,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (classId != null) 'class_id': classId,
+      if (courseCode != null) 'course_code': courseCode,
+      if (title != null) 'title': title,
+      if (component != null) 'component': component,
+      if (faculty != null) 'faculty': faculty,
+      if (venue != null) 'venue': venue,
+      if (facultyShared != null) 'faculty_shared': facultyShared,
+      if (syllabusRaw != null) 'syllabus_raw': syllabusRaw,
+      if (modules != null) 'modules': modules,
+      if (learnedTerms != null) 'learned_terms': learnedTerms,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (version != null) 'version': version,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CourseProfilesCompanion copyWith({
+    Value<String>? classId,
+    Value<String>? courseCode,
+    Value<String>? title,
+    Value<String>? component,
+    Value<String?>? faculty,
+    Value<String?>? venue,
+    Value<bool>? facultyShared,
+    Value<String?>? syllabusRaw,
+    Value<String>? modules,
+    Value<String>? learnedTerms,
+    Value<DateTime>? updatedAt,
+    Value<int>? version,
+    Value<int>? rowid,
+  }) {
+    return CourseProfilesCompanion(
+      classId: classId ?? this.classId,
+      courseCode: courseCode ?? this.courseCode,
+      title: title ?? this.title,
+      component: component ?? this.component,
+      faculty: faculty ?? this.faculty,
+      venue: venue ?? this.venue,
+      facultyShared: facultyShared ?? this.facultyShared,
+      syllabusRaw: syllabusRaw ?? this.syllabusRaw,
+      modules: modules ?? this.modules,
+      learnedTerms: learnedTerms ?? this.learnedTerms,
+      updatedAt: updatedAt ?? this.updatedAt,
+      version: version ?? this.version,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (classId.present) {
+      map['class_id'] = Variable<String>(classId.value);
+    }
+    if (courseCode.present) {
+      map['course_code'] = Variable<String>(courseCode.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (component.present) {
+      map['component'] = Variable<String>(component.value);
+    }
+    if (faculty.present) {
+      map['faculty'] = Variable<String>(faculty.value);
+    }
+    if (venue.present) {
+      map['venue'] = Variable<String>(venue.value);
+    }
+    if (facultyShared.present) {
+      map['faculty_shared'] = Variable<bool>(facultyShared.value);
+    }
+    if (syllabusRaw.present) {
+      map['syllabus_raw'] = Variable<String>(syllabusRaw.value);
+    }
+    if (modules.present) {
+      map['modules'] = Variable<String>(modules.value);
+    }
+    if (learnedTerms.present) {
+      map['learned_terms'] = Variable<String>(learnedTerms.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<DateTime>(updatedAt.value);
+    }
+    if (version.present) {
+      map['version'] = Variable<int>(version.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CourseProfilesCompanion(')
+          ..write('classId: $classId, ')
+          ..write('courseCode: $courseCode, ')
+          ..write('title: $title, ')
+          ..write('component: $component, ')
+          ..write('faculty: $faculty, ')
+          ..write('venue: $venue, ')
+          ..write('facultyShared: $facultyShared, ')
+          ..write('syllabusRaw: $syllabusRaw, ')
+          ..write('modules: $modules, ')
+          ..write('learnedTerms: $learnedTerms, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('version: $version, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -8260,6 +11110,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
       $SessionExceptionsTable(this);
   late final $ClassKeywordsTable classKeywords = $ClassKeywordsTable(this);
   late final $AcademicDaysTable academicDays = $AcademicDaysTable(this);
+  late final $PhotoEvidenceTable photoEvidence = $PhotoEvidenceTable(this);
+  late final $CourseProfilesTable courseProfiles = $CourseProfilesTable(this);
   late final Index mediaItemsStatus = Index(
     'media_items_status',
     'CREATE INDEX media_items_status ON media_items (status)',
@@ -8290,6 +11142,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     sessionExceptions,
     classKeywords,
     academicDays,
+    photoEvidence,
+    courseProfiles,
     mediaItemsStatus,
     mediaItemsClassTaken,
   ];
@@ -8441,6 +11295,20 @@ abstract class _$AppDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('academic_days', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'media_items',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('photo_evidence', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'class_sections',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('course_profiles', kind: UpdateKind.delete)],
     ),
   ]);
   @override
@@ -9865,6 +12733,24 @@ final class $$ClassSectionsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$CourseProfilesTable, List<CourseProfile>>
+  _courseProfilesRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.courseProfiles,
+    aliasName: 'class_sections__class_id__course_profiles__class_id',
+  );
+
+  $$CourseProfilesTableProcessedTableManager get courseProfilesRefs {
+    final manager = $$CourseProfilesTableTableManager($_db, $_db.courseProfiles)
+        .filter(
+          (f) => f.classId.classId.sqlEquals($_itemColumn<String>('class_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_courseProfilesRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$ClassSectionsTableFilterComposer
@@ -10071,6 +12957,31 @@ class $$ClassSectionsTableFilterComposer
           }) => $$ClassKeywordsTableFilterComposer(
             $db: $db,
             $table: $db.classKeywords,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> courseProfilesRefs(
+    Expression<bool> Function($$CourseProfilesTableFilterComposer f) f,
+  ) {
+    final $$CourseProfilesTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.courseProfiles,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CourseProfilesTableFilterComposer(
+            $db: $db,
+            $table: $db.courseProfiles,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -10346,6 +13257,31 @@ class $$ClassSectionsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> courseProfilesRefs<T extends Object>(
+    Expression<T> Function($$CourseProfilesTableAnnotationComposer a) f,
+  ) {
+    final $$CourseProfilesTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.courseProfiles,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$CourseProfilesTableAnnotationComposer(
+            $db: $db,
+            $table: $db.courseProfiles,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$ClassSectionsTableTableManager
@@ -10369,6 +13305,7 @@ class $$ClassSectionsTableTableManager
             bool slotOverridesRefs,
             bool sessionExceptionsRefs,
             bool classKeywordsRefs,
+            bool courseProfilesRefs,
           })
         > {
   $$ClassSectionsTableTableManager(_$AppDatabase db, $ClassSectionsTable table)
@@ -10439,6 +13376,7 @@ class $$ClassSectionsTableTableManager
                 slotOverridesRefs = false,
                 sessionExceptionsRefs = false,
                 classKeywordsRefs = false,
+                courseProfilesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -10449,6 +13387,7 @@ class $$ClassSectionsTableTableManager
                     if (slotOverridesRefs) db.slotOverrides,
                     if (sessionExceptionsRefs) db.sessionExceptions,
                     if (classKeywordsRefs) db.classKeywords,
+                    if (courseProfilesRefs) db.courseProfiles,
                   ],
                   addJoins:
                       <
@@ -10602,6 +13541,26 @@ class $$ClassSectionsTableTableManager
                           referencedColumn: 'class_id',
                           typedResults: items,
                         ),
+                      if (courseProfilesRefs)
+                        await $_getPrefetchedDataByColumns<
+                          ClassSection,
+                          $ClassSectionsTable,
+                          CourseProfile,
+                          $CourseProfilesTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$ClassSectionsTableReferences
+                              ._courseProfilesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$ClassSectionsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).courseProfilesRefs,
+                          currentColumn: 'class_id',
+                          referencedColumn: 'class_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10630,6 +13589,7 @@ typedef $$ClassSectionsTableProcessedTableManager =
         bool slotOverridesRefs,
         bool sessionExceptionsRefs,
         bool classKeywordsRefs,
+        bool courseProfilesRefs,
       })
     >;
 typedef $$SessionsTableCreateCompanionBuilder = SessionsCompanion Function({
@@ -11720,6 +14680,24 @@ final class $$MediaItemsTableReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<$PhotoEvidenceTable, List<PhotoEvidenceRow>>
+  _photoEvidenceRefsTable(_$AppDatabase db) => MultiTypedResultKey.fromTable(
+    db.photoEvidence,
+    aliasName: 'media_items__asset_id__photo_evidence__asset_id',
+  );
+
+  $$PhotoEvidenceTableProcessedTableManager get photoEvidenceRefs {
+    final manager = $$PhotoEvidenceTableTableManager($_db, $_db.photoEvidence)
+        .filter(
+          (f) => f.assetId.assetId.sqlEquals($_itemColumn<String>('asset_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(_photoEvidenceRefsTable($_db));
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $$MediaItemsTableFilterComposer
@@ -12074,6 +15052,31 @@ class $$MediaItemsTableFilterComposer
           }) => $$MediaLinksTableFilterComposer(
             $db: $db,
             $table: $db.mediaLinks,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> photoEvidenceRefs(
+    Expression<bool> Function($$PhotoEvidenceTableFilterComposer f) f,
+  ) {
+    final $$PhotoEvidenceTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.photoEvidence,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PhotoEvidenceTableFilterComposer(
+            $db: $db,
+            $table: $db.photoEvidence,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -12660,6 +15663,31 @@ class $$MediaItemsTableAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> photoEvidenceRefs<T extends Object>(
+    Expression<T> Function($$PhotoEvidenceTableAnnotationComposer a) f,
+  ) {
+    final $$PhotoEvidenceTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.photoEvidence,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$PhotoEvidenceTableAnnotationComposer(
+            $db: $db,
+            $table: $db.photoEvidence,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $$MediaItemsTableTableManager
@@ -12684,6 +15712,7 @@ class $$MediaItemsTableTableManager
             bool deadlineMediaRefs,
             bool dismissedSuggestionsRefs,
             bool mediaLinksRefs,
+            bool photoEvidenceRefs,
           })
         > {
   $$MediaItemsTableTableManager(_$AppDatabase db, $MediaItemsTable table)
@@ -12867,6 +15896,7 @@ class $$MediaItemsTableTableManager
                 deadlineMediaRefs = false,
                 dismissedSuggestionsRefs = false,
                 mediaLinksRefs = false,
+                photoEvidenceRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -12875,6 +15905,7 @@ class $$MediaItemsTableTableManager
                     if (deadlineMediaRefs) db.deadlineMedia,
                     if (dismissedSuggestionsRefs) db.dismissedSuggestions,
                     if (mediaLinksRefs) db.mediaLinks,
+                    if (photoEvidenceRefs) db.photoEvidence,
                   ],
                   addJoins:
                       <
@@ -13021,6 +16052,26 @@ class $$MediaItemsTableTableManager
                           referencedColumn: 'asset_id',
                           typedResults: items,
                         ),
+                      if (photoEvidenceRefs)
+                        await $_getPrefetchedDataByColumns<
+                          MediaItem,
+                          $MediaItemsTable,
+                          PhotoEvidenceRow,
+                          $PhotoEvidenceTable
+                        >(
+                          currentTable: table,
+                          referencedTable: $$MediaItemsTableReferences
+                              ._photoEvidenceRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $$MediaItemsTableReferences(
+                                db,
+                                table,
+                                p0,
+                              ).photoEvidenceRefs,
+                          currentColumn: 'asset_id',
+                          referencedColumn: 'asset_id',
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -13050,6 +16101,7 @@ typedef $$MediaItemsTableProcessedTableManager =
         bool deadlineMediaRefs,
         bool dismissedSuggestionsRefs,
         bool mediaLinksRefs,
+        bool photoEvidenceRefs,
       })
     >;
 typedef $$DeadlinesTableCreateCompanionBuilder = DeadlinesCompanion Function({
@@ -16439,6 +19491,1453 @@ typedef $$AcademicDaysTableProcessedTableManager =
       AcademicDay,
       PrefetchHooks Function({bool semesterId})
     >;
+typedef $$PhotoEvidenceTableCreateCompanionBuilder =
+    PhotoEvidenceCompanion Function({
+      required String assetId,
+      Value<int?> pipelineVersion,
+      Value<DateTime?> updatedAt,
+      Value<String?> source,
+      Value<double?> tau,
+      Value<bool?> onHoliday,
+      Value<double?> inSlot,
+      Value<String?> slotClassId,
+      Value<String?> slotCandidates,
+      Value<double?> sceneAcademic,
+      Value<double?> scenePersonal,
+      Value<String?> visualType,
+      Value<double?> blur,
+      Value<double?> brightness,
+      Value<int?> ocrChars,
+      Value<int?> ocrLines,
+      Value<double?> ocrConf,
+      Value<double?> faceRatio,
+      Value<double?> selfie,
+      Value<int?> academicKwHits,
+      Value<int?> specificTitleHits,
+      Value<int?> userCodeHits,
+      Value<int?> foreignCodeHits,
+      Value<bool?> classIdHit,
+      Value<bool?> chatCue,
+      Value<bool?> memeCue,
+      Value<bool?> socialCue,
+      Value<bool?> registrationCue,
+      Value<bool?> dayLikelyAbsent,
+      Value<bool?> clusterConfirmed,
+      Value<String?> sessionKey,
+      Value<double?> pStudy,
+      Value<String?> courseProbs,
+      Value<String?> topClassId,
+      Value<double?> topP,
+      Value<String?> secondClassId,
+      Value<String?> bucket,
+      Value<String?> features,
+      Value<int> rowid,
+    });
+typedef $$PhotoEvidenceTableUpdateCompanionBuilder =
+    PhotoEvidenceCompanion Function({
+      Value<String> assetId,
+      Value<int?> pipelineVersion,
+      Value<DateTime?> updatedAt,
+      Value<String?> source,
+      Value<double?> tau,
+      Value<bool?> onHoliday,
+      Value<double?> inSlot,
+      Value<String?> slotClassId,
+      Value<String?> slotCandidates,
+      Value<double?> sceneAcademic,
+      Value<double?> scenePersonal,
+      Value<String?> visualType,
+      Value<double?> blur,
+      Value<double?> brightness,
+      Value<int?> ocrChars,
+      Value<int?> ocrLines,
+      Value<double?> ocrConf,
+      Value<double?> faceRatio,
+      Value<double?> selfie,
+      Value<int?> academicKwHits,
+      Value<int?> specificTitleHits,
+      Value<int?> userCodeHits,
+      Value<int?> foreignCodeHits,
+      Value<bool?> classIdHit,
+      Value<bool?> chatCue,
+      Value<bool?> memeCue,
+      Value<bool?> socialCue,
+      Value<bool?> registrationCue,
+      Value<bool?> dayLikelyAbsent,
+      Value<bool?> clusterConfirmed,
+      Value<String?> sessionKey,
+      Value<double?> pStudy,
+      Value<String?> courseProbs,
+      Value<String?> topClassId,
+      Value<double?> topP,
+      Value<String?> secondClassId,
+      Value<String?> bucket,
+      Value<String?> features,
+      Value<int> rowid,
+    });
+
+final class $$PhotoEvidenceTableReferences
+    extends
+        BaseReferences<_$AppDatabase, $PhotoEvidenceTable, PhotoEvidenceRow> {
+  $$PhotoEvidenceTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $MediaItemsTable _assetIdTable(_$AppDatabase db) => db.mediaItems
+      .createAlias('photo_evidence__asset_id__media_items__asset_id');
+
+  $$MediaItemsTableProcessedTableManager get assetId {
+    final $_column = $_itemColumn<String>('asset_id')!;
+
+    final manager = $$MediaItemsTableTableManager(
+      $_db,
+      $_db.mediaItems,
+    ).filter((f) => f.assetId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_assetIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$PhotoEvidenceTableFilterComposer
+    extends Composer<_$AppDatabase, $PhotoEvidenceTable> {
+  $$PhotoEvidenceTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get pipelineVersion => $composableBuilder(
+    column: $table.pipelineVersion,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get tau => $composableBuilder(
+    column: $table.tau,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get onHoliday => $composableBuilder(
+    column: $table.onHoliday,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get inSlot => $composableBuilder(
+    column: $table.inSlot,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get slotClassId => $composableBuilder(
+    column: $table.slotClassId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get slotCandidates => $composableBuilder(
+    column: $table.slotCandidates,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get sceneAcademic => $composableBuilder(
+    column: $table.sceneAcademic,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get scenePersonal => $composableBuilder(
+    column: $table.scenePersonal,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get visualType => $composableBuilder(
+    column: $table.visualType,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get blur => $composableBuilder(
+    column: $table.blur,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get brightness => $composableBuilder(
+    column: $table.brightness,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ocrChars => $composableBuilder(
+    column: $table.ocrChars,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get ocrLines => $composableBuilder(
+    column: $table.ocrLines,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get ocrConf => $composableBuilder(
+    column: $table.ocrConf,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get faceRatio => $composableBuilder(
+    column: $table.faceRatio,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get selfie => $composableBuilder(
+    column: $table.selfie,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get academicKwHits => $composableBuilder(
+    column: $table.academicKwHits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get specificTitleHits => $composableBuilder(
+    column: $table.specificTitleHits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get userCodeHits => $composableBuilder(
+    column: $table.userCodeHits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get foreignCodeHits => $composableBuilder(
+    column: $table.foreignCodeHits,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get classIdHit => $composableBuilder(
+    column: $table.classIdHit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get chatCue => $composableBuilder(
+    column: $table.chatCue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get memeCue => $composableBuilder(
+    column: $table.memeCue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get socialCue => $composableBuilder(
+    column: $table.socialCue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get registrationCue => $composableBuilder(
+    column: $table.registrationCue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get dayLikelyAbsent => $composableBuilder(
+    column: $table.dayLikelyAbsent,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get clusterConfirmed => $composableBuilder(
+    column: $table.clusterConfirmed,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sessionKey => $composableBuilder(
+    column: $table.sessionKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get pStudy => $composableBuilder(
+    column: $table.pStudy,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get courseProbs => $composableBuilder(
+    column: $table.courseProbs,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get topClassId => $composableBuilder(
+    column: $table.topClassId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<double> get topP => $composableBuilder(
+    column: $table.topP,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get secondClassId => $composableBuilder(
+    column: $table.secondClassId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get bucket => $composableBuilder(
+    column: $table.bucket,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get features => $composableBuilder(
+    column: $table.features,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$MediaItemsTableFilterComposer get assetId {
+    final $$MediaItemsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableFilterComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PhotoEvidenceTableOrderingComposer
+    extends Composer<_$AppDatabase, $PhotoEvidenceTable> {
+  $$PhotoEvidenceTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get pipelineVersion => $composableBuilder(
+    column: $table.pipelineVersion,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get source => $composableBuilder(
+    column: $table.source,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get tau => $composableBuilder(
+    column: $table.tau,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get onHoliday => $composableBuilder(
+    column: $table.onHoliday,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get inSlot => $composableBuilder(
+    column: $table.inSlot,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slotClassId => $composableBuilder(
+    column: $table.slotClassId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get slotCandidates => $composableBuilder(
+    column: $table.slotCandidates,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get sceneAcademic => $composableBuilder(
+    column: $table.sceneAcademic,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get scenePersonal => $composableBuilder(
+    column: $table.scenePersonal,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get visualType => $composableBuilder(
+    column: $table.visualType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get blur => $composableBuilder(
+    column: $table.blur,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get brightness => $composableBuilder(
+    column: $table.brightness,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ocrChars => $composableBuilder(
+    column: $table.ocrChars,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get ocrLines => $composableBuilder(
+    column: $table.ocrLines,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get ocrConf => $composableBuilder(
+    column: $table.ocrConf,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get faceRatio => $composableBuilder(
+    column: $table.faceRatio,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get selfie => $composableBuilder(
+    column: $table.selfie,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get academicKwHits => $composableBuilder(
+    column: $table.academicKwHits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get specificTitleHits => $composableBuilder(
+    column: $table.specificTitleHits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get userCodeHits => $composableBuilder(
+    column: $table.userCodeHits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get foreignCodeHits => $composableBuilder(
+    column: $table.foreignCodeHits,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get classIdHit => $composableBuilder(
+    column: $table.classIdHit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get chatCue => $composableBuilder(
+    column: $table.chatCue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get memeCue => $composableBuilder(
+    column: $table.memeCue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get socialCue => $composableBuilder(
+    column: $table.socialCue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get registrationCue => $composableBuilder(
+    column: $table.registrationCue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get dayLikelyAbsent => $composableBuilder(
+    column: $table.dayLikelyAbsent,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get clusterConfirmed => $composableBuilder(
+    column: $table.clusterConfirmed,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sessionKey => $composableBuilder(
+    column: $table.sessionKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get pStudy => $composableBuilder(
+    column: $table.pStudy,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get courseProbs => $composableBuilder(
+    column: $table.courseProbs,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get topClassId => $composableBuilder(
+    column: $table.topClassId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<double> get topP => $composableBuilder(
+    column: $table.topP,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get secondClassId => $composableBuilder(
+    column: $table.secondClassId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get bucket => $composableBuilder(
+    column: $table.bucket,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get features => $composableBuilder(
+    column: $table.features,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$MediaItemsTableOrderingComposer get assetId {
+    final $$MediaItemsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableOrderingComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PhotoEvidenceTableAnnotationComposer
+    extends Composer<_$AppDatabase, $PhotoEvidenceTable> {
+  $$PhotoEvidenceTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get pipelineVersion => $composableBuilder(
+    column: $table.pipelineVersion,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get source =>
+      $composableBuilder(column: $table.source, builder: (column) => column);
+
+  GeneratedColumn<double> get tau =>
+      $composableBuilder(column: $table.tau, builder: (column) => column);
+
+  GeneratedColumn<bool> get onHoliday =>
+      $composableBuilder(column: $table.onHoliday, builder: (column) => column);
+
+  GeneratedColumn<double> get inSlot =>
+      $composableBuilder(column: $table.inSlot, builder: (column) => column);
+
+  GeneratedColumn<String> get slotClassId => $composableBuilder(
+    column: $table.slotClassId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get slotCandidates => $composableBuilder(
+    column: $table.slotCandidates,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get sceneAcademic => $composableBuilder(
+    column: $table.sceneAcademic,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get scenePersonal => $composableBuilder(
+    column: $table.scenePersonal,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get visualType => $composableBuilder(
+    column: $table.visualType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get blur =>
+      $composableBuilder(column: $table.blur, builder: (column) => column);
+
+  GeneratedColumn<double> get brightness => $composableBuilder(
+    column: $table.brightness,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get ocrChars =>
+      $composableBuilder(column: $table.ocrChars, builder: (column) => column);
+
+  GeneratedColumn<int> get ocrLines =>
+      $composableBuilder(column: $table.ocrLines, builder: (column) => column);
+
+  GeneratedColumn<double> get ocrConf =>
+      $composableBuilder(column: $table.ocrConf, builder: (column) => column);
+
+  GeneratedColumn<double> get faceRatio =>
+      $composableBuilder(column: $table.faceRatio, builder: (column) => column);
+
+  GeneratedColumn<double> get selfie =>
+      $composableBuilder(column: $table.selfie, builder: (column) => column);
+
+  GeneratedColumn<int> get academicKwHits => $composableBuilder(
+    column: $table.academicKwHits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get specificTitleHits => $composableBuilder(
+    column: $table.specificTitleHits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get userCodeHits => $composableBuilder(
+    column: $table.userCodeHits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get foreignCodeHits => $composableBuilder(
+    column: $table.foreignCodeHits,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get classIdHit => $composableBuilder(
+    column: $table.classIdHit,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get chatCue =>
+      $composableBuilder(column: $table.chatCue, builder: (column) => column);
+
+  GeneratedColumn<bool> get memeCue =>
+      $composableBuilder(column: $table.memeCue, builder: (column) => column);
+
+  GeneratedColumn<bool> get socialCue =>
+      $composableBuilder(column: $table.socialCue, builder: (column) => column);
+
+  GeneratedColumn<bool> get registrationCue => $composableBuilder(
+    column: $table.registrationCue,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get dayLikelyAbsent => $composableBuilder(
+    column: $table.dayLikelyAbsent,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<bool> get clusterConfirmed => $composableBuilder(
+    column: $table.clusterConfirmed,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sessionKey => $composableBuilder(
+    column: $table.sessionKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get pStudy =>
+      $composableBuilder(column: $table.pStudy, builder: (column) => column);
+
+  GeneratedColumn<String> get courseProbs => $composableBuilder(
+    column: $table.courseProbs,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get topClassId => $composableBuilder(
+    column: $table.topClassId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<double> get topP =>
+      $composableBuilder(column: $table.topP, builder: (column) => column);
+
+  GeneratedColumn<String> get secondClassId => $composableBuilder(
+    column: $table.secondClassId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get bucket =>
+      $composableBuilder(column: $table.bucket, builder: (column) => column);
+
+  GeneratedColumn<String> get features =>
+      $composableBuilder(column: $table.features, builder: (column) => column);
+
+  $$MediaItemsTableAnnotationComposer get assetId {
+    final $$MediaItemsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.assetId,
+      referencedTable: $db.mediaItems,
+      getReferencedColumn: (t) => t.assetId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$MediaItemsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.mediaItems,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$PhotoEvidenceTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $PhotoEvidenceTable,
+          PhotoEvidenceRow,
+          $$PhotoEvidenceTableFilterComposer,
+          $$PhotoEvidenceTableOrderingComposer,
+          $$PhotoEvidenceTableAnnotationComposer,
+          $$PhotoEvidenceTableCreateCompanionBuilder,
+          $$PhotoEvidenceTableUpdateCompanionBuilder,
+          (PhotoEvidenceRow, $$PhotoEvidenceTableReferences),
+          PhotoEvidenceRow,
+          PrefetchHooks Function({bool assetId})
+        > {
+  $$PhotoEvidenceTableTableManager(_$AppDatabase db, $PhotoEvidenceTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$PhotoEvidenceTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$PhotoEvidenceTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$PhotoEvidenceTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> assetId = const Value.absent(),
+                Value<int?> pipelineVersion = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<double?> tau = const Value.absent(),
+                Value<bool?> onHoliday = const Value.absent(),
+                Value<double?> inSlot = const Value.absent(),
+                Value<String?> slotClassId = const Value.absent(),
+                Value<String?> slotCandidates = const Value.absent(),
+                Value<double?> sceneAcademic = const Value.absent(),
+                Value<double?> scenePersonal = const Value.absent(),
+                Value<String?> visualType = const Value.absent(),
+                Value<double?> blur = const Value.absent(),
+                Value<double?> brightness = const Value.absent(),
+                Value<int?> ocrChars = const Value.absent(),
+                Value<int?> ocrLines = const Value.absent(),
+                Value<double?> ocrConf = const Value.absent(),
+                Value<double?> faceRatio = const Value.absent(),
+                Value<double?> selfie = const Value.absent(),
+                Value<int?> academicKwHits = const Value.absent(),
+                Value<int?> specificTitleHits = const Value.absent(),
+                Value<int?> userCodeHits = const Value.absent(),
+                Value<int?> foreignCodeHits = const Value.absent(),
+                Value<bool?> classIdHit = const Value.absent(),
+                Value<bool?> chatCue = const Value.absent(),
+                Value<bool?> memeCue = const Value.absent(),
+                Value<bool?> socialCue = const Value.absent(),
+                Value<bool?> registrationCue = const Value.absent(),
+                Value<bool?> dayLikelyAbsent = const Value.absent(),
+                Value<bool?> clusterConfirmed = const Value.absent(),
+                Value<String?> sessionKey = const Value.absent(),
+                Value<double?> pStudy = const Value.absent(),
+                Value<String?> courseProbs = const Value.absent(),
+                Value<String?> topClassId = const Value.absent(),
+                Value<double?> topP = const Value.absent(),
+                Value<String?> secondClassId = const Value.absent(),
+                Value<String?> bucket = const Value.absent(),
+                Value<String?> features = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PhotoEvidenceCompanion(
+                assetId: assetId,
+                pipelineVersion: pipelineVersion,
+                updatedAt: updatedAt,
+                source: source,
+                tau: tau,
+                onHoliday: onHoliday,
+                inSlot: inSlot,
+                slotClassId: slotClassId,
+                slotCandidates: slotCandidates,
+                sceneAcademic: sceneAcademic,
+                scenePersonal: scenePersonal,
+                visualType: visualType,
+                blur: blur,
+                brightness: brightness,
+                ocrChars: ocrChars,
+                ocrLines: ocrLines,
+                ocrConf: ocrConf,
+                faceRatio: faceRatio,
+                selfie: selfie,
+                academicKwHits: academicKwHits,
+                specificTitleHits: specificTitleHits,
+                userCodeHits: userCodeHits,
+                foreignCodeHits: foreignCodeHits,
+                classIdHit: classIdHit,
+                chatCue: chatCue,
+                memeCue: memeCue,
+                socialCue: socialCue,
+                registrationCue: registrationCue,
+                dayLikelyAbsent: dayLikelyAbsent,
+                clusterConfirmed: clusterConfirmed,
+                sessionKey: sessionKey,
+                pStudy: pStudy,
+                courseProbs: courseProbs,
+                topClassId: topClassId,
+                topP: topP,
+                secondClassId: secondClassId,
+                bucket: bucket,
+                features: features,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String assetId,
+                Value<int?> pipelineVersion = const Value.absent(),
+                Value<DateTime?> updatedAt = const Value.absent(),
+                Value<String?> source = const Value.absent(),
+                Value<double?> tau = const Value.absent(),
+                Value<bool?> onHoliday = const Value.absent(),
+                Value<double?> inSlot = const Value.absent(),
+                Value<String?> slotClassId = const Value.absent(),
+                Value<String?> slotCandidates = const Value.absent(),
+                Value<double?> sceneAcademic = const Value.absent(),
+                Value<double?> scenePersonal = const Value.absent(),
+                Value<String?> visualType = const Value.absent(),
+                Value<double?> blur = const Value.absent(),
+                Value<double?> brightness = const Value.absent(),
+                Value<int?> ocrChars = const Value.absent(),
+                Value<int?> ocrLines = const Value.absent(),
+                Value<double?> ocrConf = const Value.absent(),
+                Value<double?> faceRatio = const Value.absent(),
+                Value<double?> selfie = const Value.absent(),
+                Value<int?> academicKwHits = const Value.absent(),
+                Value<int?> specificTitleHits = const Value.absent(),
+                Value<int?> userCodeHits = const Value.absent(),
+                Value<int?> foreignCodeHits = const Value.absent(),
+                Value<bool?> classIdHit = const Value.absent(),
+                Value<bool?> chatCue = const Value.absent(),
+                Value<bool?> memeCue = const Value.absent(),
+                Value<bool?> socialCue = const Value.absent(),
+                Value<bool?> registrationCue = const Value.absent(),
+                Value<bool?> dayLikelyAbsent = const Value.absent(),
+                Value<bool?> clusterConfirmed = const Value.absent(),
+                Value<String?> sessionKey = const Value.absent(),
+                Value<double?> pStudy = const Value.absent(),
+                Value<String?> courseProbs = const Value.absent(),
+                Value<String?> topClassId = const Value.absent(),
+                Value<double?> topP = const Value.absent(),
+                Value<String?> secondClassId = const Value.absent(),
+                Value<String?> bucket = const Value.absent(),
+                Value<String?> features = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => PhotoEvidenceCompanion.insert(
+                assetId: assetId,
+                pipelineVersion: pipelineVersion,
+                updatedAt: updatedAt,
+                source: source,
+                tau: tau,
+                onHoliday: onHoliday,
+                inSlot: inSlot,
+                slotClassId: slotClassId,
+                slotCandidates: slotCandidates,
+                sceneAcademic: sceneAcademic,
+                scenePersonal: scenePersonal,
+                visualType: visualType,
+                blur: blur,
+                brightness: brightness,
+                ocrChars: ocrChars,
+                ocrLines: ocrLines,
+                ocrConf: ocrConf,
+                faceRatio: faceRatio,
+                selfie: selfie,
+                academicKwHits: academicKwHits,
+                specificTitleHits: specificTitleHits,
+                userCodeHits: userCodeHits,
+                foreignCodeHits: foreignCodeHits,
+                classIdHit: classIdHit,
+                chatCue: chatCue,
+                memeCue: memeCue,
+                socialCue: socialCue,
+                registrationCue: registrationCue,
+                dayLikelyAbsent: dayLikelyAbsent,
+                clusterConfirmed: clusterConfirmed,
+                sessionKey: sessionKey,
+                pStudy: pStudy,
+                courseProbs: courseProbs,
+                topClassId: topClassId,
+                topP: topP,
+                secondClassId: secondClassId,
+                bucket: bucket,
+                features: features,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$PhotoEvidenceTable, PhotoEvidenceRow>(table),
+                  $$PhotoEvidenceTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({assetId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (assetId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.assetId,
+                        referencedTable: $$PhotoEvidenceTableReferences
+                            ._assetIdTable(db),
+                        referencedColumn: $$PhotoEvidenceTableReferences
+                            ._assetIdTable(db)
+                            .assetId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$PhotoEvidenceTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $PhotoEvidenceTable,
+      PhotoEvidenceRow,
+      $$PhotoEvidenceTableFilterComposer,
+      $$PhotoEvidenceTableOrderingComposer,
+      $$PhotoEvidenceTableAnnotationComposer,
+      $$PhotoEvidenceTableCreateCompanionBuilder,
+      $$PhotoEvidenceTableUpdateCompanionBuilder,
+      (PhotoEvidenceRow, $$PhotoEvidenceTableReferences),
+      PhotoEvidenceRow,
+      PrefetchHooks Function({bool assetId})
+    >;
+typedef $$CourseProfilesTableCreateCompanionBuilder =
+    CourseProfilesCompanion Function({
+      required String classId,
+      required String courseCode,
+      required String title,
+      required String component,
+      Value<String?> faculty,
+      Value<String?> venue,
+      Value<bool> facultyShared,
+      Value<String?> syllabusRaw,
+      Value<String> modules,
+      Value<String> learnedTerms,
+      required DateTime updatedAt,
+      Value<int> version,
+      Value<int> rowid,
+    });
+typedef $$CourseProfilesTableUpdateCompanionBuilder =
+    CourseProfilesCompanion Function({
+      Value<String> classId,
+      Value<String> courseCode,
+      Value<String> title,
+      Value<String> component,
+      Value<String?> faculty,
+      Value<String?> venue,
+      Value<bool> facultyShared,
+      Value<String?> syllabusRaw,
+      Value<String> modules,
+      Value<String> learnedTerms,
+      Value<DateTime> updatedAt,
+      Value<int> version,
+      Value<int> rowid,
+    });
+
+final class $$CourseProfilesTableReferences
+    extends BaseReferences<_$AppDatabase, $CourseProfilesTable, CourseProfile> {
+  $$CourseProfilesTableReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static $ClassSectionsTable _classIdTable(_$AppDatabase db) => db.classSections
+      .createAlias('course_profiles__class_id__class_sections__class_id');
+
+  $$ClassSectionsTableProcessedTableManager get classId {
+    final $_column = $_itemColumn<String>('class_id')!;
+
+    final manager = $$ClassSectionsTableTableManager(
+      $_db,
+      $_db.classSections,
+    ).filter((f) => f.classId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_classIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $$CourseProfilesTableFilterComposer
+    extends Composer<_$AppDatabase, $CourseProfilesTable> {
+  $$CourseProfilesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get courseCode => $composableBuilder(
+    column: $table.courseCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get component => $composableBuilder(
+    column: $table.component,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get faculty => $composableBuilder(
+    column: $table.faculty,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get venue => $composableBuilder(
+    column: $table.venue,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<bool> get facultyShared => $composableBuilder(
+    column: $table.facultyShared,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get syllabusRaw => $composableBuilder(
+    column: $table.syllabusRaw,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get modules => $composableBuilder(
+    column: $table.modules,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get learnedTerms => $composableBuilder(
+    column: $table.learnedTerms,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $$ClassSectionsTableFilterComposer get classId {
+    final $$ClassSectionsTableFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableFilterComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CourseProfilesTableOrderingComposer
+    extends Composer<_$AppDatabase, $CourseProfilesTable> {
+  $$CourseProfilesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get courseCode => $composableBuilder(
+    column: $table.courseCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get component => $composableBuilder(
+    column: $table.component,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get faculty => $composableBuilder(
+    column: $table.faculty,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get venue => $composableBuilder(
+    column: $table.venue,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<bool> get facultyShared => $composableBuilder(
+    column: $table.facultyShared,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get syllabusRaw => $composableBuilder(
+    column: $table.syllabusRaw,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get modules => $composableBuilder(
+    column: $table.modules,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get learnedTerms => $composableBuilder(
+    column: $table.learnedTerms,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<DateTime> get updatedAt => $composableBuilder(
+    column: $table.updatedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get version => $composableBuilder(
+    column: $table.version,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $$ClassSectionsTableOrderingComposer get classId {
+    final $$ClassSectionsTableOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableOrderingComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CourseProfilesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $CourseProfilesTable> {
+  $$CourseProfilesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get courseCode => $composableBuilder(
+    column: $table.courseCode,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get component =>
+      $composableBuilder(column: $table.component, builder: (column) => column);
+
+  GeneratedColumn<String> get faculty =>
+      $composableBuilder(column: $table.faculty, builder: (column) => column);
+
+  GeneratedColumn<String> get venue =>
+      $composableBuilder(column: $table.venue, builder: (column) => column);
+
+  GeneratedColumn<bool> get facultyShared => $composableBuilder(
+    column: $table.facultyShared,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get syllabusRaw => $composableBuilder(
+    column: $table.syllabusRaw,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get modules =>
+      $composableBuilder(column: $table.modules, builder: (column) => column);
+
+  GeneratedColumn<String> get learnedTerms => $composableBuilder(
+    column: $table.learnedTerms,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<DateTime> get updatedAt =>
+      $composableBuilder(column: $table.updatedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get version =>
+      $composableBuilder(column: $table.version, builder: (column) => column);
+
+  $$ClassSectionsTableAnnotationComposer get classId {
+    final $$ClassSectionsTableAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.classId,
+      referencedTable: $db.classSections,
+      getReferencedColumn: (t) => t.classId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $$ClassSectionsTableAnnotationComposer(
+            $db: $db,
+            $table: $db.classSections,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $$CourseProfilesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $CourseProfilesTable,
+          CourseProfile,
+          $$CourseProfilesTableFilterComposer,
+          $$CourseProfilesTableOrderingComposer,
+          $$CourseProfilesTableAnnotationComposer,
+          $$CourseProfilesTableCreateCompanionBuilder,
+          $$CourseProfilesTableUpdateCompanionBuilder,
+          (CourseProfile, $$CourseProfilesTableReferences),
+          CourseProfile,
+          PrefetchHooks Function({bool classId})
+        > {
+  $$CourseProfilesTableTableManager(
+    _$AppDatabase db,
+    $CourseProfilesTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CourseProfilesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CourseProfilesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CourseProfilesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> classId = const Value.absent(),
+                Value<String> courseCode = const Value.absent(),
+                Value<String> title = const Value.absent(),
+                Value<String> component = const Value.absent(),
+                Value<String?> faculty = const Value.absent(),
+                Value<String?> venue = const Value.absent(),
+                Value<bool> facultyShared = const Value.absent(),
+                Value<String?> syllabusRaw = const Value.absent(),
+                Value<String> modules = const Value.absent(),
+                Value<String> learnedTerms = const Value.absent(),
+                Value<DateTime> updatedAt = const Value.absent(),
+                Value<int> version = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CourseProfilesCompanion(
+                classId: classId,
+                courseCode: courseCode,
+                title: title,
+                component: component,
+                faculty: faculty,
+                venue: venue,
+                facultyShared: facultyShared,
+                syllabusRaw: syllabusRaw,
+                modules: modules,
+                learnedTerms: learnedTerms,
+                updatedAt: updatedAt,
+                version: version,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String classId,
+                required String courseCode,
+                required String title,
+                required String component,
+                Value<String?> faculty = const Value.absent(),
+                Value<String?> venue = const Value.absent(),
+                Value<bool> facultyShared = const Value.absent(),
+                Value<String?> syllabusRaw = const Value.absent(),
+                Value<String> modules = const Value.absent(),
+                Value<String> learnedTerms = const Value.absent(),
+                required DateTime updatedAt,
+                Value<int> version = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CourseProfilesCompanion.insert(
+                classId: classId,
+                courseCode: courseCode,
+                title: title,
+                component: component,
+                faculty: faculty,
+                venue: venue,
+                facultyShared: facultyShared,
+                syllabusRaw: syllabusRaw,
+                modules: modules,
+                learnedTerms: learnedTerms,
+                updatedAt: updatedAt,
+                version: version,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$CourseProfilesTable, CourseProfile>(table),
+                  $$CourseProfilesTableReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({classId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (classId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.classId,
+                        referencedTable: $$CourseProfilesTableReferences
+                            ._classIdTable(db),
+                        referencedColumn: $$CourseProfilesTableReferences
+                            ._classIdTable(db)
+                            .classId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $$CourseProfilesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $CourseProfilesTable,
+      CourseProfile,
+      $$CourseProfilesTableFilterComposer,
+      $$CourseProfilesTableOrderingComposer,
+      $$CourseProfilesTableAnnotationComposer,
+      $$CourseProfilesTableCreateCompanionBuilder,
+      $$CourseProfilesTableUpdateCompanionBuilder,
+      (CourseProfile, $$CourseProfilesTableReferences),
+      CourseProfile,
+      PrefetchHooks Function({bool classId})
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -16477,4 +20976,8 @@ class $AppDatabaseManager {
       $$ClassKeywordsTableTableManager(_db, _db.classKeywords);
   $$AcademicDaysTableTableManager get academicDays =>
       $$AcademicDaysTableTableManager(_db, _db.academicDays);
+  $$PhotoEvidenceTableTableManager get photoEvidence =>
+      $$PhotoEvidenceTableTableManager(_db, _db.photoEvidence);
+  $$CourseProfilesTableTableManager get courseProfiles =>
+      $$CourseProfilesTableTableManager(_db, _db.courseProfiles);
 }

@@ -125,7 +125,8 @@ void main() {
       () async {
         final done = await run(scanner.fullScan());
         expect(done.phase, ScanPhase.done);
-        expect((done.autoFiled, done.inbox, done.pending), (0, 2, 1));
+        // 'near' (early grace, no text) has P(study) < 0.35: ignored (restorable).
+        expect((done.autoFiled, done.inbox, done.pending), (0, 1, 1));
 
         final m = await byId();
         expect(m.keys.toSet(), {'inside', 'near', 'shot', 'old'});
@@ -134,16 +135,12 @@ void main() {
         expect(m['inside']!.classId, isNull);
         expect(m['inside']!.suggestedClassId, bcse305l);
         expect(m['inside']!.secondSuggestedClassId, isNull);
-        // R-I: assign_confidence = sigmoid(best - 3), best = 2.5 * 1.0 (time).
-        expect(m['inside']!.assignConfidence, closeTo(0.3775, 0.001));
+        // assign_confidence = top P(course) (time prior only here).
+        expect(m['inside']!.assignConfidence, greaterThan(0.5));
         expect(m['inside']!.assignSource, AssignSource.time);
         expect(m['inside']!.pipelineVersion, IngestionConfig.pipelineVersion);
         expect(m['inside']!.modifiedAt, edited);
-        expect(
-          m['near']!.assignConfidence,
-          closeTo(0.1824, 0.001),
-        ); // sigmoid(1.5 - 3)
-        expect(m['near']!.suggestedClassId, bcse305l);
+        expect(m['near']!.status, MediaStatus.ignored);
         expect(m['shot']!.status, MediaStatus.pending);
         expect(m['shot']!.isScreenshot, isTrue);
         // R-C4: stored as a small `excluded` row tagged with the rule.
@@ -152,6 +149,12 @@ void main() {
         expect(m['old']!.source, MediaSource.camera);
         expect(m['old']!.modifiedAt, edited);
         expect(m['old']!.pipelineVersion, IngestionConfig.pipelineVersion);
+        // Hard excludes get an evidence row too (bucket `excluded`).
+        final ev = (await repo.evidenceOf('old'))!;
+        expect(ev.bucket, 'excluded');
+        expect(ev.source, 'camera');
+        expect(ev.pipelineVersion, IngestionConfig.pipelineVersion);
+        expect(ev.pStudy, isNull);
       },
     );
 
@@ -403,7 +406,7 @@ void main() {
   });
 
   group('phase 2 (quality, R-E)', () {
-    test('verdicts: ignored (R-E1, R-E3), blurry tag (R-E2), ok', () async {
+    test('verdicts: tags only (blurry, dark), never ignored by quality', () async {
       final t = istAt(12, 14, 8, 20);
       gallery.assets.addAll([
         camera('flat', t.add(const Duration(seconds: 1))),
@@ -416,28 +419,32 @@ void main() {
         ..['soft'] = checkerPng(127, 129);
       await run(scanner.fullScan());
       final m = await byId();
-      expect(m['flat']!.status, MediaStatus.ignored);
-      expect(m['flat']!.tags, contains('R-E1'));
-      expect(m['dark']!.status, MediaStatus.ignored);
-      expect(m['dark']!.tags, contains('R-E3'));
-      expect(m['soft']!.status, MediaStatus.inbox);
+      // v12: blurry / dark camera photos are tagged and still read + sorted.
+      expect(m['flat']!.tags, contains('blurry'));
+      expect(m['dark']!.tags, contains('dark'));
+      for (final id in ['flat', 'dark', 'soft']) {
+        expect(m[id]!.tags, isNot(contains('R-E1')), reason: id);
+        expect(m[id]!.tags, isNot(contains('R-E3')), reason: id);
+      }
+      // (identical-looking test images may be marked duplicates of each other)
+      expect(m['soft']!.status, isNot(MediaStatus.ignored));
       expect(m['soft']!.tags, contains('blurry'));
       expect(m['soft']!.blurScore, inInclusiveRange(40, 100));
       expect(m['inside']!.status, MediaStatus.inbox);
       expect(m['inside']!.tags, isEmpty);
       expect(m['inside']!.blurScore, greaterThan(IngestionConfig.blurSoft));
       expect(m['inside']!.phash, hasLength(16));
-      // The suggestion survives for a later rescue.
-      expect(m['flat']!.suggestedClassId, bcse305l);
       expect(m['flat']!.classId, isNull);
       // Excluded rows are never fetched.
       expect(m['old']!.blurScore, isNull);
       expect(gallery.thumbBatches.expand((b) => b), isNot(contains('old')));
 
-      final ev = (await events('flat')).last;
+      final ev = (await events('flat')).firstWhere(
+        (e) => (jsonDecode(e.signalsJson!) as Map)['stage'] == 'quality',
+      );
       expect(ev.source, AssignSource.rule);
       final sig = jsonDecode(ev.signalsJson!) as Map<String, dynamic>;
-      expect(sig['rule'], 'R-E1');
+      expect(sig['blurry'], isTrue);
       expect(sig['pipeline'], IngestionConfig.pipelineVersion);
       expect(sig['blur'], 0.0);
     });
@@ -474,17 +481,17 @@ void main() {
 
     test('is resumable: only rows without a score are processed', () async {
       await run(scanner.fullScan());
-      await (db.update(db.mediaItems)..where((m) => m.assetId.equals('near')))
+      await (db.update(db.mediaItems)..where((m) => m.assetId.equals('shot')))
           .write(const MediaItemsCompanion(blurScore: Value(null)));
       await (db.update(db.mediaItems)..where((m) => m.assetId.equals('inside')))
           .write(const MediaItemsCompanion(blurScore: Value(-1)));
       expect(
         await repo.assetIdsNeedingQuality(IngestionConfig.pipelineVersion),
-        ['near'],
+        ['shot'],
       );
       await run(scanner.fullScan());
       final m = await byId();
-      expect(m['near']!.blurScore, isNotNull);
+      expect(m['shot']!.blurScore, isNotNull);
       expect(m['inside']!.blurScore, -1); // untouched
     });
 
@@ -562,6 +569,12 @@ void main() {
       expect(copy.tags, contains('R-E4'));
       expect(primary.status, MediaStatus.inbox); // primary keeps its status
       expect(primary.duplicateOf, isNull);
+      // The copy's evidence row says `duplicate` (the primary keeps its own).
+      expect((await repo.evidenceOf(copy.assetId))!.bucket, 'duplicate');
+      expect(
+        (await repo.evidenceOf(primary.assetId))!.bucket,
+        isNot('duplicate'),
+      );
       final ev = (await events(copy.assetId)).last;
       expect(jsonDecode(ev.signalsJson!)['rules'], ['R-E4']);
     });
@@ -730,9 +743,10 @@ void main() {
       // Quality was recomputed for the surviving rows.
       expect(m['inside']!.blurScore, isNotNull);
       expect(gallery.thumbBatches, isNotEmpty);
-      // Only the two rows whose decision changed were logged again.
+      // Two rows changed their decision (inside, old); 'near' is reset to the
+      // Inbox by phase 1 and ignored again by phase 4: two more events.
       final fresh = (await events()).length - eventsBefore;
-      expect(fresh, 2);
+      expect(fresh, 4);
     });
 
     test('legacy sorting_rules_version=2 counts as stale', () async {
@@ -770,11 +784,12 @@ void main() {
         expect(done.phase, ScanPhase.done);
 
         final m = await byId();
-        for (final id in ['inside', 'near']) {
-          expect(m[id]!.status, MediaStatus.inbox, reason: id);
-          expect(m[id]!.classId, isNull, reason: id);
-          expect(m[id]!.suggestedClassId, isNull, reason: id);
-        }
+        expect(m['inside']!.status, MediaStatus.inbox);
+        expect(m['inside']!.classId, isNull);
+        expect(m['inside']!.suggestedClassId, isNull);
+        // 'near' was ignored (P(study) < 0.35) before the re-import, so it
+        // has nothing to rescue and waits like any content-only photo.
+        expect(m['near']!.status, MediaStatus.pending);
         final dbg =
             jsonDecode(m['inside']!.assignDebug!) as Map<String, dynamic>;
         expect(dbg['rules'], contains('N-reimport'));
@@ -833,7 +848,8 @@ void main() {
           expect(sig['pipeline'], IngestionConfig.pipelineVersion);
           expect(sig['source'], isNotNull);
           expect(sig['rules'], isNotEmpty);
-          expect(sig['stage'], 'metadata');
+          // Phase 1 logs 'metadata'; phase 4 logs 'content' when it moves one.
+          expect(sig['stage'], anyOf('metadata', 'content'));
         }
         final inside = evs.firstWhere((e) => e.assetId == 'inside');
         expect(inside.source, AssignSource.time);

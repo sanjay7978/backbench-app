@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 
 import '../../../core/db/app_database.dart';
+import '../../subjects/syllabus/course_profile_store.dart';
 import '../domain/schedule.dart';
 import '../domain/timetable_draft.dart';
 import '../parser/models.dart';
@@ -96,6 +97,10 @@ class TimetableRepository {
       }
       final classIds = {for (final r in byCode.values) r.classId};
 
+      // Course profiles of the old import, by course code: a re-import keeps
+      // the syllabus of a course whose code is unchanged.
+      final previousProfiles = await profilesByCode(_db, semesterId);
+
       // Sessions go first: the old rows are replaced wholesale.
       await (_db.delete(
         _db.sessions,
@@ -142,6 +147,14 @@ class TimetableRepository {
                 c.semesterId.equals(semesterId) & c.code.isNotIn(byCode.keys),
           ))
           .go();
+
+      // Course profiles (venue, faculty, syllabus) for every class.
+      await rebuildCourseProfiles(
+        _db,
+        semesterId,
+        now: _now(),
+        previous: previousProfiles,
+      );
 
       // 4. Insert the new sessions.
       for (final s in draft.sessions) {

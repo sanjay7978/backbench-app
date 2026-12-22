@@ -86,6 +86,14 @@ class AcademicKeywords {
   Set<String> specificFound(Iterable<String> words) =>
       words.toSet().intersection(titleWords);
 
+  /// Feature `specific_title_hits`: specific title words plus full title
+  /// phrases found in [text].
+  int specificHits(NormalizedText text) {
+    final joined = ' ${text.joinedWords} ';
+    return specificFound(text.wordsNoPunct).length +
+        titlePhrases.where((p) => joined.contains(' $p ')).length;
+  }
+
   /// R-F9 (new 2026-12-16): does the text carry academic evidence? A course
   /// code in the timetable, >= 2 distinct academic keywords, 1 specific
   /// title word, or a full course-title phrase. (The doc-type

@@ -4,7 +4,9 @@ import 'dart:io';
 
 import 'package:backbench/features/ingestion/content/content_analyzer.dart';
 import 'package:backbench/features/ingestion/decide/class_scoring.dart';
+import 'package:backbench/features/ingestion/decide/course_match.dart';
 import 'package:backbench/features/ingestion/decide/keyword_profile.dart';
+import 'package:backbench/features/subjects/syllabus/course_profile_store.dart';
 import 'package:backbench/features/ingestion/decide/sorting_pipeline.dart';
 import 'package:backbench/features/ingestion/rules/source_rules.dart';
 import 'package:backbench/features/timetable/domain/schedule.dart';
@@ -32,6 +34,7 @@ class DecideFix {
             title: c.title,
             faculty: c.faculty,
             slots: c.slots,
+            venue: c.venue,
           ),
       ],
       buildClassSlots(sessions: r.sessions, courses: r.courses),
@@ -41,13 +44,19 @@ class DecideFix {
 
   String id(String code) => idByCode[code]!;
 
-  SortContext ctx({Map<String, KeywordProfile> profiles = const {}}) =>
-      SortContext(
-        classes: classes,
-        slots: slots,
-        profiles: profiles,
-        now: testNow,
-      );
+  SortContext ctx({
+    Map<String, KeywordProfile> profiles = const {},
+    Map<String, CourseProfileData> extra = const {},
+  }) => SortContext(
+    classes: classes,
+    slots: slots,
+    profiles: {
+      for (final e in profiles.entries)
+        e.key: CourseProfileData(learned: learnedFrom(e.value)),
+      ...extra,
+    },
+    now: testNow,
+  );
 }
 
 ImageLabelResult lbl(String name, double conf) => ImageLabelResult(name, conf);

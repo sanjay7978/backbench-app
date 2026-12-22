@@ -5,8 +5,17 @@ import '../content/text_normalizer.dart';
 import '../ingestion_config.dart';
 import '../rules/source_rules.dart';
 
+/// Tag of a chat screenshot that names a course: maybe an announcement (S8).
+const announcementCandidate = 'announcement_candidate';
+
 /// Tags this module owns (the pipeline replaces them on every run).
-const docTags = {'has_date', 'has_marks', 'handwritten', 'ambiguous_lp'};
+const docTags = {
+  'has_date',
+  'has_marks',
+  'handwritten',
+  'ambiguous_lp',
+  announcementCandidate,
+};
 
 class DocResult {
   const DocResult(this.docType, this.rule, this.tags);

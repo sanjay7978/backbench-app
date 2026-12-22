@@ -2,7 +2,8 @@
 //
 // A profile is the bag of words of the OCR text of the items the user (or a
 // confident auto-filing) put in a class. It is stored in `class_keywords`
-// (term, weight, n_items) and compared with a new item by TF-IDF cosine.
+// (term, weight, n_items); since v14 its top terms are copied into the class's
+// course profile and matched by BM25 (course_match.dart).
 
 import 'dart:math' as math;
 
@@ -63,81 +64,4 @@ KeywordProfile buildProfile(Iterable<String> normalisedTexts) {
     }, n);
   }
   return KeywordProfile(terms, n);
-}
-
-/// All classes' profiles with IDF, so a new text can be scored against
-/// each (R-H7). Each class counts as one document for IDF.
-class KeywordModel {
-  KeywordModel._(this._vectors, this._counts, this._idf);
-
-  final Map<String, Map<String, double>> _vectors; // classId -> tf*idf
-  final Map<String, int> _counts; // classId -> n items
-  final Map<String, double> _idf;
-
-  /// [titles]: classId -> course title; its words seed each profile with
-  /// weight 1 (R-H7 "title tokens"). The n/5 cap uses real items only.
-  factory KeywordModel.build(
-    Map<String, KeywordProfile> profiles,
-    Map<String, String> titles,
-  ) {
-    final seeded = <String, Map<String, double>>{};
-    final ids = {...profiles.keys, ...titles.keys};
-    for (final id in ids) {
-      final m = <String, double>{...?profiles[id]?.terms};
-      for (final w in tokenizeKeywords((titles[id] ?? '').toUpperCase()).keys) {
-        m[w] = (m[w] ?? 0) + 1;
-      }
-      seeded[id] = m;
-    }
-    final df = <String, int>{};
-    for (final m in seeded.values) {
-      for (final w in m.keys) {
-        df[w] = (df[w] ?? 0) + 1;
-      }
-    }
-    final nDocs = seeded.length;
-    final idf = {
-      for (final e in df.entries)
-        e.key: math.log((1 + nDocs) / (1 + e.value)) + 1,
-    };
-    return KeywordModel._(
-      {
-        for (final e in seeded.entries)
-          e.key: {
-            for (final t in e.value.entries) t.key: t.value * idf[t.key]!,
-          },
-      },
-      {for (final id in ids) id: profiles[id]?.n ?? 0},
-      idf,
-    );
-  }
-
-  /// R-H7: cosine(TF-IDF(text), profile) * min(1, n / 5) for every class.
-  Map<String, double> scores(String upperText) {
-    final tf = tokenizeKeywords(upperText);
-    if (tf.isEmpty) return {for (final id in _vectors.keys) id: 0};
-    final q = <String, double>{
-      for (final e in tf.entries)
-        e.key: (1 + math.log(e.value)) * (_idf[e.key] ?? 1),
-    };
-    final qNorm = math.sqrt(q.values.fold(0.0, (a, b) => a + b * b));
-    final out = <String, double>{};
-    _vectors.forEach((id, v) {
-      var dot = 0.0, vn = 0.0;
-      for (final w in v.values) {
-        vn += w * w;
-      }
-      q.forEach((t, w) {
-        final p = v[t];
-        if (p != null) dot += w * p;
-      });
-      final cos = (qNorm == 0 || vn == 0) ? 0.0 : dot / (qNorm * math.sqrt(vn));
-      final cap = math.min(
-        1.0,
-        (_counts[id] ?? 0) / IngestionConfig.profileFullItems,
-      );
-      out[id] = cos * cap;
-    });
-    return out;
-  }
 }

@@ -3,7 +3,7 @@
 // Phase 1 (metadata only, seconds): A -> B source -> C excludes -> D time
 // candidates for every asset; every asset gets a row, so a rescan can skip
 // unchanged ones (R-C7). Phase 2 (pixels, background): R-E quality on 512 px
-// thumbnails in batches of 25, newest first, then R-E4/R-E5 duplicates.
+// thumbnails in batches of 25, newest first, and the duplicate check (R-E4/R-E5) after phase 3.
 // Phase 3 (M3a, "Reading photos"): OCR + image labels + faces for rows that
 // survived C and E (R-O2), batches of 10, newest first, stored for M3b.
 // Pure orchestration: all gallery access goes through [GallerySource].
@@ -21,15 +21,19 @@ import '../../core/db/app_database.dart';
 import '../../core/db/app_kv.dart';
 import '../../core/db/enums.dart';
 import '../../core/time/ist.dart';
+import '../subjects/syllabus/course_profile_store.dart';
 import '../timetable/data/timetable_repository.dart';
 import '../timetable/domain/schedule.dart';
 import 'content/content_analyzer.dart';
 import 'content/text_normalizer.dart';
 import 'content/visual_hint.dart';
 import 'decide/class_scoring.dart';
+import 'decide/course_match.dart';
 import 'decide/doc_type.dart';
+import 'decide/fusion.dart' show PhotoBucket;
 import 'decide/sorting_pipeline.dart';
 import 'gallery/gallery_source.dart';
+import 'evidence_rows.dart';
 import 'ingestion_config.dart';
 import 'ingestion_repository.dart';
 import 'model/gallery_asset.dart';
@@ -209,6 +213,14 @@ class Scanner {
     final exceptions = await db.select(db.sessionExceptions).get();
     final slots = t.classSlots();
     final titleByCode = {for (final c in t.courses) c.code: c.title};
+    await ensureCourseProfiles(db, t.semester.id, now: _now());
+    final profileRows = {
+      for (final p in await db.select(db.courseProfiles).get()) p.classId: p,
+    };
+    final shared = facultyShared([
+      for (final c in t.classSections)
+        (classId: c.classId, courseCode: c.courseCode, faculty: c.faculty),
+    ]);
     final classes = [
       for (final c in t.classSections)
         ClassInfo(
@@ -217,6 +229,10 @@ class Scanner {
           title: titleByCode[c.courseCode] ?? c.courseCode,
           faculty: c.faculty,
           slots: c.slots,
+          venue: c.venue,
+          facultyShared:
+              profileRows[c.classId]?.facultyShared ??
+              shared.contains(c.classId),
         ),
     ];
     final periodSpans = [
@@ -246,6 +262,11 @@ class Scanner {
       for (final c in classes)
         'class=${c.classId}|${c.courseCode}|${c.title}|${c.faculty}|'
             '${c.slots.join('+')}',
+      // Saving or editing a syllabus changes this, so the next scan re-sorts
+      // (learned words are left out: they change with every scan).
+      for (final c in classes)
+        if (profileRows[c.classId] != null)
+          'profile=${profileFingerprint(profileRows[c.classId]!)}',
       for (final s in slots)
         'slot=${s.classId}|${s.weekday}|${s.startMin}|${s.endMin}|${s.kind}',
       for (final p in periodSpans)
@@ -266,6 +287,11 @@ class Scanner {
       overrides: overrideSpecs,
       exceptions: cancelled,
       neverScan: neverScan,
+      holidays: [
+        for (final p in periodSpans)
+          if (p.kind == PeriodKind.holiday && p.scope == PeriodScope.academic)
+            p.range,
+      ],
       fullAfter: fullAfter,
       hash: _fnv1a(parts.join('\n')),
     );
@@ -361,7 +387,9 @@ class Scanner {
     await _kv.setString(kvScanContextHash, ctx.hash);
     await _kv.setDateTime(kvLastScanRunAt, _now());
 
-    // ---- Phase 2: quality + duplicates (slow, resumable) ----
+    // A pass that stopped before the duplicate check leaves this flag set.
+    final dupWasPending = await _kv.getString(kvDupCheckPending) == '1';
+    // ---- Phase 2: quality (slow, resumable) ----
     // "Found N likely class photos" is already known (inbox); the UI shows
     // it next to the quality progress.
     await for (final q in _qualityPass()) {
@@ -385,6 +413,8 @@ class Scanner {
         pending: pending,
       );
     }
+    // ---- Duplicates: after reading, before sorting (R-E4, R-E5, S9) ----
+    await _duplicatePass(dupWasPending);
     // ---- Phase 4: sorting (F, D2, H, I, J) ----
     var sortedAny = false;
     await for (final r in _sortingPass(ctx)) {
@@ -442,7 +472,8 @@ class Scanner {
       slots: ctx.slots,
       cancelled: ctx.exceptions,
       overrides: ctx.overrides,
-      profiles: await repo.loadKeywordProfiles(),
+      holidays: ctx.holidays,
+      profiles: await _courseProfiles(ctx.classes),
       now: _now(),
     );
     var done = 0;
@@ -487,6 +518,29 @@ class Scanner {
     }
   }
 
+  /// What the sorter knows about each class besides its timetable row: the
+  /// syllabus modules and learned words of its course profile. A class with
+  /// no profile row yet (timetable not re-imported since schema 8) falls back
+  /// to the words in `class_keywords`.
+  Future<Map<String, CourseProfileData>> _courseProfiles(
+    List<ClassInfo> classes,
+  ) async {
+    final rows = {
+      for (final p in await db.select(db.courseProfiles).get()) p.classId: p,
+    };
+    final kw = await repo.loadKeywordProfiles();
+    return {
+      for (final c in classes)
+        c.classId: rows[c.classId] != null
+            ? profileData(rows[c.classId]!)
+            : CourseProfileData(
+                learned: kw[c.classId] == null
+                    ? const {}
+                    : learnedFrom(kw[c.classId]!),
+              ),
+    };
+  }
+
   SortItem _sortItem(MediaItem r) {
     final locked =
         r.userCorrected ||
@@ -506,13 +560,24 @@ class Scanner {
       } catch (_) {}
     }
     double? tallest;
+    String? header, footer;
     if (r.ocrBlocks != null && (r.height ?? 0) > 0) {
       try {
+        final zoneBlocks = <({String text, double top, double bottom})>[];
         for (final b in jsonDecode(r.ocrBlocks!) as List) {
           final h = ((b as Map)['b'] as num) - (b['tp'] as num);
           final ratio = h.abs() / r.height!;
           if (tallest == null || ratio > tallest) tallest = ratio;
+          zoneBlocks.add((
+            text: '${b['t']}',
+            top: (b['tp'] as num).toDouble(),
+            bottom: (b['b'] as num).toDouble(),
+          ));
         }
+        // Header / footer strips of the image (S5 zones).
+        final z = zoneTexts(zoneBlocks, r.height!.toDouble());
+        header = z.header;
+        footer = z.footer;
       } catch (_) {}
     }
     final rules = _decodeMap(r.assignDebug)['rules'];
@@ -527,11 +592,19 @@ class Scanner {
       width: r.width,
       height: r.height,
       tallestBlockRatio: tallest,
+      headerText: header,
+      footerText: footer,
       tags: r.tags,
       keepInInbox: rules is List && rules.contains('N-reimport'),
       locked: locked,
       lockedClassId: locked ? r.classId : null,
       lockedByUser: r.userCorrected || r.status == MediaStatus.user,
+      blur: r.blurScore,
+      // Brightness is only kept in assign_debug (JSON number: int or double).
+      brightness:
+          ((_decodeMap(r.assignDebug)['quality'] as Map?)?['brightness']
+                  as num?)
+              ?.toDouble(),
     );
   }
 
@@ -559,7 +632,17 @@ class Scanner {
         r.secondSuggestedClassId != second ||
         r.docType != o.docType ||
         !_sameTags(r.tags, tags);
-    if (!force && !changed) return;
+    final evidence = evidenceFromOutcome(
+      o,
+      pipelineVersion: IngestionConfig.pipelineVersion,
+      at: _now(),
+    );
+    if (!force && !changed) {
+      // The decision stands, but the evidence (session key, scores) is
+      // refreshed so it always matches the latest day-level view.
+      await repo.replaceEvidence(evidence);
+      return;
+    }
 
     final prevRules = prevDbg['rules'];
     final rules = <String>{
@@ -582,6 +665,7 @@ class Scanner {
       tags: tags,
       assignDebugJson: json,
       links: d.links,
+      evidence: evidence,
     );
     // Section Q: log every change of class, status or suggestions (never
     // user rows). The signals of an unchanged decision are in assign_debug.
@@ -652,6 +736,7 @@ class Scanner {
               if (path != null) {
                 final c = await a.analyze(path);
                 await _storeContent(id, c);
+                _dupAffected.add(id);
                 ok++;
                 bN++;
                 bDown += down;
@@ -684,6 +769,9 @@ class Scanner {
           );
         }
         bDown = bDec = bLab = bOcr = bFace = bN = 0;
+        if (_dupAffected.isNotEmpty) {
+          await _kv.setString(kvDupCheckPending, '1');
+        }
         yield (done, ids.length);
         // ML Kit runs natively; still give the UI a turn between batches.
         await Future<void>.delayed(Duration.zero);
@@ -745,17 +833,15 @@ class Scanner {
   /// R-E for stored rows that lack a score, newest first, [qualityBatchSize]
   /// at a time. Yields (done, total) after each batch; cancelling the stream
   /// stops between batches and loses nothing (each batch is saved before the
-  /// next). Ends with the duplicate pass (R-E4/R-E5).
+  /// next). The duplicate pass runs after phase 3 (it needs the text).
   Stream<(int, int)> _qualityPass() async* {
-    final pendingDup = await _kv.getString(kvDupCheckPending) == '1';
     final ids = await repo.assetIdsNeedingQuality(
       IngestionConfig.pipelineVersion,
     );
-    if (ids.isEmpty && !pendingDup) return;
+    if (ids.isEmpty) return;
     final sw = Stopwatch()..start();
     var fetchMs = 0, analyseMs = 0;
     var done = 0;
-    final analysed = <String>{};
     yield (0, ids.length);
     for (var i = 0; i < ids.length; i += qualityBatchSize) {
       final batch = ids.skip(i).take(qualityBatchSize).toList();
@@ -780,7 +866,7 @@ class Scanner {
       }
       if (out.isNotEmpty) await _kv.setString(kvDupCheckPending, '1');
       await _applyQuality(out);
-      analysed.addAll(out.keys);
+      _dupAffected.addAll(out.keys);
       done += batch.length;
       yield (done, ids.length);
     }
@@ -792,22 +878,11 @@ class Scanner {
         'thumbnail fetch $fetchMs ms, analysis $analyseMs ms)',
       );
     }
-    if (analysed.isNotEmpty || pendingDup) {
-      final sw2 = Stopwatch()..start();
-      // After an interrupted run we cannot tell which rows are new: check all.
-      final n = await _markDuplicates(pendingDup ? null : analysed);
-      await _kv.setString(kvDupCheckPending, '0');
-      if (kDebugMode) {
-        debugPrint(
-          'Scan phase 2 (duplicates): $n copies in ${sw2.elapsedMilliseconds} ms',
-        );
-      }
-    }
   }
 
-  /// Stores blur score + hash for each analysed row and applies the R-E1..E3
-  /// verdict: ignored (R-E1/R-E3, TODO(M3): keep when OCR finds >= 30 chars)
-  /// or tag `blurry` (R-E2). The numbers also go into `assign_debug`.
+  /// Stores blur score + hash for each analysed row and tags blurry / dark
+  /// camera photos (they are still read and sorted). The numbers also go into
+  /// `assign_debug`.
   Future<void> _applyQuality(Map<String, QualityResult> results) async {
     if (results.isEmpty) return;
     await repo.inTransaction(() async {
@@ -832,34 +907,31 @@ class Scanner {
               row.source == MediaSource.camera ||
               row.source == MediaSource.inApp,
         );
+        // Quality only tags the photo now; the fusion step weighs it.
+        // (R-E1/R-E3 tags of older pipeline versions are dropped too.)
         final tags = [
           for (final t in row.tags)
-            if (t != 'blurry' && !qualityIgnoreTags.contains(t)) t,
-          if (v.isBlurry) 'blurry',
-          if (v.isIgnored) v.rule!,
+            if (t != 'blurry' && t != 'dark' && t != 'R-E1' && t != 'R-E3') t,
+          if (v.blurry) 'blurry',
+          if (v.dark) 'dark',
         ];
         final debug = _decodeMap(row.assignDebug)
           ..['quality'] = {
             'blur': q.blurScore,
             'brightness': q.brightness,
-            'rule': v.rule,
+            'blurry': v.blurry,
+            'dark': v.dark,
           };
         final wasBlurry = row.tags.contains('blurry');
+        final wasDark = row.tags.contains('dark');
         await repo.updateRow(
           e.key,
           base.copyWith(
             tags: Value(tags),
             assignDebug: Value(jsonEncode(debug)),
-            status: v.isIgnored ? const Value(MediaStatus.ignored) : null,
-            classId: v.isIgnored ? const Value(null) : null,
-            // Keep the guess so Settings -> Ignored photos can rescue it.
-            suggestedClassId: v.isIgnored
-                ? Value(row.classId ?? row.suggestedClassId)
-                : null,
-            secondSuggestedClassId: v.isIgnored ? const Value(null) : null,
           ),
         );
-        if (v.isIgnored || (v.isBlurry && !wasBlurry)) {
+        if ((v.blurry && !wasBlurry) || (v.dark && !wasDark)) {
           await repo.logEvent(
             assetId: e.key,
             fromClassId: row.classId,
@@ -869,15 +941,34 @@ class Scanner {
               'stage': 'quality',
               'pipeline': IngestionConfig.pipelineVersion,
               'source': row.source.name,
-              'rule': v.rule,
               'blur': q.blurScore,
               'brightness': q.brightness,
-              'outcome': v.outcome.name,
+              'blurry': v.blurry,
+              'dark': v.dark,
             }),
           );
         }
       }
     });
+  }
+
+  /// Rows whose quality or text arrived in this run: the duplicate pass
+  /// looks at them and whatever they could match.
+  final _dupAffected = <String>{};
+
+  /// Phase 3b: R-E4/R-E5 once the text is known (docs/pipeline.md S9). After
+  /// an interrupted run we cannot tell which rows are new: check all.
+  Future<void> _duplicatePass(bool wasPending) async {
+    if (_dupAffected.isEmpty && !wasPending) return;
+    final sw = Stopwatch()..start();
+    final n = await _markDuplicates(wasPending ? null : {..._dupAffected});
+    _dupAffected.clear();
+    await _kv.setString(kvDupCheckPending, '0');
+    if (kDebugMode) {
+      debugPrint(
+        'Scan phase 3 (duplicates): $n copies in ${sw.elapsedMilliseconds} ms',
+      );
+    }
   }
 
   /// R-E4/R-E5 over [affected] rows (null = all) and whatever they could
@@ -942,6 +1033,11 @@ class Scanner {
           takenAt: byId[id]!.takenAt,
           phash: byId[id]!.phash,
           blurScore: byId[id]!.blurScore,
+          width: byId[id]!.width,
+          height: byId[id]!.height,
+          // Unread photos are not candidates. Without an analyser nothing is
+          // ever read, so the image alone decides (empty text).
+          text: byId[id]!.ocrText ?? (analyzer == null ? '' : null),
         ),
     ];
     if (items.length < 2) return 0;
@@ -986,6 +1082,17 @@ class Scanner {
               'primary': primary,
               'previousStatus': row.status.name,
             }),
+          );
+          await repo.markEvidenceDuplicate(
+            id,
+            evidenceWithoutScores(
+              assetId: id,
+              source: IngestSource.fromMediaSource(row.source),
+              hasTime: row.takenAt != null,
+              bucket: PhotoBucket.duplicate,
+              pipelineVersion: IngestionConfig.pipelineVersion,
+              at: _now(),
+            ),
           );
           repoint[id] = primary;
           marked++;
@@ -1035,10 +1142,8 @@ class Scanner {
             prev.modifiedAt == null ||
             isUnchanged(prev.modifiedAt, a.modifiedAt));
     if (pixelSame) {
-      // Quality verdicts of an unchanged image stand (R-E).
-      if (prev.status == MediaStatus.duplicate ||
-          (prev.status == MediaStatus.ignored &&
-              prev.tags.any(qualityIgnoreTags.contains))) {
+      // Duplicate verdicts of an unchanged image stand (R-E4/R-E5).
+      if (prev.status == MediaStatus.duplicate) {
         touched.add(a.id);
         return prev.status;
       }
@@ -1077,6 +1182,19 @@ class Scanner {
             : const Value<String?>(null),
       ),
     );
+    // Hard excludes get an evidence row too (bucket `excluded`).
+    if (d.status == MediaStatus.excluded && !(prev?.userCorrected ?? false)) {
+      await repo.replaceEvidence(
+        evidenceWithoutScores(
+          assetId: a.id,
+          source: d.source,
+          hasTime: true,
+          bucket: PhotoBucket.excluded,
+          pipelineVersion: version,
+          at: _now(),
+        ),
+      );
+    }
     // Log new rows and changed decisions only (a rescan stays silent).
     final changed =
         prev == null ||
@@ -1128,6 +1246,7 @@ class Scanner {
     if (q != null) debug['quality'] = q;
     final carried = [
       if (pixelSame && (prev?.tags.contains('blurry') ?? false)) 'blurry',
+      if (pixelSame && (prev?.tags.contains('dark') ?? false)) 'dark',
     ];
 
     final ex = evaluateExcludes(
@@ -1154,7 +1273,12 @@ class Scanner {
     // R-B9: only camera photos use time on its own. Screenshots keep the
     // weak R-D7 bonus in the debug data for M3's scorer.
     final trust = timeTrustOf(det.source);
-    final cands = trust == TimeTrust.none
+    // Academic holidays: no class, so no timetable prior (the photo is still
+    // read and sorted by its content).
+    final onHoliday = ctx.holidays.any(
+      (h) => h.contains(tz.TZDateTime.from(a.createdAt, ist)),
+    );
+    final cands = trust == TimeTrust.none || onHoliday
         ? const <TimeCandidate>[]
         : timeCandidates(
             a.createdAt,
@@ -1303,6 +1427,7 @@ class _Context {
     required this.overrides,
     required this.exceptions,
     required this.neverScan,
+    required this.holidays,
     required this.fullAfter,
     required this.hash,
   });
@@ -1314,6 +1439,9 @@ class _Context {
   final List<SlotOverrideSpec> overrides;
   final List<CancelledSession> exceptions;
   final List<String> neverScan;
+
+  /// Academic-calendar holidays: no timetable prior on these days.
+  final List<DateRange> holidays;
   final DateTime fullAfter;
   final String hash;
 }

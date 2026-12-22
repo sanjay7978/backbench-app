@@ -58,7 +58,6 @@ void main() {
         item('3'),
       ]);
       expect(d.likelyAbsent, isTrue);
-      expect(gateFor(item('3'), d).rule, 'R-D2.5');
     });
 
     test('not absent when one passes, or fewer than 3 / 2 personal', () {
@@ -100,22 +99,13 @@ void main() {
         item('3'),
         item('4', window: 'b@540'),
       ]);
+      // Only the window with 2 passing photos is confirmed.
       expect(d.confirmedWindows, {'a@480'});
-      expect(
-        gateFor(item('3'), d),
-        isA<GateResult>()
-            .having((g) => g.allowed, 'allowed', true)
-            .having((g) => g.rule, 'rule', 'R-D2.8'),
-      );
-      expect(gateFor(item('4', window: 'b@540'), d).allowed, isFalse);
     });
 
-    test('one passing photo is not a cluster; personal photos never pass', () {
+    test('one passing photo is not a cluster', () {
       final d = evaluateDay([item('1', passes: true), item('2')]);
       expect(d.confirmedWindows, isEmpty);
-      expect(gateFor(item('2'), d).allowed, isFalse);
-      final c = evaluateDay([item('1', passes: true), item('2', passes: true)]);
-      expect(gateFor(item('3', personal: true), c).allowed, isFalse);
     });
   });
 }

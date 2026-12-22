@@ -60,6 +60,7 @@ void main() {
           takenAt: t,
           phash: 'f0f0f0f0f0f0f0f0',
           blurScore: 210,
+          text: 'Agile process models and the software life cycle',
         ),
         DupItem(
           id: 'p2',
@@ -67,6 +68,7 @@ void main() {
           takenAt: t.add(const Duration(seconds: 5)),
           phash: 'f0f0f0f0f0f0f0f0',
           blurScore: 180,
+          text: 'Agile process models and the software life cycle',
         ),
       ]);
       expect(g.single.primaryId, 'p1');
@@ -92,21 +94,19 @@ void main() {
     });
   });
 
-  test(
-    'P17 (holiday part) camera Mon 08:20 on a holiday -> excluded (R-D2.3)',
-    () {
-      final a = asset(at: istTime(14, 8, 20));
-      final holiday = [
-        PeriodSpan(
-          DateRange(DateTime(2026, 12, 14), DateTime(2026, 12, 14)),
-          kind: PeriodKind.holiday,
-        ),
-      ];
-      final d = evaluateExcludes(a, IngestSource.camera, periods: holiday);
-      expect(d.excluded, isTrue);
-      expect(d.rule, 'R-D2.3');
-    },
-  );
+  test('P17 (holiday part) camera Mon 08:20 on a calendar holiday -> kept (v12), no time prior', () {
+    final a = asset(at: istTime(14, 8, 20));
+    final holiday = [
+      PeriodSpan(
+        DateRange(DateTime(2026, 12, 14), DateTime(2026, 12, 14)),
+        kind: PeriodKind.holiday,
+      ),
+    ];
+    // Pipeline v12: an academic-calendar holiday no longer excludes the
+    // photo; SortContext.holidays switches the timetable prior off instead.
+    final d = evaluateExcludes(a, IngestSource.camera, periods: holiday);
+    expect(d.excluded, isFalse);
+  });
 
   test('P21 cancelled session instance is not a time candidate (R-D2.6)', () {
     final cancelled = [

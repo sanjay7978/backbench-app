@@ -11,6 +11,7 @@ import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
 import 'package:backbench/features/ingestion/model/gallery_asset.dart';
 import 'package:backbench/features/ingestion/scanner.dart';
+import 'package:backbench/features/subjects/syllabus/course_profile_store.dart';
 import 'package:backbench/features/timetable/data/timetable_repository.dart';
 import 'package:backbench/features/timetable/domain/timetable_draft.dart';
 import 'package:backbench/features/timetable/parser/vtop_parser.dart';
@@ -118,48 +119,63 @@ void main() {
           .where((e) => e.assetId == id)
           .toList();
 
+  test('P1 a board photo in class time is auto-filed (bucket auto) and gets an evidence row', () async {
+    gallery.assets.add(camera('board', istAt(12, 14, 8, 20)));
+    read(
+      'board',
+      content(
+        '',
+        labels: [const ImageLabelResult('Whiteboard', 0.9)],
+        conf: 0.4,
+      ),
+    );
+    await scan();
+    final r = (await byId())['board']!;
+    expect(r.status, MediaStatus.auto);
+    expect(r.classId, idOf['BCSE305L']);
+    expect(r.suggestedClassId, isNull);
+    expect(r.docType, DocType.board);
+    expect(r.assignSource, AssignSource.time);
+    expect(r.assignConfidence, isNotNull);
+    final dbg = jsonDecode(r.assignDebug!) as Map<String, dynamic>;
+    expect(dbg['sorted'], IngestionConfig.pipelineVersion);
+    expect(dbg['rules'], containsAll(['R-B2', 'R-D1', 'auto']));
+    expect(dbg['bucket'], 'auto');
+    // The evidence row is written with the media_items update.
+    final e = (await repo.evidenceOf('board'))!;
+    expect(e.bucket, 'auto');
+    expect(e.pipelineVersion, IngestionConfig.pipelineVersion);
+    expect(e.source, 'camera');
+    expect(e.tau, 1.0);
+    expect(e.inSlot, 1.0);
+    expect(e.slotClassId, idOf['BCSE305L']);
+    expect(e.sceneAcademic, closeTo(0.9, 0.2));
+    expect(e.topClassId, idOf['BCSE305L']);
+    expect(e.topP, greaterThanOrEqualTo(0.8));
+    expect(e.pStudy, greaterThanOrEqualTo(0.85));
+    expect(e.blur, isNotNull);
+    expect(jsonDecode(e.courseProbs!), isNotEmpty);
+    expect(jsonDecode(e.features!)['tau'], 1.0);
+    expect(e.sessionKey, isNotNull);
+    // Section Q: the change is logged with the signal vector.
+    final ev = (await events('board')).last;
+    expect(ev.toClassId, idOf['BCSE305L']);
+    final sig = jsonDecode(ev.signalsJson!) as Map<String, dynamic>;
+    expect(sig['stage'], 'content');
+    expect(sig['scores'], isNotEmpty);
+    expect(sig['pipeline'], IngestionConfig.pipelineVersion);
+  });
+
   test(
-    'P1 a board photo in class time is filed by the R-I4 presence gate',
+    'with no study signal the same photo is ignored (v13 slot guard)',
     () async {
-      gallery.assets.add(camera('board', istAt(12, 14, 8, 20)));
-      read(
-        'board',
-        content(
-          '',
-          labels: [const ImageLabelResult('Whiteboard', 0.9)],
-          conf: 0.4,
-        ),
-      );
+      gallery.assets.add(camera('blank', istAt(12, 14, 8, 20)));
+      read('blank', content(''));
       await scan();
-      final r = (await byId())['board']!;
-      expect(r.status, MediaStatus.auto);
-      expect(r.classId, idOf['BCSE305L']);
-      expect(r.suggestedClassId, isNull);
-      expect(r.docType, DocType.board);
-      expect(r.assignSource, AssignSource.time);
-      expect(r.assignConfidence, isNotNull);
-      final dbg = jsonDecode(r.assignDebug!) as Map<String, dynamic>;
-      expect(dbg['sorted'], IngestionConfig.pipelineVersion);
-      expect(dbg['rules'], containsAll(['R-B2', 'R-D1', 'R-I4']));
-      expect((dbg['gate'] as Map)['rule'], 'R-D2.1');
-      // Section Q: the change is logged with the signal vector.
-      final ev = (await events('board')).last;
-      expect(ev.toClassId, idOf['BCSE305L']);
-      final sig = jsonDecode(ev.signalsJson!) as Map<String, dynamic>;
-      expect(sig['stage'], 'content');
-      expect(sig['scores'], isNotEmpty);
-      expect(sig['pipeline'], IngestionConfig.pipelineVersion);
+      final r = (await byId())['blank']!;
+      expect(r.status, MediaStatus.ignored);
     },
   );
-
-  test('with no study signal the same photo waits in the Inbox with the time suggestion', () async {
-    gallery.assets.add(camera('blank', istAt(12, 14, 8, 20)));
-    read('blank', content(''));
-    await scan();
-    final r = (await byId())['blank']!;
-    expect(r.status, MediaStatus.inbox);
-    expect(r.suggestedClassId, idOf['BCSE305L']);
-  });
 
   test('selfie, food and a meme are ignored (rescuable), a code screenshot is filed', () async {
     gallery.assets.addAll([
@@ -360,5 +376,39 @@ void main() {
     read('c', content('blah'));
     await scan();
     expect((await byId())['c']!.status, MediaStatus.ignored); // R-F4
+  });
+
+  test('P3 saving a syllabus re-sorts old photos on the next scan', () async {
+    gallery.assets.add(screenshot('notes', istAt(12, 15, 21, 0)));
+    read(
+      'notes',
+      content(
+        'Flange sizing, washer selection, gasket types, bolt torque and '
+        'tolerance limits, pressure valves, flow valves and ball valve '
+        'actuation for the exam',
+      ),
+    );
+    await scan();
+    expect((await byId())['notes']!.status, MediaStatus.ignored);
+
+    final text = File('test/fixtures/syllabus_synthetic/sample_theory.txt')
+        .readAsStringSync();
+    await saveSyllabus(
+      db,
+      idOf['BCSE305L']!,
+      text,
+      now: DateTime.utc(2026, 12, 16, 7),
+    );
+    await scanner.incrementalScan().last;
+    final r = (await byId())['notes']!;
+    // Study material now (it was ignored), and the class is the suggestion;
+    // syllabus words alone keep P(study) just under the auto bar.
+    expect(r.status, MediaStatus.inbox);
+    expect(r.suggestedClassId, idOf['BCSE305L']);
+    final e = (await repo.evidenceOf('notes'))!;
+    expect(jsonDecode(e.features!)['phrase_hits'], greaterThanOrEqualTo(2));
+    expect(e.topP, greaterThan(0.8));
+    final probs = jsonDecode(e.courseProbs!) as List;
+    expect((probs.first as Map)['text']['bm25_abs'], greaterThan(0.5));
   });
 }

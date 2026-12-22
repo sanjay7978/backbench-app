@@ -4,6 +4,7 @@ import 'package:drift/drift.dart';
 
 import '../../core/db/app_database.dart';
 import '../../core/db/enums.dart';
+import '../subjects/syllabus/course_profile_store.dart';
 import 'decide/keyword_profile.dart';
 import 'ingestion_config.dart';
 import 'rules/learning_rules.dart';
@@ -713,8 +714,7 @@ class IngestionRepository {
     }
   }
 
-  /// Rows phase 4 has to decide: not user-owned, not excluded/duplicate, not
-  /// ignored by the quality pass, without a `sorted` marker of the current
+  /// Rows phase 4 has to decide: not user-owned, not excluded/duplicate, without a `sorted` marker of the current
   /// pipeline version in `assign_debug`.
   Future<List<MediaItem>> rowsNeedingSorting(int pipelineVersion) async {
     final m = _db.mediaItems;
@@ -741,10 +741,7 @@ class IngestionRepository {
                           .not()),
             ))
             .get();
-    return [
-      for (final r in rows)
-        if (!r.tags.any(qualityIgnoreTags.contains)) r,
-    ];
+    return rows;
   }
 
   /// All sortable rows taken in [fromUtc, toUtc): the day's context for
@@ -765,10 +762,7 @@ class IngestionRepository {
                   ]),
             ))
             .get();
-    return [
-      for (final r in rows)
-        if (!r.tags.any(qualityIgnoreTags.contains)) r,
-    ];
+    return rows;
   }
 
   /// Stores one phase 4 decision (and its R-I2 links). R-00: a row the user
@@ -786,6 +780,7 @@ class IngestionRepository {
     required List<String> tags,
     required String assignDebugJson,
     required List<String> links,
+    PhotoEvidenceCompanion? evidence,
   }) => _db.transaction(() async {
     final row = await (_db.select(
       _db.mediaItems,
@@ -819,8 +814,58 @@ class IngestionRepository {
             mode: InsertMode.insertOrIgnore,
           );
     }
+    if (evidence != null) await replaceEvidence(evidence);
     return true;
   });
+
+  /// Writes the evidence row of a photo, replacing any earlier one so no
+  /// stale value survives. The asset must exist (foreign key).
+  Future<void> replaceEvidence(PhotoEvidenceCompanion row) =>
+      _db.transaction(() async {
+        await (_db.delete(
+          _db.photoEvidence,
+        )..where((e) => e.assetId.equals(row.assetId.value))).go();
+        await _db.into(_db.photoEvidence).insert(row);
+      });
+
+  /// Marks the evidence row of a duplicate (keeps the scores it already has).
+  /// Inserts [fallback] when the photo has no evidence row yet.
+  Future<void> markEvidenceDuplicate(
+    String assetId,
+    PhotoEvidenceCompanion fallback,
+  ) => _db.transaction(() async {
+    final updated =
+        await (_db.update(
+          _db.photoEvidence,
+        )..where((e) => e.assetId.equals(assetId))).write(
+          PhotoEvidenceCompanion(
+            bucket: const Value('duplicate'),
+            updatedAt: fallback.updatedAt,
+          ),
+        );
+    if (updated == 0) await _db.into(_db.photoEvidence).insert(fallback);
+  });
+
+  Future<PhotoEvidenceRow?> evidenceOf(String assetId) => (_db.select(
+    _db.photoEvidence,
+  )..where((e) => e.assetId.equals(assetId))).getSingleOrNull();
+
+  /// Evidence rows of [assetIds] (those that have one), by asset id.
+  Future<Map<String, PhotoEvidenceRow>> evidenceByIds(
+    Iterable<String> assetIds,
+  ) async {
+    final ids = assetIds.toList();
+    final out = <String, PhotoEvidenceRow>{};
+    for (var i = 0; i < ids.length; i += 500) {
+      final rows = await (_db.select(
+        _db.photoEvidence,
+      )..where((e) => e.assetId.isIn(ids.skip(i).take(500)))).get();
+      for (final r in rows) {
+        out[r.assetId] = r;
+      }
+    }
+    return out;
+  }
 
   /// R-I2: the classes a General item is linked to.
   Future<List<String>> linksOf(String assetId) async => [
@@ -863,6 +908,8 @@ class IngestionRepository {
               ))
               .get();
       final p = buildProfile([for (final r in rows) r.textNorm!]);
+      // The sorter reads the learned words from the class's course profile.
+      await writeLearnedTerms(_db, id, p, now: _now());
       await (_db.delete(
         _db.classKeywords,
       )..where((k) => k.classId.equals(id))).go();
@@ -1091,9 +1138,6 @@ LIMIT ?
     _db.mediaItems,
   )..where((m) => m.assetId.equals(assetId))).write(c);
 }
-
-/// Tags the quality pass puts on a row it ignored (see the scanner).
-const qualityIgnoreTags = {'R-E1', 'R-E3'};
 
 /// Tags phase 3 puts on a photo it could not read.
 const readFailTagPrefix = 'read_fail_';

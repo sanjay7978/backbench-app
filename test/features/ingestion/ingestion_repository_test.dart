@@ -238,4 +238,52 @@ void main() {
     await repo.revertSlotOverrides(1, specs, prev);
     expect(await repo.slotOverrideSpecs(1), isEmpty);
   });
+
+  group('photo_evidence', () {
+    PhotoEvidenceCompanion row(
+      String id, {
+      String bucket = 'auto',
+      double? p,
+    }) => PhotoEvidenceCompanion(
+      assetId: Value(id),
+      pipelineVersion: const Value(12),
+      bucket: Value(bucket),
+      pStudy: Value(p),
+      features: const Value('{"tau":1.0}'),
+    );
+
+    test('replaceEvidence writes, then replaces the whole row', () async {
+      await inbox('e1', base);
+      await repo.replaceEvidence(row('e1', p: 0.9));
+      var e = (await repo.evidenceOf('e1'))!;
+      expect((e.bucket, e.pStudy), ('auto', 0.9));
+      // A later row without scores leaves no stale value behind.
+      await repo.replaceEvidence(row('e1', bucket: 'excluded'));
+      e = (await repo.evidenceOf('e1'))!;
+      expect((e.bucket, e.pStudy), ('excluded', null));
+      expect(await repo.evidenceOf('missing'), isNull);
+    });
+
+    test(
+      'markEvidenceDuplicate keeps the scores, or inserts a fallback',
+      () async {
+        await inbox('d1', base);
+        await inbox('d2', base);
+        await repo.replaceEvidence(row('d1', p: 0.7));
+        await repo.markEvidenceDuplicate('d1', row('d1', bucket: 'duplicate'));
+        await repo.markEvidenceDuplicate('d2', row('d2', bucket: 'duplicate'));
+        final m = await repo.evidenceByIds(['d1', 'd2', 'zzz']);
+        expect(m.keys.toSet(), {'d1', 'd2'});
+        expect((m['d1']!.bucket, m['d1']!.pStudy), ('duplicate', 0.7));
+        expect(m['d2']!.bucket, 'duplicate');
+      },
+    );
+
+    test('deleting the photo deletes its evidence row', () async {
+      await inbox('x1', base);
+      await repo.replaceEvidence(row('x1'));
+      await repo.deleteByIds(['x1']);
+      expect(await repo.evidenceOf('x1'), isNull);
+    });
+  });
 }

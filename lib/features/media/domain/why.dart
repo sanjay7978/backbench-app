@@ -25,7 +25,11 @@ const signalLabels = {
   's_faculty': 'Faculty name',
   's_title': 'Title words',
   's_time': 'Class time',
-  's_kw': 'Keywords',
+  's_kw': 'Keywords', // rows sorted before v14
+  's_bm25': 'Topic words',
+  's_phrase': 'Syllabus topics',
+  's_venue': 'Venue',
+  's_zone': 'Code in header/footer',
   's_neighbor': 'Nearby photos',
   's_recent_user': 'Your recent filing',
 };
@@ -227,11 +231,15 @@ String _evidence(Map<String, Object?> top, String label) {
   final sig = _map(top['signals']) ?? const {};
   double v(String k) => _num(sig[k]) ?? 0;
   if (v('s_classid') > 0) return 'class ID found in the text';
+  if (v('s_zone') > 0) return 'course code $label in the header or footer';
   if (v('s_code') > 0) return 'course code $label found in the text';
   if (v('s_faculty') > 0) return 'faculty name found in the text';
   if (v('s_title') > 0) return 'subject title words found in the text';
   if (v('s_time') > 0) return 'taken during its class time';
-  if (v('s_kw') > 0) return 'the words match this subject';
+  if (v('s_phrase') > 0) return 'syllabus topics of this subject found';
+  if (v('s_bm25') > 0 || v('s_kw') > 0) {
+    return 'the words match this subject';
+  }
   return 'best match for $label';
 }
 

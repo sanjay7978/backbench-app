@@ -4,22 +4,23 @@ import 'package:backbench/features/ingestion/rules/source_rules.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('R-E1..R-E3 qualityVerdict', () {
-    test('R-E1 variance below 40 is ignored', () {
-      final v = qualityVerdict(39.9, 128);
-      expect(v.outcome, QualityOutcome.ignore);
-      expect(v.rule, 'R-E1');
+  group('R-E1..R-E3 qualityVerdict (tags only, never ignored)', () {
+    test('variance below 100 is tagged blurry (R-E1 and R-E2 alike)', () {
+      expect(qualityVerdict(39.9, 128).blurry, isTrue);
+      expect(qualityVerdict(40, 128).blurry, isTrue);
+      expect(qualityVerdict(99.9, 128).blurry, isTrue);
+      expect(qualityVerdict(100, 128).isOk, isTrue);
     });
-    test('R-E2 variance in [40, 100) is kept and flagged blurry', () {
-      expect(qualityVerdict(40, 128).outcome, QualityOutcome.keepBlurry);
-      expect(qualityVerdict(99.9, 128).rule, 'R-E2');
-      expect(qualityVerdict(100, 128).outcome, QualityOutcome.ok);
+    test('too dark or too bright is tagged dark (R-E3)', () {
+      expect(qualityVerdict(500, 24.9).dark, isTrue);
+      expect(qualityVerdict(500, 245.1).dark, isTrue);
+      expect(qualityVerdict(500, 25).isOk, isTrue);
+      expect(qualityVerdict(500, 245).isOk, isTrue);
     });
-    test('R-E3 too dark or too bright is ignored', () {
-      expect(qualityVerdict(500, 24.9).rule, 'R-E3');
-      expect(qualityVerdict(500, 245.1).rule, 'R-E3');
-      expect(qualityVerdict(500, 25).outcome, QualityOutcome.ok);
-      expect(qualityVerdict(500, 245).outcome, QualityOutcome.ok);
+    test('a dark and blurry frame carries both tags', () {
+      final v = qualityVerdict(10, 5);
+      expect(v.blurry, isTrue);
+      expect(v.dark, isTrue);
     });
   });
 
@@ -29,18 +30,21 @@ void main() {
         // n low bits set: Hamming distance n from h0.
         ((BigInt.one << n) - BigInt.one).toRadixString(16).padLeft(16, '0');
     final t0 = DateTime.utc(2026, 12, 14, 3);
+    const same = 'Software Engineering module 3 agile process models and SDLC';
     DupItem item(
       String id, {
       String hash = h0,
       int sec = 0,
       double? blur = 100,
       IngestSource source = IngestSource.camera,
+      String text = same,
     }) => DupItem(
       id: id,
       source: source,
       takenAt: t0.add(Duration(seconds: sec)),
       phash: hash,
       blurScore: blur,
+      text: text,
     );
 
     test('R-E4 two identical photos 5 s apart: sharpest is primary', () {
@@ -86,7 +90,7 @@ void main() {
         expect(
           findDuplicates([
             item('a'),
-            const DupItem(id: 'n', source: IngestSource.camera),
+            const DupItem(id: 'n', source: IngestSource.camera, text: ''),
           ]),
           isEmpty,
         );

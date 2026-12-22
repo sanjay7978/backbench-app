@@ -1,0 +1,371 @@
+{
+ "note": "Feature vectors (eval run, pipeline v15) of the five photos that v15 filed wrongly: three chat / advice-thread images (expect review_keep) and two VTOP portal pages (expect general), plus the v16 type features. No image data or OCR text.",
+ "cases": [
+  {
+   "asset_id": "1000214551",
+   "source": "screenshot",
+   "v15_bucket": "auto",
+   "expect_bucket": "general",
+   "p_study": 0.9994555206408121,
+   "course_probs": [
+    {
+     "classId": "VL2026270501289",
+     "p": 0.9976
+    },
+    {
+     "classId": "VL2026270501042",
+     "p": 0.0013
+    },
+    {
+     "classId": "VL2026270502387",
+     "p": 0.0009
+    },
+    {
+     "classId": "VL2026270501723",
+     "p": 0.0001
+    },
+    {
+     "classId": "VL2026270501820",
+     "p": 0.0
+    },
+    {
+     "classId": "other_study",
+     "p": 0.0
+    }
+   ],
+   "features": {
+    "tau": 0.4,
+    "in_slot": 0.3,
+    "scene_academic": 0.373,
+    "scene_personal": 0.0,
+    "blur_low": false,
+    "dark": false,
+    "ocr_chars": 1242,
+    "face_ratio": 0.0,
+    "selfie": 0.0,
+    "text_match": 5.7,
+    "bm25": 1.0,
+    "bm25_study_on": false,
+    "phrase_hits": 0,
+    "faculty_hit": true,
+    "venue_hit": true,
+    "header_chars": 352,
+    "footer_chars": 0,
+    "academic_kw_hits": 4,
+    "specific_title_hits": 3,
+    "user_code_hits": 1,
+    "foreign_code_hits": 0,
+    "class_id_hit": false,
+    "academic_evidence": true,
+    "chat_cue": false,
+    "meme_cue": false,
+    "social_cue": false,
+    "registration_cue": false,
+    "day_likely_absent": false,
+    "cluster_confirmed": false,
+    "camera": false,
+    "unread": false,
+    "ocr_term_on": true,
+    "slot_term_on": false,
+    "personal_term_on": true,
+    "distinct_codes": 1,
+    "portal_ui_words": 3,
+    "document_cue": false,
+    "photo_type": "portal"
+   }
+  },
+  {
+   "asset_id": "1000214559",
+   "source": "whatsapp",
+   "v15_bucket": "auto",
+   "expect_bucket": "review_keep",
+   "p_study": 0.970710428712002,
+   "course_probs": [
+    {
+     "classId": "VL2026270501296",
+     "p": 0.92
+    },
+    {
+     "classId": "VL2026270500116",
+     "p": 0.049
+    },
+    {
+     "classId": "VL2026270502387",
+     "p": 0.0074
+    },
+    {
+     "classId": "VL2026270501289",
+     "p": 0.0052
+    },
+    {
+     "classId": "VL2026270501042",
+     "p": 0.0032
+    },
+    {
+     "classId": "other_study",
+     "p": 0.002
+    }
+   ],
+   "features": {
+    "tau": 0.25,
+    "in_slot": 0.0,
+    "scene_academic": 0.0,
+    "scene_personal": 0.0,
+    "blur_low": false,
+    "dark": false,
+    "ocr_chars": 1333,
+    "face_ratio": 0.0,
+    "selfie": 0.0,
+    "text_match": 2.7,
+    "bm25": 0.907,
+    "bm25_study_on": false,
+    "phrase_hits": 0,
+    "faculty_hit": true,
+    "venue_hit": true,
+    "header_chars": 273,
+    "footer_chars": 0,
+    "academic_kw_hits": 2,
+    "specific_title_hits": 1,
+    "user_code_hits": 0,
+    "foreign_code_hits": 0,
+    "class_id_hit": false,
+    "academic_evidence": true,
+    "chat_cue": false,
+    "meme_cue": false,
+    "social_cue": false,
+    "registration_cue": false,
+    "day_likely_absent": false,
+    "cluster_confirmed": false,
+    "camera": false,
+    "unread": false,
+    "ocr_term_on": true,
+    "slot_term_on": false,
+    "personal_term_on": true,
+    "distinct_codes": 0,
+    "portal_ui_words": 0,
+    "document_cue": false,
+    "photo_type": "chat"
+   }
+  },
+  {
+   "asset_id": "1000214564",
+   "source": "whatsapp",
+   "v15_bucket": "auto",
+   "expect_bucket": "review_keep",
+   "p_study": 0.9640242101775021,
+   "course_probs": [
+    {
+     "classId": "VL2026270502387",
+     "p": 0.8066
+    },
+    {
+     "classId": "VL2026270501723",
+     "p": 0.0486
+    },
+    {
+     "classId": "VL2026270501820",
+     "p": 0.0294
+    },
+    {
+     "classId": "VL2026270500116",
+     "p": 0.0253
+    },
+    {
+     "classId": "VL2026270501289",
+     "p": 0.015
+    },
+    {
+     "classId": "other_study",
+     "p": 0.0153
+    }
+   ],
+   "features": {
+    "tau": 0.25,
+    "in_slot": 0.0,
+    "scene_academic": 0.296,
+    "scene_personal": 0.309,
+    "blur_low": false,
+    "dark": false,
+    "ocr_chars": 433,
+    "face_ratio": 0.0,
+    "selfie": 0.0,
+    "text_match": 3.18,
+    "bm25": 0.551,
+    "bm25_study_on": false,
+    "phrase_hits": 0,
+    "faculty_hit": true,
+    "venue_hit": false,
+    "header_chars": 21,
+    "footer_chars": 0,
+    "academic_kw_hits": 3,
+    "specific_title_hits": 1,
+    "user_code_hits": 0,
+    "foreign_code_hits": 0,
+    "class_id_hit": false,
+    "academic_evidence": true,
+    "chat_cue": false,
+    "meme_cue": false,
+    "social_cue": false,
+    "registration_cue": false,
+    "day_likely_absent": false,
+    "cluster_confirmed": false,
+    "camera": false,
+    "unread": false,
+    "ocr_term_on": true,
+    "slot_term_on": false,
+    "personal_term_on": true,
+    "distinct_codes": 0,
+    "portal_ui_words": 0,
+    "document_cue": false,
+    "photo_type": "chat"
+   }
+  },
+  {
+   "asset_id": "1000214573",
+   "source": "whatsapp",
+   "v15_bucket": "auto",
+   "expect_bucket": "review_keep",
+   "p_study": 0.9796466445785343,
+   "course_probs": [
+    {
+     "classId": "VL2026270501289",
+     "p": 0.8245
+    },
+    {
+     "classId": "VL2026270500116",
+     "p": 0.0518
+    },
+    {
+     "classId": "VL2026270501723",
+     "p": 0.0367
+    },
+    {
+     "classId": "VL2026270501820",
+     "p": 0.0222
+    },
+    {
+     "classId": "VL2026270501296",
+     "p": 0.0092
+    },
+    {
+     "classId": "other_study",
+     "p": 0.0116
+    }
+   ],
+   "features": {
+    "tau": 0.25,
+    "in_slot": 0.0,
+    "scene_academic": 0.333,
+    "scene_personal": 0.0,
+    "blur_low": false,
+    "dark": false,
+    "ocr_chars": 317,
+    "face_ratio": 0.0,
+    "selfie": 0.0,
+    "text_match": 1.68,
+    "bm25": 0.762,
+    "bm25_study_on": false,
+    "phrase_hits": 0,
+    "faculty_hit": false,
+    "venue_hit": false,
+    "header_chars": 0,
+    "footer_chars": 0,
+    "academic_kw_hits": 1,
+    "specific_title_hits": 1,
+    "user_code_hits": 0,
+    "foreign_code_hits": 0,
+    "class_id_hit": false,
+    "academic_evidence": true,
+    "chat_cue": false,
+    "meme_cue": false,
+    "social_cue": false,
+    "registration_cue": false,
+    "day_likely_absent": false,
+    "cluster_confirmed": false,
+    "camera": false,
+    "unread": false,
+    "ocr_term_on": true,
+    "slot_term_on": false,
+    "personal_term_on": true,
+    "distinct_codes": 0,
+    "portal_ui_words": 0,
+    "document_cue": false,
+    "photo_type": "material"
+   },
+   "known_miss": "Advice-thread image with no generic chat cue; needs the scene model (build-order step 6)."
+  },
+  {
+   "asset_id": "1000218202",
+   "source": "whatsapp",
+   "v15_bucket": "auto",
+   "expect_bucket": "general",
+   "p_study": 0.9996418639392276,
+   "course_probs": [
+    {
+     "classId": "VL2026270501042",
+     "p": 0.9377
+    },
+    {
+     "classId": "VL2026270502264",
+     "p": 0.0581
+    },
+    {
+     "classId": "VL2026270500116",
+     "p": 0.0023
+    },
+    {
+     "classId": "VL2026270501296",
+     "p": 0.0009
+    },
+    {
+     "classId": "VL2026270501723",
+     "p": 0.0004
+    },
+    {
+     "classId": "other_study",
+     "p": 0.0
+    }
+   ],
+   "features": {
+    "tau": 0.25,
+    "in_slot": 0.0,
+    "scene_academic": 0.642,
+    "scene_personal": 0.0,
+    "blur_low": false,
+    "dark": false,
+    "ocr_chars": 1005,
+    "face_ratio": 0.0,
+    "selfie": 0.0,
+    "text_match": 6.7,
+    "bm25": 1.0,
+    "bm25_study_on": true,
+    "phrase_hits": 1,
+    "faculty_hit": false,
+    "venue_hit": false,
+    "header_chars": 330,
+    "footer_chars": 0,
+    "academic_kw_hits": 1,
+    "specific_title_hits": 2,
+    "user_code_hits": 2,
+    "foreign_code_hits": 11,
+    "class_id_hit": false,
+    "academic_evidence": true,
+    "chat_cue": false,
+    "meme_cue": false,
+    "social_cue": false,
+    "registration_cue": false,
+    "day_likely_absent": false,
+    "cluster_confirmed": false,
+    "camera": false,
+    "unread": false,
+    "ocr_term_on": true,
+    "slot_term_on": false,
+    "personal_term_on": false,
+    "distinct_codes": 13,
+    "portal_ui_words": 0,
+    "document_cue": false,
+    "photo_type": "portal"
+   }
+  }
+ ]
+}

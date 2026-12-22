@@ -2640,12 +2640,1207 @@ i1.GeneratedColumn<String> _column_91(String aliasedName) =>
       type: i1.DriftSqlType.string,
       $customConstraints: 'NULL',
     );
+
+final class Schema7 extends i0.VersionedSchema {
+  Schema7({required super.database}) : super(version: 7);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    mediaFts,
+    semesters,
+    courses,
+    classSections,
+    sessions,
+    periods,
+    mediaItems,
+    deadlines,
+    deadlineMedia,
+    dismissedSuggestions,
+    appKv,
+    assignmentEvents,
+    mediaLinks,
+    slotOverrides,
+    sessionExceptions,
+    classKeywords,
+    academicDays,
+    photoEvidence,
+    mediaItemsStatus,
+    mediaItemsClassTaken,
+  ];
+  late final Shape15 mediaFts = Shape15(
+    source: i0.VersionedVirtualTable(
+      entityName: 'media_fts',
+      moduleAndArgs: 'fts5(asset_id UNINDEXED, ocr_text, note)',
+      columns: [_column_76, _column_77, _column_78],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape0 semesters = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'semesters',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 courses = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'courses',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (semester_id, code)'],
+      columns: [_column_7, _column_8, _column_9, _column_10],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 classSections = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'class_sections',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (class_id)'],
+      columns: [
+        _column_11,
+        _column_7,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_16,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 sessions = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'sessions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_7,
+        _column_17,
+        _column_12,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_14,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape21 periods = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'periods',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_7,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_60,
+        _column_89,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 mediaItems = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'media_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id)'],
+      columns: [
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_61,
+        _column_62,
+        _column_63,
+        _column_64,
+        _column_65,
+        _column_66,
+        _column_67,
+        _column_68,
+        _column_69,
+        _column_70,
+        _column_79,
+        _column_80,
+        _column_81,
+        _column_82,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 deadlines = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'deadlines',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_39,
+        _column_22,
+        _column_9,
+        _column_45,
+        _column_47,
+        _column_48,
+        _column_28,
+        _column_49,
+        _column_50,
+        _column_51,
+        _column_52,
+        _column_53,
+        _column_86,
+        _column_87,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape19 deadlineMedia = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'deadline_media',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (deadline_id, asset_id)'],
+      columns: [_column_88, _column_72],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape20 dismissedSuggestions = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'dismissed_suggestions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id, date, kind)'],
+      columns: [_column_72, _column_74, _column_22],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 appKv = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'app_kv',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY ("key")'],
+      columns: [_column_54, _column_55],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 assignmentEvents = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'assignment_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_26,
+        _column_56,
+        _column_57,
+        _column_28,
+        _column_58,
+        _column_59,
+        _column_71,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 mediaLinks = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'media_links',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id, class_id)'],
+      columns: [_column_72, _column_73],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 slotOverrides = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'slot_overrides',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (semester_id, weekday, start_min)'],
+      columns: [_column_7, _column_18, _column_19, _column_73],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 sessionExceptions = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'session_exceptions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_74, _column_73, _column_75],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape17 classKeywords = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'class_keywords',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (class_id, term)'],
+      columns: [_column_73, _column_83, _column_84, _column_85],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape22 academicDays = Shape22(
+    source: i0.VersionedTable(
+      entityName: 'academic_days',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (semester_id, date)'],
+      columns: [_column_7, _column_74, _column_22, _column_90, _column_91],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape23 photoEvidence = Shape23(
+    source: i0.VersionedTable(
+      entityName: 'photo_evidence',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id)'],
+      columns: [
+        _column_72,
+        _column_92,
+        _column_87,
+        _column_93,
+        _column_94,
+        _column_95,
+        _column_96,
+        _column_97,
+        _column_98,
+        _column_99,
+        _column_100,
+        _column_65,
+        _column_101,
+        _column_102,
+        _column_103,
+        _column_104,
+        _column_67,
+        _column_81,
+        _column_105,
+        _column_106,
+        _column_107,
+        _column_108,
+        _column_109,
+        _column_110,
+        _column_111,
+        _column_112,
+        _column_113,
+        _column_114,
+        _column_115,
+        _column_116,
+        _column_117,
+        _column_118,
+        _column_119,
+        _column_120,
+        _column_121,
+        _column_122,
+        _column_123,
+        _column_124,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index mediaItemsStatus = i1.Index(
+    'media_items_status',
+    'CREATE INDEX media_items_status ON media_items (status)',
+  );
+  final i1.Index mediaItemsClassTaken = i1.Index(
+    'media_items_class_taken',
+    'CREATE INDEX media_items_class_taken ON media_items (class_id, taken_at)',
+  );
+}
+
+class Shape23 extends i0.VersionedTable {
+  Shape23({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get assetId =>
+      columnsByName['asset_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get pipelineVersion =>
+      columnsByName['pipeline_version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get source =>
+      columnsByName['source']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<double> get tau =>
+      columnsByName['tau']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<int> get onHoliday =>
+      columnsByName['on_holiday']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get inSlot =>
+      columnsByName['in_slot']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<String> get slotClassId =>
+      columnsByName['slot_class_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get slotCandidates =>
+      columnsByName['slot_candidates']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<double> get sceneAcademic =>
+      columnsByName['scene_academic']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get scenePersonal =>
+      columnsByName['scene_personal']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<String> get visualType =>
+      columnsByName['visual_type']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<double> get blur =>
+      columnsByName['blur']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get brightness =>
+      columnsByName['brightness']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<int> get ocrChars =>
+      columnsByName['ocr_chars']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get ocrLines =>
+      columnsByName['ocr_lines']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<double> get ocrConf =>
+      columnsByName['ocr_conf']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get faceRatio =>
+      columnsByName['face_ratio']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<double> get selfie =>
+      columnsByName['selfie']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<int> get academicKwHits =>
+      columnsByName['academic_kw_hits']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get specificTitleHits =>
+      columnsByName['specific_title_hits']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get userCodeHits =>
+      columnsByName['user_code_hits']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get foreignCodeHits =>
+      columnsByName['foreign_code_hits']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get classIdHit =>
+      columnsByName['class_id_hit']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get chatCue =>
+      columnsByName['chat_cue']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get memeCue =>
+      columnsByName['meme_cue']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get socialCue =>
+      columnsByName['social_cue']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get registrationCue =>
+      columnsByName['registration_cue']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get dayLikelyAbsent =>
+      columnsByName['day_likely_absent']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get clusterConfirmed =>
+      columnsByName['cluster_confirmed']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get sessionKey =>
+      columnsByName['session_key']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<double> get pStudy =>
+      columnsByName['p_study']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<String> get courseProbs =>
+      columnsByName['course_probs']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get topClassId =>
+      columnsByName['top_class_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<double> get topP =>
+      columnsByName['top_p']! as i1.GeneratedColumn<double>;
+  i1.GeneratedColumn<String> get secondClassId =>
+      columnsByName['second_class_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get bucket =>
+      columnsByName['bucket']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get features =>
+      columnsByName['features']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_92(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'pipeline_version',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_93(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'source',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_94(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'tau',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_95(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'on_holiday',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (on_holiday IN (0, 1))',
+    );
+i1.GeneratedColumn<double> _column_96(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'in_slot',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_97(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'slot_class_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_98(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'slot_candidates',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_99(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'scene_academic',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_100(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'scene_personal',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_101(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'blur',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_102(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'brightness',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_103(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'ocr_chars',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_104(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'ocr_lines',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_105(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'selfie',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_106(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'academic_kw_hits',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_107(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'specific_title_hits',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_108(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'user_code_hits',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_109(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'foreign_code_hits',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<int> _column_110(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'class_id_hit',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (class_id_hit IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_111(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'chat_cue',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (chat_cue IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_112(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'meme_cue',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (meme_cue IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_113(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'social_cue',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (social_cue IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_114(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'registration_cue',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (registration_cue IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_115(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'day_likely_absent',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (day_likely_absent IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_116(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'cluster_confirmed',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NULL CHECK (cluster_confirmed IN (0, 1))',
+    );
+i1.GeneratedColumn<String> _column_117(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'session_key',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_118(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'p_study',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_119(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'course_probs',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_120(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'top_class_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<double> _column_121(String aliasedName) =>
+    i1.GeneratedColumn<double>(
+      'top_p',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.double,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_122(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'second_class_id',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_123(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'bucket',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_124(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'features',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+
+final class Schema8 extends i0.VersionedSchema {
+  Schema8({required super.database}) : super(version: 8);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    mediaFts,
+    semesters,
+    courses,
+    classSections,
+    sessions,
+    periods,
+    mediaItems,
+    deadlines,
+    deadlineMedia,
+    dismissedSuggestions,
+    appKv,
+    assignmentEvents,
+    mediaLinks,
+    slotOverrides,
+    sessionExceptions,
+    classKeywords,
+    academicDays,
+    photoEvidence,
+    courseProfiles,
+    mediaItemsStatus,
+    mediaItemsClassTaken,
+  ];
+  late final Shape15 mediaFts = Shape15(
+    source: i0.VersionedVirtualTable(
+      entityName: 'media_fts',
+      moduleAndArgs: 'fts5(asset_id UNINDEXED, ocr_text, note)',
+      columns: [_column_76, _column_77, _column_78],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape0 semesters = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'semesters',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape1 courses = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'courses',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (semester_id, code)'],
+      columns: [_column_7, _column_8, _column_9, _column_10],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 classSections = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'class_sections',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (class_id)'],
+      columns: [
+        _column_11,
+        _column_7,
+        _column_12,
+        _column_13,
+        _column_14,
+        _column_15,
+        _column_16,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 sessions = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'sessions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_7,
+        _column_17,
+        _column_12,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_14,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape21 periods = Shape21(
+    source: i0.VersionedTable(
+      entityName: 'periods',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_7,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_60,
+        _column_89,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape16 mediaItems = Shape16(
+    source: i0.VersionedTable(
+      entityName: 'media_items',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id)'],
+      columns: [
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_31,
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+        _column_39,
+        _column_40,
+        _column_41,
+        _column_42,
+        _column_43,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_61,
+        _column_62,
+        _column_63,
+        _column_64,
+        _column_65,
+        _column_66,
+        _column_67,
+        _column_68,
+        _column_69,
+        _column_70,
+        _column_79,
+        _column_80,
+        _column_81,
+        _column_82,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape18 deadlines = Shape18(
+    source: i0.VersionedTable(
+      entityName: 'deadlines',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_39,
+        _column_22,
+        _column_9,
+        _column_45,
+        _column_47,
+        _column_48,
+        _column_28,
+        _column_49,
+        _column_50,
+        _column_51,
+        _column_52,
+        _column_53,
+        _column_86,
+        _column_87,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape19 deadlineMedia = Shape19(
+    source: i0.VersionedTable(
+      entityName: 'deadline_media',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (deadline_id, asset_id)'],
+      columns: [_column_88, _column_72],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape20 dismissedSuggestions = Shape20(
+    source: i0.VersionedTable(
+      entityName: 'dismissed_suggestions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id, date, kind)'],
+      columns: [_column_72, _column_74, _column_22],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape7 appKv = Shape7(
+    source: i0.VersionedTable(
+      entityName: 'app_kv',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY ("key")'],
+      columns: [_column_54, _column_55],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape11 assignmentEvents = Shape11(
+    source: i0.VersionedTable(
+      entityName: 'assignment_events',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [
+        _column_0,
+        _column_26,
+        _column_56,
+        _column_57,
+        _column_28,
+        _column_58,
+        _column_59,
+        _column_71,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape12 mediaLinks = Shape12(
+    source: i0.VersionedTable(
+      entityName: 'media_links',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id, class_id)'],
+      columns: [_column_72, _column_73],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape13 slotOverrides = Shape13(
+    source: i0.VersionedTable(
+      entityName: 'slot_overrides',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (semester_id, weekday, start_min)'],
+      columns: [_column_7, _column_18, _column_19, _column_73],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape14 sessionExceptions = Shape14(
+    source: i0.VersionedTable(
+      entityName: 'session_exceptions',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: [],
+      columns: [_column_0, _column_74, _column_73, _column_75],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape17 classKeywords = Shape17(
+    source: i0.VersionedTable(
+      entityName: 'class_keywords',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (class_id, term)'],
+      columns: [_column_73, _column_83, _column_84, _column_85],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape22 academicDays = Shape22(
+    source: i0.VersionedTable(
+      entityName: 'academic_days',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (semester_id, date)'],
+      columns: [_column_7, _column_74, _column_22, _column_90, _column_91],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape23 photoEvidence = Shape23(
+    source: i0.VersionedTable(
+      entityName: 'photo_evidence',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (asset_id)'],
+      columns: [
+        _column_72,
+        _column_92,
+        _column_87,
+        _column_93,
+        _column_94,
+        _column_95,
+        _column_96,
+        _column_97,
+        _column_98,
+        _column_99,
+        _column_100,
+        _column_65,
+        _column_101,
+        _column_102,
+        _column_103,
+        _column_104,
+        _column_67,
+        _column_81,
+        _column_105,
+        _column_106,
+        _column_107,
+        _column_108,
+        _column_109,
+        _column_110,
+        _column_111,
+        _column_112,
+        _column_113,
+        _column_114,
+        _column_115,
+        _column_116,
+        _column_117,
+        _column_118,
+        _column_119,
+        _column_120,
+        _column_121,
+        _column_122,
+        _column_123,
+        _column_124,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape24 courseProfiles = Shape24(
+    source: i0.VersionedTable(
+      entityName: 'course_profiles',
+      withoutRowId: false,
+      isStrict: false,
+      tableConstraints: ['PRIMARY KEY (class_id)'],
+      columns: [
+        _column_73,
+        _column_12,
+        _column_9,
+        _column_125,
+        _column_15,
+        _column_14,
+        _column_126,
+        _column_127,
+        _column_128,
+        _column_129,
+        _column_130,
+        _column_131,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index mediaItemsStatus = i1.Index(
+    'media_items_status',
+    'CREATE INDEX media_items_status ON media_items (status)',
+  );
+  final i1.Index mediaItemsClassTaken = i1.Index(
+    'media_items_class_taken',
+    'CREATE INDEX media_items_class_taken ON media_items (class_id, taken_at)',
+  );
+}
+
+class Shape24 extends i0.VersionedTable {
+  Shape24({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get classId =>
+      columnsByName['class_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get courseCode =>
+      columnsByName['course_code']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get component =>
+      columnsByName['component']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get faculty =>
+      columnsByName['faculty']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get venue =>
+      columnsByName['venue']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get facultyShared =>
+      columnsByName['faculty_shared']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get syllabusRaw =>
+      columnsByName['syllabus_raw']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get modules =>
+      columnsByName['modules']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get learnedTerms =>
+      columnsByName['learned_terms']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get updatedAt =>
+      columnsByName['updated_at']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get version =>
+      columnsByName['version']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<String> _column_125(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'component',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_126(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'faculty_shared',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 0 CHECK (faculty_shared IN (0, 1))',
+      defaultValue: const i1.CustomExpression('0'),
+    );
+i1.GeneratedColumn<String> _column_127(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'syllabus_raw',
+      aliasedName,
+      true,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NULL',
+    );
+i1.GeneratedColumn<String> _column_128(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'modules',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'[]\'',
+      defaultValue: const i1.CustomExpression('\'[]\''),
+    );
+i1.GeneratedColumn<String> _column_129(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'learned_terms',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL DEFAULT \'{}\'',
+      defaultValue: const i1.CustomExpression('\'{}\''),
+    );
+i1.GeneratedColumn<String> _column_130(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'updated_at',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL',
+    );
+i1.GeneratedColumn<int> _column_131(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'version',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT 1',
+      defaultValue: const i1.CustomExpression('1'),
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
+  required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
+  required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -2674,6 +3869,16 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from5To6(migrator, schema);
         return 6;
+      case 6:
+        final schema = Schema7(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from6To7(migrator, schema);
+        return 7;
+      case 7:
+        final schema = Schema8(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from7To8(migrator, schema);
+        return 8;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -2686,6 +3891,8 @@ i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
   required Future<void> Function(i1.Migrator m, Schema5 schema) from4To5,
   required Future<void> Function(i1.Migrator m, Schema6 schema) from5To6,
+  required Future<void> Function(i1.Migrator m, Schema7 schema) from6To7,
+  required Future<void> Function(i1.Migrator m, Schema8 schema) from7To8,
 }) => i0.VersionedSchema.stepByStepHelper(
   step: migrationSteps(
     from1To2: from1To2,
@@ -2693,5 +3900,7 @@ i1.OnUpgrade stepByStep({
     from3To4: from3To4,
     from4To5: from4To5,
     from5To6: from5To6,
+    from6To7: from6To7,
+    from7To8: from7To8,
   ),
 );

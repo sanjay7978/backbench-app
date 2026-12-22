@@ -66,6 +66,51 @@ bool _isChat(String upper) {
   return _amPm.allMatches(upper).length >= IngestionConfig.chatTimestampMin;
 }
 
+/// The look-alike cues of R-F6/R-F7/R-F8/R-F10. They used to drop a photo on
+/// the spot; the fusion model (decide/fusion.dart) now weighs them instead.
+class StudyCues {
+  const StudyCues({
+    this.chat = false,
+    this.meme = false,
+    this.social = false,
+    this.registration = false,
+  });
+
+  final bool chat, meme, social, registration;
+}
+
+/// Computes the cues. Chat, meme and social cues only apply to sources
+/// without a camera (a lecture photo is never a chat screenshot).
+StudyCues studyCues({
+  required NormalizedText text,
+  required IngestSource source,
+  required AcademicKeywords keywords,
+  double? tallestBlockRatio,
+}) {
+  final registration = isRegistrationScreenshot(text.upper);
+  if (timeTrustOf(source) == TimeTrust.strong) {
+    return StudyCues(registration: registration);
+  }
+  final words = text.wordsNoPunct.length;
+  final kw = keywords.hasAny(text.upper);
+  final hasCode = text.courseCodes.isNotEmpty || text.classIds.isNotEmpty;
+  // R-F7: a short text with a meme phrase, or one huge block of text.
+  final meme =
+      (words <= IngestionConfig.memeCueMaxWords &&
+          _hasCue(text.upper, IngestionConfig.memeCues)) ||
+      (tallestBlockRatio != null &&
+          tallestBlockRatio >= IngestionConfig.memeLargeFontRatio &&
+          words < IngestionConfig.memeMaxWords &&
+          !kw &&
+          !hasCode);
+  return StudyCues(
+    registration: registration,
+    meme: meme,
+    chat: _isChat(text.upper),
+    social: !kw && _hasCue(text.upper, IngestionConfig.socialCues),
+  );
+}
+
 /// Runs R-F1..R-F8 in this order: F1, F7, F6, F8, F5, F2, F3/F4.
 ///
 /// [inClassWindow]: camera photo inside a live time window (R-F3).
@@ -82,7 +127,6 @@ StudyCheck checkStudyMaterial({
 }) {
   final chars = text.upper.length;
   final lines = text.withPunct.isEmpty ? 0 : text.withPunct.split('\n').length;
-  final words = text.wordsNoPunct.length;
   final kw = keywords.hasAny(text.upper);
   final hasCode = text.courseCodes.isNotEmpty || text.classIds.isNotEmpty;
   final camera = timeTrustOf(source) == TimeTrust.strong;
@@ -114,11 +158,18 @@ StudyCheck checkStudyMaterial({
     hasEvidence: evidence,
   );
 
+  final cues = studyCues(
+    text: text,
+    source: source,
+    keywords: keywords,
+    tallestBlockRatio: tallestBlockRatio,
+  );
+
   // R-F10 (added 2026-12-16, device eval): FFCS / course-registration /
   // timetable screenshots list many course codes with slot, faculty and
   // venue, so they looked like an exam schedule (R-I2 general). The user's
   // timetable is already imported from VTOP, so they are not study material.
-  if (isRegistrationScreenshot(text.upper)) {
+  if (cues.registration) {
     return no('document', 'R-F10');
   }
 
@@ -129,20 +180,10 @@ StudyCheck checkStudyMaterial({
   }
 
   if (!camera) {
-    // R-F7 meme cues (text cues only in short texts).
-    if (words <= IngestionConfig.memeCueMaxWords &&
-        _hasCue(text.upper, IngestionConfig.memeCues)) {
-      return no('meme', 'R-F7');
-    }
-    if (tallestBlockRatio != null &&
-        tallestBlockRatio >= IngestionConfig.memeLargeFontRatio &&
-        words < IngestionConfig.memeMaxWords &&
-        !kw &&
-        !hasCode) {
-      return no('meme', 'R-F7');
-    }
+    // R-F7
+    if (cues.meme) return no('meme', 'R-F7');
     // R-F6 chat screenshot: keep only with an academic keyword or a code.
-    if (_isChat(text.upper)) {
+    if (cues.chat) {
       return kw || hasCode
           ? StudyCheck(
               isStudy: true,
@@ -160,7 +201,7 @@ StudyCheck checkStudyMaterial({
             );
     }
     // R-F8 social app
-    if (!kw && _hasCue(text.upper, IngestionConfig.socialCues)) {
+    if (cues.social) {
       return no('other', 'R-F8');
     }
     // R-F5

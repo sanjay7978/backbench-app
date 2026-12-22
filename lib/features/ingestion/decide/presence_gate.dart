@@ -76,26 +76,3 @@ DayPresence evaluateDay(List<GateItem> items) {
     },
   );
 }
-
-class GateResult {
-  const GateResult(this.allowed, this.rule);
-
-  /// May time alone file this photo (R-I4)?
-  final bool allowed;
-
-  /// The rule that decided: R-D2.1, R-D2.2, R-D2.5, R-D2.8 or 'none'.
-  final String rule;
-
-  Map<String, Object?> toJson() => {'allowed': allowed, 'rule': rule};
-}
-
-/// The gate for one photo given its day.
-GateResult gateFor(GateItem item, DayPresence day) {
-  if (item.personal) return const GateResult(false, 'R-D2.2');
-  if (day.likelyAbsent) return const GateResult(false, 'R-D2.5');
-  if (item.passes) return const GateResult(true, 'R-D2.1');
-  if (item.windowKey != null && day.confirmedWindows.contains(item.windowKey)) {
-    return const GateResult(true, 'R-D2.8');
-  }
-  return const GateResult(false, 'none');
-}

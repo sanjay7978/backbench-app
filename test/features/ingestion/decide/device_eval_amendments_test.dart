@@ -5,20 +5,17 @@ import 'package:flutter_test/flutter_test.dart';
 // Amendments after the 2026-12-16 device eval (docs/SORTING_RULES.md).
 void main() {
   group('R-E1/R-E3 camera only', () {
-    test('dark screenshot is not ignored', () {
-      final v = qualityVerdict(500, 10, isCamera: false);
-      expect(v.isIgnored, isFalse);
+    test('dark screenshot is not tagged', () {
+      expect(qualityVerdict(500, 10, isCamera: false).isOk, isTrue);
     });
-    test('white document page is not ignored', () {
-      expect(qualityVerdict(500, 250, isCamera: false).isIgnored, isFalse);
+    test('white document page is not tagged', () {
+      expect(qualityVerdict(500, 250, isCamera: false).isOk, isTrue);
     });
-    test('dark camera frame is still ignored (R-E3)', () {
-      final v = qualityVerdict(500, 10);
-      expect(v.isIgnored, isTrue);
-      expect(v.rule, 'R-E3');
+    test('dark camera frame is tagged dark (R-E3), no longer ignored', () {
+      expect(qualityVerdict(500, 10).dark, isTrue);
     });
-    test('blurry screenshot is not ignored (R-E1 camera only)', () {
-      expect(qualityVerdict(5, 120, isCamera: false).isIgnored, isFalse);
+    test('blurry screenshot is not tagged (camera only)', () {
+      expect(qualityVerdict(5, 120, isCamera: false).isOk, isTrue);
     });
   });
 
