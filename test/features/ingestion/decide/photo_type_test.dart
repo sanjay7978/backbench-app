@@ -56,4 +56,11 @@ void main() {
     expect(countPortalUiWords('SLOTS AND ATTENDANCES'), 0);
     expect(countPortalUiWords('CLASS  NBR AND VENUE'), 2);
   });
+
+  test('hasDocumentWord needs a personal-document word', () {
+    expect(hasDocumentWord('CAT-1 HALL TICKET REG NO'), isTrue);
+    expect(hasDocumentWord('FEE RECEIPT 2026'), isTrue);
+    expect(hasDocumentWord('MODULE 3 NORMAL FORMS AND KEYS'), isFalse);
+    expect(hasDocumentWord('VALID ID CARDS'), isFalse);
+  });
 }

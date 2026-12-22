@@ -388,9 +388,11 @@ PhotoFeatures buildFeatures(
       ctx.keywords.specificHits(p.norm) > 0 ||
       codes.any(ctx.userCodes.contains) ||
       p.norm.classIds.any(ctx.classIds.contains);
-  // A plain document (R-J10: hall ticket, receipt, ID card...). Anything with
-  // an academic or course hit stays study material.
+  // A personal document (C8: hall ticket, receipt, ID card): a text image
+  // (R-J10) that names one of the document words. Anything with an academic
+  // or course hit stays study material.
   final documentCue =
+      hasDocumentWord(p.norm.upper) &&
       !courseHit &&
       !p.study.hasEvidence &&
       ctx.keywords.fixedMatches(p.norm.upper).isEmpty &&

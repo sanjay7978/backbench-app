@@ -14,6 +14,13 @@ final RegExp _chatWords = RegExp(
   '(?<![A-Z0-9])(?:${[for (final w in PipelineConfig.chatTypeCues) RegExp.escape(w).replaceAll(' ', r'\s+')].join('|')})',
 );
 
+final RegExp _docWords = RegExp(
+  '(?<![A-Z0-9])(?:${[for (final w in PipelineConfig.documentWords) RegExp.escape(w).replaceAll(' ', r'\s+')].join('|')})(?![A-Z0-9])',
+);
+
+/// A personal-document word of [PipelineConfig.documentWords] in the text.
+bool hasDocumentWord(String upper) => _docWords.hasMatch(upper);
+
 /// A chat / advice-thread word of [PipelineConfig.chatTypeCues] in the text.
 bool hasChatTypeCue(String upper) => _chatWords.hasMatch(upper);
 

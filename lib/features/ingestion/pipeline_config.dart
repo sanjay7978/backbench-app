@@ -144,6 +144,21 @@ abstract final class PipelineConfig {
   /// timestamps. Keep this generic: no phrases taken from eval photos.
   static const chatTypeCues = <String>['WHATSAPP'];
 
+  /// Words of a personal document (C8: hall ticket, fee receipt, ID card).
+  /// One is enough, on a text image without course or academic evidence.
+  static const documentWords = <String>[
+    'HALL TICKET',
+    'ADMIT CARD',
+    'FEE RECEIPT',
+    'RECEIPT NO',
+    'TRANSACTION ID',
+    'AMOUNT PAID',
+    'IDENTITY CARD',
+    'ID CARD',
+    'DATE OF BIRTH',
+    'BLOOD GROUP',
+  ];
+
   // ---- duplicates after reading (S9; rules/duplicate_rules.dart) -------------
   /// Two candidate photos are copies only when the token sets of their text
   /// overlap at least this much (Jaccard).
