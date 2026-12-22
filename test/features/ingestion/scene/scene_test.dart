@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
+import 'package:backbench/features/ingestion/content/content_analyzer.dart';
+import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/scene/scene_classifier.dart';
 import 'package:backbench/features/ingestion/scene/scene_preprocess.dart';
 import 'package:backbench/features/ingestion/scene/scene_scoring.dart';
@@ -139,5 +141,22 @@ void main() {
         isNull,
       );
     });
+  });
+
+  test('sceneMakesFacesMoot: sure personal with little text only', () {
+    SceneResult sr(double personal) => SceneResult(
+      scenes: const {},
+      academic: 0,
+      screen: 0,
+      personal: personal,
+      other: 1 - personal,
+      top: 'selfie',
+    );
+    final short = 'x' * (IngestionConfig.studyMinChars - 1);
+    final long = 'x' * IngestionConfig.studyMinChars;
+    expect(sceneMakesFacesMoot(sr(0.95), short), isTrue);
+    expect(sceneMakesFacesMoot(sr(0.95), long), isFalse);
+    expect(sceneMakesFacesMoot(sr(0.85), short), isFalse);
+    expect(sceneMakesFacesMoot(null, ''), isFalse);
   });
 }

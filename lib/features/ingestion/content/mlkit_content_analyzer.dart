@@ -71,10 +71,14 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
     final labelResults = [
       for (final l in labels) ImageLabelResult(l.label, l.confidence),
     ];
-    final runFaces = shouldRunFaceDetection(labelResults, text.text);
+    // The scene result decides whether faces are still needed, so wait for
+    // it here (it started before labeling, so it is usually done by now).
+    final (sceneRes, sceneMs) = await sceneFuture;
+    final runFaces =
+        shouldRunFaceDetection(labelResults, text.text) &&
+        !sceneMakesFacesMoot(sceneRes, text.text);
     final faces = runFaces ? await _faces.processImage(input) : const <Face>[];
     final tFace = sw.elapsedMilliseconds;
-    final (sceneRes, sceneMs) = await sceneFuture;
 
     final confs = <double>[];
     for (final b in text.blocks) {

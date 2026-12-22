@@ -4,6 +4,7 @@
 // iOS (Apple Vision) or MobileCLIP can replace it later.
 
 import '../ingestion_config.dart';
+import '../pipeline_config.dart';
 import '../scene/scene_classifier.dart';
 
 /// Axis-aligned box in image pixels.
@@ -94,6 +95,16 @@ bool shouldRunFaceDetection(List<ImageLabelResult> labels, String ocrText) {
   }
   return false;
 }
+
+/// Early-exit speed-up (P6b): faces are not needed when the scene model is
+/// sure the photo is personal and there is too little text to change that,
+/// because the photo is then ignored whatever the faces say (same rule as
+/// `sceneEarlyExit` in fusion.dart; normalised text is never longer than the
+/// raw OCR text, so this never skips faces for a photo that is kept).
+bool sceneMakesFacesMoot(SceneResult? scene, String ocrText) =>
+    scene != null &&
+    scene.personal >= PipelineConfig.sceneEarlyExitPersonal &&
+    ocrText.length < IngestionConfig.studyMinChars;
 
 abstract class ContentAnalyzer {
   /// Reads the image at [filePath]. Throws when the file cannot be decoded.

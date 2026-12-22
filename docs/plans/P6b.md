@@ -145,3 +145,11 @@ net 4 after other C3 photos improved) and C10 1.
 
 Phase 6 accepted at v19: no wrong auto-files and no new failures; the
 remaining C3/C10 pass → review moves are accepted as extra review cards.
+
+## Speed: early exit skips face detection (2026-12-22)
+
+Phase 3 now waits for the scene result (started before labeling) before
+face detection, and skips faces when `sceneMakesFacesMoot`: TinyCLIP
+personal ≥ 0.9 and raw OCR text shorter than `studyMinChars` — exactly the
+photos `sceneEarlyExit` ignores, so no decision changes. OCR and labels
+still run for every photo (text is needed to know the exit is safe).
