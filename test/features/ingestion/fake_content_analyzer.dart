@@ -11,7 +11,7 @@ class FakeContentAnalyzer implements ContentAnalyzer {
   ContentResult fallback = const ContentResult(ocrText: '', faceRatio: null);
 
   @override
-  Future<ContentResult> analyze(String filePath) async {
+  Future<ContentResult> analyze(String filePath, {bool runBoard = true}) async {
     calls.add(filePath);
     if (failing.contains(filePath)) throw StateError('cannot decode');
     return results[filePath] ?? fallback;

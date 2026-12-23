@@ -61,10 +61,10 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
   );
 
   @override
-  Future<ContentResult> analyze(String filePath) async {
+  Future<ContentResult> analyze(String filePath, {bool runBoard = true}) async {
     final tempFiles = <String>[]; // crop + rotated copies, removed after
     try {
-      return await _analyze(filePath, tempFiles);
+      return await _analyze(filePath, tempFiles, runBoard: runBoard);
     } finally {
       for (final f in tempFiles) {
         try {
@@ -76,8 +76,9 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
 
   Future<ContentResult> _analyze(
     String filePath,
-    List<String> tempFiles,
-  ) async {
+    List<String> tempFiles, {
+    required bool runBoard,
+  }) async {
     final sw = Stopwatch()..start();
     final input = InputImage.fromFilePath(filePath);
     // Cheap: reads only the header, no pixel decode. (EXIF rotation is not
@@ -104,7 +105,9 @@ class MlKitContentAnalyzer implements ContentAnalyzer {
     final sceneFuture = sceneRun();
     // Board detect + warp also run in their own isolate, in parallel with
     // the ML Kit labeler. Never throws (a failure means "no board").
-    final boardFuture = _boardRun(filePath, tempFiles, sw);
+    final boardFuture = runBoard
+        ? _boardRun(filePath, tempFiles, sw)
+        : Future.value(const _BoardRun(null, null, 0));
 
     // Order: labeling (cheap) -> OCR -> faces only if R-F1 needs them.
     final labels = await _labeler.processImage(input);

@@ -5,6 +5,7 @@
 
 import '../ingestion_config.dart';
 import '../pipeline_config.dart';
+import '../rules/source_rules.dart';
 import '../board/board_reading.dart';
 import '../scene/scene_classifier.dart';
 
@@ -116,9 +117,17 @@ bool sceneMakesFacesMoot(SceneResult? scene, String ocrText) =>
     scene.personal >= PipelineConfig.sceneEarlyExitPersonal &&
     ocrText.length < IngestionConfig.studyMinChars;
 
+/// P7: the board stage is for photos of a board, slide or paper, taken with a
+/// camera (the user's own, or a classmate's forwarded over WhatsApp). On a
+/// screenshot or download the largest bright rectangle is an app panel, and
+/// cropping it could only lose the header or footer.
+bool boardStageFor(IngestSource source) =>
+    source == IngestSource.camera || source == IngestSource.whatsapp;
+
 abstract class ContentAnalyzer {
   /// Reads the image at [filePath]. Throws when the file cannot be decoded.
-  Future<ContentResult> analyze(String filePath);
+  /// [runBoard]: run the board stage (P7) on this photo, see [boardStageFor].
+  Future<ContentResult> analyze(String filePath, {bool runBoard = true});
 
   /// Releases native recognisers.
   Future<void> dispose();

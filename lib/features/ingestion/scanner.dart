@@ -752,6 +752,7 @@ class Scanner {
             .skip(i)
             .take(IngestionConfig.contentBatchSize)
             .toList();
+        final rows = await repo.mediaByIds(batch);
         // Small worker pool: each slot takes the next id until none is left.
         // (Dart is single-threaded, so `next++` needs no lock; drift queues
         // the DB writes, so they stay serialized.) Each slot has its own
@@ -769,7 +770,13 @@ class Scanner {
               );
               final down = sw.elapsedMilliseconds - t0;
               if (path != null) {
-                final c = await a.analyze(path);
+                final row = rows[id];
+                final c = await a.analyze(
+                  path,
+                  runBoard:
+                      row == null ||
+                      boardStageFor(IngestSource.fromMediaSource(row.source)),
+                );
                 await _storeContent(id, c);
                 _dupAffected.add(id);
                 ok++;
