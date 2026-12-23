@@ -186,7 +186,7 @@ Map<String, SortOutcome> sortDay(
       mentioned: mentioned,
       upper: p.norm.upper,
       photoType: s.features.photoType,
-      earlyExit: sceneEarlyExit(s.features),
+      ignoreReason: ignoreReasonOf(s.features),
       noAuto: sceneOtherNoAuto(s.features),
       courseHit:
           s.features.userCodeHits > 0 ||

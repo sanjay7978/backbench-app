@@ -164,9 +164,7 @@ class CourseMatcher {
     if (c.length <= 0 || _avgLen <= 0) return 0;
     final norm =
         PipelineConfig.bm25K1 *
-        (1 -
-            PipelineConfig.bm25B +
-            PipelineConfig.bm25B * c.length / _avgLen);
+        (1 - PipelineConfig.bm25B + PipelineConfig.bm25B * c.length / _avgLen);
     var score = 0.0;
     for (final t in query) {
       final tf = c.tf[t];

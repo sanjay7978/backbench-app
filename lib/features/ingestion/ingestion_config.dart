@@ -13,7 +13,7 @@ abstract final class IngestionConfig {
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
   // v20: board region, crop and quality on the crop (P7).
-  static const pipelineVersion = 20;
+  static const pipelineVersion = 21;
   // v17: A3 gap split, WhatsApp same-day prior (v16: photo type, duplicates
   // after OCR)
   // (v15: BM25 absolute per course, hard-evidence course match, BM25
