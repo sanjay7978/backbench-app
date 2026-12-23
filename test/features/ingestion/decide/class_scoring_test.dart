@@ -288,6 +288,49 @@ void main() {
     });
   });
 
+  group('the lecturer named exactly', () {
+    test('VIT email or full name of a lecturer with one class', () {
+      for (final text in [
+        'Email: rajkumar.k@vit ac.in', // OCR lost the dot
+        'MAIL: RAJKUMAR.K@VIT.AC.IN',
+        'Contact Dr. Rajkumar K for doubts',
+      ]) {
+        expect(
+          of(score(text), 'BCSE317L').signal('s_facultyid'),
+          1,
+          reason: text,
+        );
+      }
+      // Two given names are one word in the email.
+      expect(
+        of(score('mohankumar.k@vit.ac.in'), 'BCSE318L').signal('s_facultyid'),
+        1,
+      );
+    });
+
+    test('part of a name, a typo or another address is not enough', () {
+      for (final text in [
+        'Prof. Rajkumar said so',
+        'rajkumer.k@vit.ac.in',
+        'rajkumar.s@vit.ac.in',
+        'rajkumar.k@gmail.com',
+        'rajkumar.k@vitality.com',
+      ]) {
+        expect(
+          of(score(text), 'BCSE317L').signal('s_facultyid'),
+          0,
+          reason: text,
+        );
+      }
+    });
+
+    test('a one-word name and an empty one never identify anyone', () {
+      expect(namesLecturer('RAJKUMAR', 'RAJKUMAR'), isFalse);
+      expect(namesLecturer('anything', null), isFalse);
+      expect(namesLecturer('A B', 'A B'), isFalse);
+    });
+  });
+
   test('levenshtein', () {
     expect(levenshtein('ARAVIN', 'ARAVIN'), 0);
     expect(levenshtein('ARAVIN', 'ARAVEN'), 1);

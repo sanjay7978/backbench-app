@@ -159,6 +159,28 @@ class CourseMatcher {
     return CourseMatcher._(classes, idf, avg);
   }
 
+  /// Code glues words together (`findCelebrity`, `mergeSort`), and OCR loses
+  /// the capitals. A word no course knows also counts as the longest course
+  /// word it ends with: FINDCELEBRITY -> CELEBRITY.
+  List<String> _withGluedWords(Iterable<String> words) {
+    final out = {...words};
+    for (final w in words) {
+      if (_idf.containsKey(w)) continue;
+      for (
+        var i = PipelineConfig.gluedPrefixMinLen;
+        w.length - i >= PipelineConfig.gluedWordMinLen;
+        i++
+      ) {
+        final end = w.substring(i);
+        if (_idf.containsKey(end)) {
+          out.add(end);
+          break;
+        }
+      }
+    }
+    return out.toList();
+  }
+
   /// Raw Okapi BM25 of [query] words against one class document.
   double _raw(_ClassDoc c, Iterable<String> query) {
     if (c.length <= 0 || _avgLen <= 0) return 0;
@@ -204,7 +226,7 @@ class CourseMatcher {
   /// look like a full match; classes are still ranked by it.
   Map<String, CourseMatch> match(NormalizedText text, {NormalizedText? zones}) {
     if (_classes.isEmpty) return const {};
-    final query = matchTokens(text.upper).keys.toList();
+    final query = _withGluedWords(matchTokens(text.upper).keys);
     final joined = ' ${text.joinedWords} ';
     final out = <String, CourseMatch>{};
     for (final c in _classes) {
