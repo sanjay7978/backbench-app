@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
 import '../../ingestion/scan_controller.dart';
+import '../../updates/update_card.dart';
 
 String _fmt(DateTime t) {
   final l = t.toLocal();
@@ -84,6 +85,7 @@ class SettingsScreen extends ConsumerWidget {
             subtitle: const Text('When to be reminded about deadlines'),
             onTap: () => context.push('/settings/reminders'),
           ),
+          const VersionTile(),
           // Shows the MIT notice of the bundled scene model too (main.dart).
           ListTile(
             leading: const Icon(Icons.info_outline),

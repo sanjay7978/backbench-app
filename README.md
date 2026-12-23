@@ -20,8 +20,8 @@ since about 2017). There is no iPhone version.
    select all, copy, and paste it into the app.
 5. Allow access to **all** photos, so it can find your class photos.
 
-**Updating:** download the newest version and install it over the old one. Your
-data stays. Don't uninstall first, because that deletes it.
+**Updating:** the app tells you when there is a new version (from 0.9.3 on).
+Download it and install it over the old one. Your data stays. Don't uninstall first, because that deletes it.
 
 This is an early test version. Something wrong or missing?
 [Open an issue](https://github.com/sanjay7978/backbench-app/issues), and please
@@ -44,7 +44,8 @@ don't attach photos with other people in them.
 - Backbench never asks for your VTOP password.
 - Photos are never copied, moved or deleted. The app only remembers where each
   one belongs.
-- It goes online to download the VIT academic calendar. Google's on-device text
+- It goes online to download the VIT academic calendar and, once a day, to ask
+  GitHub for the newest version number. Google's on-device text
   recognition (ML Kit) may send usage statistics to Google, not your photos.
 - To delete everything it stores: phone Settings → Apps → Backbench → Storage →
   Clear data.
@@ -96,7 +97,8 @@ overwrite each other's native libraries.
 
 ### Making a release
 
-1. Raise `version:` in `pubspec.yaml`, including the number after the `+`.
+1. Raise `version:` in `pubspec.yaml`, including the number after the `+`, and
+   `kAppVersion` in `lib/app/app_info.dart`.
 2. Merge to `main`.
 3. Run `tools/release.sh` to build and check the APK, or
    `tools/release.sh --publish` to also put it on GitHub Releases.
