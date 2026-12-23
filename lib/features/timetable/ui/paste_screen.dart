@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../feedback/report_problem.dart';
 import 'review_controller.dart';
 
 class PasteScreen extends ConsumerStatefulWidget {
@@ -66,7 +67,19 @@ class _PasteScreenState extends ConsumerState<PasteScreen> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Import timetable')),
+      appBar: AppBar(
+        title: const Text('Import timetable'),
+        actions: [
+          // Settings cannot be reached before a timetable is saved, and a
+          // failing paste is the problem we most need to hear about.
+          IconButton(
+            tooltip: 'Report a problem',
+            icon: const Icon(Icons.feedback_outlined),
+            onPressed: () =>
+                showReportProblem(context, ref, where: 'Import timetable'),
+          ),
+        ],
+      ),
       // SafeArea keeps content clear of system bars; the Scaffold already
       // resizes for the keyboard.
       body: SafeArea(

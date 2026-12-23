@@ -38,6 +38,8 @@ class FakeDeviceInfo implements DeviceInfo {
   @override
   Future<String> manufacturer() async => brand;
   @override
+  Future<String> describe() async => '$brand Model, Android 16';
+  @override
   Future<void> openAppSettings() async => opened++;
 }
 

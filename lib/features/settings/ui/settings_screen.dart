@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
+import '../../feedback/report_problem.dart';
 import '../../ingestion/scan_controller.dart';
 import '../../updates/update_card.dart';
 
@@ -84,6 +85,12 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Reminders'),
             subtitle: const Text('When to be reminded about deadlines'),
             onTap: () => context.push('/settings/reminders'),
+          ),
+          ListTile(
+            leading: const Icon(Icons.feedback_outlined),
+            title: const Text('Report a problem'),
+            subtitle: const Text('Send a message about what went wrong'),
+            onTap: () => showReportProblem(context, ref, where: 'Settings'),
           ),
           const VersionTile(),
           // Shows the MIT notice of the bundled scene model too (main.dart).

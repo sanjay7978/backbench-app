@@ -23,8 +23,9 @@ since about 2017). There is no iPhone version.
 **Updating:** the app tells you when there is a new version (from 0.9.3 on).
 Download it and install it over the old one. Your data stays. Don't uninstall first, because that deletes it.
 
-This is an early test version. Something wrong or missing?
-[Open an issue](https://github.com/sanjay7978/backbench-app/issues), and please
+This is an early test version. Something wrong or missing? Use **Report a
+problem** in the app's Settings to message the person who gave you Backbench, or
+[open an issue](https://github.com/sanjay7978/backbench-app/issues), and please
 don't attach photos with other people in them.
 
 ## What it does
