@@ -105,6 +105,27 @@ void main() {
       expect(out[2 * plane + 100], closeTo(-1, 1e-6));
     });
 
+    test('shrinking blends all pixels: fine lines become an even grey', () {
+      // One black line in every four, like small text on a laptop screen.
+      final im = img.Image(width: 1024, height: 1024)
+        ..clear(img.ColorRgb8(255, 255, 255));
+      for (var y = 0; y < 1024; y += 4) {
+        for (var x = 0; x < 1024; x++) {
+          im.setPixelRgb(x, y, 0, 0, 0);
+        }
+      }
+      final out = preprocessForClip(
+        img.encodePng(im),
+        size: 64,
+        mean: mean,
+        std: std,
+      )!;
+      // 3/4 white: 0.75 -> (0.75 - 0.5) / 0.5.
+      for (final v in out) {
+        expect(v, closeTo(0.5, 0.05));
+      }
+    });
+
     test('centre crop: a wide image keeps only its middle', () {
       // Left third blue, middle third green, right third blue.
       final im = img.Image(width: 90, height: 30)
