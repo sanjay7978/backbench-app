@@ -79,6 +79,16 @@ class AcademicCalendarRepository {
         }
       });
 
+  /// Has a calendar been imported for [semesterId]?
+  Future<bool> hasDays(int semesterId) async {
+    final row =
+        await (_db.select(_db.academicDays)
+              ..where((d) => d.semesterId.equals(semesterId))
+              ..limit(1))
+            .getSingleOrNull();
+    return row != null;
+  }
+
   /// Removes the imported days and the periods they produced.
   Future<void> clearSemester(int semesterId) =>
       _db.transaction(() => _deleteCalendarRows(semesterId));

@@ -13,6 +13,7 @@ enum SyncResult { updated, upToDate, noneAvailable, disabled, offline, error }
 
 /// AppKv keys.
 const kvSyncLast = 'calendar_sync_last';
+const kvSyncSemester = 'calendar_sync_semester'; // semester id checked then
 const kvApplied = 'calendar_applied'; // "<semester>@<version>"
 const kvSource = 'calendar_source'; // published | manual
 const kvAppliedFrom = 'calendar_applied_from'; // circular text, for display
@@ -37,20 +38,27 @@ class CalendarSyncService {
   final Future<void> Function() rescan;
   final DateTime Function() now;
 
+  /// At most once a day per semester. Without a timetable there is nothing to
+  /// apply a calendar to, so nothing is asked and no check is recorded: the
+  /// first import must get its calendar right away.
   Future<SyncResult> syncIfDue({bool force = false}) async {
     final feed = this.feed;
     if (feed == null) return SyncResult.disabled;
     try {
+      final semester = await activeSemester();
+      if (semester == null) return SyncResult.noneAvailable;
       final last = await kv.getDateTime(kvSyncLast);
+      final sameSemester =
+          await kv.getString(kvSyncSemester) == '${semester.id}';
       if (!force &&
           last != null &&
+          sameSemester &&
           now().toUtc().difference(last) < const Duration(hours: 24)) {
         return SyncResult.upToDate;
       }
-      final semester = await activeSemester();
       final list = await feed.fetch();
       await kv.setDateTime(kvSyncLast, now());
-      if (semester == null) return SyncResult.noneAvailable;
+      await kv.setString(kvSyncSemester, '${semester.id}');
       final chosen = choosePublished(
         list,
         activeSemesterName: semester.name,
@@ -61,7 +69,11 @@ class CalendarSyncService {
       final applied = await kv.getString(kvApplied);
       final key = '${chosen.semester}@${chosen.version}';
       final manual = await kv.getString(kvSource) == 'manual';
-      if (applied != null && !_isNewer(chosen, applied)) {
+      // A semester without calendar days still needs it, even if the same
+      // calendar was applied to an earlier import.
+      if (applied != null &&
+          !_isNewer(chosen, applied) &&
+          await repository.hasDays(semester.id)) {
         return SyncResult.upToDate;
       }
       if (manual) return SyncResult.upToDate; // never overwrite hand edits
