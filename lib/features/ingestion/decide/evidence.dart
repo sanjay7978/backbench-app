@@ -21,6 +21,7 @@ import 'class_scoring.dart';
 import 'doc_type.dart';
 import 'photo_type.dart';
 import '../scene/scene_classifier.dart';
+import 'junk_rules.dart';
 import 'presence_gate.dart';
 import 'sort_types.dart';
 import 'study_material.dart';
@@ -140,6 +141,8 @@ class PhotoFeatures {
     required this.chatCue,
     required this.memeCue,
     required this.socialCue,
+    this.blankImage = false,
+    this.lockScreen = false,
     required this.registrationCue,
     required this.hasEvidence,
     required this.camera,
@@ -185,6 +188,8 @@ class PhotoFeatures {
       chatCue,
       memeCue,
       socialCue,
+      blankImage,
+      lockScreen,
       registrationCue,
       hasEvidence,
       camera,
@@ -253,6 +258,8 @@ class PhotoFeatures {
     'chat_cue': chatCue,
     'meme_cue': memeCue,
     'social_cue': socialCue,
+    'blank_image': blankImage,
+    'lock_screen': lockScreen,
     'registration_cue': registrationCue,
     'day_likely_absent': dayLikelyAbsent,
     'cluster_confirmed': clusterConfirmed,
@@ -314,6 +321,8 @@ class PhotoFeatures {
       chatCue: b('chat_cue'),
       memeCue: b('meme_cue'),
       socialCue: b('social_cue'),
+      blankImage: b('blank_image'),
+      lockScreen: b('lock_screen'),
       registrationCue: b('registration_cue'),
       hasEvidence: b('academic_evidence'),
       camera: b('camera'),
@@ -515,6 +524,21 @@ PhotoFeatures buildFeatures(
     chatCue: p.cues.chat,
     memeCue: p.cues.meme,
     socialCue: p.cues.social,
+    blankImage:
+        it.ocrText != null &&
+        isBlankImage(
+          blur: blur,
+          brightness: brightness,
+          ocrChars: p.chars,
+          inSlot: p.live.isNotEmpty,
+        ),
+    // A lock screen that shows a notice about a class is still worth a look.
+    lockScreen:
+        !p.camera &&
+        !courseHit &&
+        !p.study.hasEvidence &&
+        ctx.keywords.fixedMatches(p.norm.upper).isEmpty &&
+        looksLikeLockScreen(p.norm.withPunct.toUpperCase()),
     registrationCue: p.cues.registration,
     hasEvidence: p.study.hasEvidence,
     camera: p.camera,

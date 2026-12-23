@@ -86,6 +86,14 @@ bool sceneEarlyExit(PhotoFeatures f) =>
     f.clip!.personal >= PipelineConfig.sceneEarlyExitPersonal &&
     f.ocrChars < IngestionConfig.studyMinChars;
 
+/// Why a photo is ignored before its score counts, or null.
+String? ignoreReasonOf(PhotoFeatures f) => switch (f) {
+  _ when f.blankImage => 'blank image',
+  _ when f.lockScreen => 'lock screen',
+  _ when sceneEarlyExit(f) => 'personal scene, little text',
+  _ => null,
+};
+
 double pStudyOf(PhotoFeatures f) => sigmoid(studyLogit(f));
 
 class CourseProb {
@@ -207,11 +215,11 @@ FusionDecision decideBucket({
   required String upper,
   PhotoType photoType = PhotoType.material,
   bool courseHit = false,
-  bool earlyExit = false,
+  String? ignoreReason,
   bool noAuto = false,
 }) {
   final r = _decideCore(
-    earlyExit: earlyExit,
+    ignoreReason: ignoreReason,
     pStudy: pStudy,
     probs: probs,
     scores: scores,
@@ -256,7 +264,7 @@ FusionDecision _decideCore({
   required List<String> mentioned,
   required String upper,
   required PhotoType photoType,
-  bool earlyExit = false,
+  String? ignoreReason,
 }) {
   final byId = {for (final s in scores) s.classId: s};
   final real = [
@@ -284,13 +292,13 @@ FusionDecision _decideCore({
 
   final reason = 'P(study) ${pStudy.toStringAsFixed(2)}';
 
-  if (earlyExit || pStudy < PipelineConfig.studyLow) {
+  if (ignoreReason != null || pStudy < PipelineConfig.studyLow) {
     return make(
       PhotoBucket.ignore,
       SortDecision(
         status: MediaStatus.ignored,
         rule: PhotoBucket.ignore.dbName,
-        reason: earlyExit ? 'personal scene, little text; $reason' : reason,
+        reason: ignoreReason == null ? reason : '$ignoreReason; $reason',
       ),
     );
   }

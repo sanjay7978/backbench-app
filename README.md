@@ -76,7 +76,7 @@ them are current study photos, so read these as a direction, not a promise.
 | Study photos kept | 85.7% | 97% |
 | Auto-filed photos that are study material | 100% | 95% |
 | Auto-filed into the right course | 100% | 97% |
-| Photos that need a manual check | 19.0% | 10% |
+| Photos that need a manual check | 17.6% | 10% |
 
 ## For developers
 
