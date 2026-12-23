@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../features/calendar/sync/calendar_sync_hook.dart';
 import '../features/deadlines/reminders/reminder_bootstrap.dart';
 import '../features/ingestion/ui/scan_lifecycle_hook.dart';
+import '../features/subjects/syllabus/syllabus_sync.dart';
 import 'app_info.dart';
 import 'messenger.dart';
 import 'router.dart';
@@ -23,7 +24,9 @@ class App extends ConsumerWidget {
       // builder wraps every screen, so the hook lives as long as the app.
       builder: (context, child) => ReminderBootstrap(
         child: CalendarSyncHook(
-          child: ScanLifecycleHook(child: child ?? const SizedBox.shrink()),
+          child: SyllabusSyncHook(
+            child: ScanLifecycleHook(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );

@@ -44,8 +44,9 @@ don't attach photos with other people in them.
 - Backbench never asks for your VTOP password.
 - Photos are never copied, moved or deleted. The app only remembers where each
   one belongs.
-- It goes online to download the VIT academic calendar and, once a day, to ask
-  GitHub for the newest version number. Google's on-device text
+- It goes online to download the VIT academic calendar and the syllabi of your
+  courses (it sends the course codes), and to ask GitHub for the newest version
+  number. Google's on-device text
   recognition (ML Kit) may send usage statistics to Google, not your photos.
 - To delete everything it stores: phone Settings → Apps → Backbench → Storage →
   Clear data.
@@ -94,6 +95,13 @@ flutter run --dart-define-from-file=config/backend.json
 You need `cmake` (`brew install cmake`). The first build compiles OpenCV and
 takes several minutes. Don't run two `flutter test` commands at once: they
 overwrite each other's native libraries.
+
+### Adding syllabi
+
+The app downloads the syllabi of a person's courses from Supabase
+(`supabase/course_syllabi.sql`). To add or change some, put one text file per
+course in a folder, named by course code, and run
+`python3 tools/syllabi/publish.py <folder>`, then again with `--publish`.
 
 ### Making a release
 
