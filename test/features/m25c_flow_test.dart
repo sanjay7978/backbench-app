@@ -288,7 +288,8 @@ void main() {
     await addMedia(
       tester,
       'b',
-      inClass.add(const Duration(minutes: 10)),
+      // More than the 12 min that would put it on the same Inbox card.
+      inClass.add(const Duration(minutes: 15)),
       MediaStatus.inbox,
     );
     await addMedia(

@@ -96,31 +96,36 @@ class InboxScreen extends ConsumerWidget {
       );
     }
 
-    // One user answer on a review card. [classId] null = "Not class
+    // One user answer on a review card: one photo, or a whole group. [classId] null = "Not class
     // material" (ignored). Both go through the same repository methods the
     // batch actions use, so they are logged as user corrections and the photo
     // becomes user-owned.
-    Future<void> answer(ReviewEntry e, {String? classId}) async {
+    Future<void> answer(List<ReviewEntry> es, {String? classId}) async {
+      final e = es.first;
+      final many = es.length > 1;
       Future<UndoSnapshot> apply(IngestionRepository repo, Set<String> ids) =>
           classId == null ? repo.ignore(ids) : repo.assignToClass(ids, classId);
       final label = classId == null
-          ? 'Marked as not class material'
-          : 'Assigned to ${ref.read(classInfosProvider)[classId]?.label ?? 'subject'}';
+          ? (many
+                ? '${es.length} photos marked as not class material'
+                : 'Marked as not class material')
+          : '${many ? '${es.length} photos assigned' : 'Assigned'} to ${ref.read(classInfosProvider)[classId]?.label ?? 'subject'}';
       final snapshot = await runUndoable(
         context,
         ref,
         message: label,
-        action: (repo) => apply(repo, {e.assetId}),
+        action: (repo) => apply(repo, {for (final x in es) x.assetId}),
       );
       if (snapshot == null || !context.mounted) return;
 
-      final similar = similarTo(e, entries);
+      // A group card already answered for every photo taken together.
+      final similar = many ? const <ReviewEntry>[] : similarTo(e, entries);
       if (similar.isEmpty) {
         if (classId != null) {
           await afterUserMove(
             context,
             ref,
-            moved: [e.item],
+            moved: [for (final x in es) x.item],
             toClassId: classId,
             moveSnapshot: snapshot,
             moveMessage: label,
@@ -128,7 +133,7 @@ class InboxScreen extends ConsumerWidget {
         }
         return;
       }
-      // Offer the same answer for photos from the same lecture. This replaces
+      // Offer the same answer for the photos taken together with this one. This replaces
       // the Undo snackbar (a SnackBar can carry only one action).
       final messenger = ScaffoldMessenger.of(context);
       messenger
@@ -145,7 +150,11 @@ class InboxScreen extends ConsumerWidget {
                 if (!context.mounted) return;
                 // Re-read: some of them may have been answered meanwhile.
                 final now = ref.read(inboxEntriesProvider).value ?? const [];
-                final ids = {for (final s in similarTo(e, now)) s.assetId};
+                final left = {for (final x in now) x.assetId};
+                final ids = {
+                  for (final s in similar)
+                    if (left.contains(s.assetId)) s.assetId,
+                };
                 if (ids.isEmpty) return;
                 runUndoable(
                   context,
@@ -242,15 +251,15 @@ class InboxScreen extends ConsumerWidget {
               : _ReviewList(
                   entries: entries,
                   selected: selected,
-                  onFile: (e, classId) => answer(e, classId: classId),
-                  onNotClassMaterial: (e) => answer(e),
-                  onOther: (e) async {
+                  onFile: (es, classId) => answer(es, classId: classId),
+                  onNotClassMaterial: answer,
+                  onOther: (es) async {
                     final to = await pickClass(
                       context,
                       title: 'Assign to subject',
                     );
                     if (to != null && context.mounted) {
-                      await answer(e, classId: to);
+                      await answer(es, classId: to);
                     }
                   },
                 ),
@@ -261,7 +270,7 @@ class InboxScreen extends ConsumerWidget {
 }
 
 /// The day-sectioned list of review cards.
-class _ReviewList extends ConsumerWidget {
+class _ReviewList extends ConsumerStatefulWidget {
   const _ReviewList({
     required this.entries,
     required this.selected,
@@ -271,13 +280,32 @@ class _ReviewList extends ConsumerWidget {
   });
   final List<ReviewEntry> entries;
   final Set<String> selected;
-  final void Function(ReviewEntry e, String classId) onFile;
-  final void Function(ReviewEntry e) onNotClassMaterial;
-  final void Function(ReviewEntry e) onOther;
+  final void Function(List<ReviewEntry> es, String classId) onFile;
+  final void Function(List<ReviewEntry> es) onNotClassMaterial;
+  final void Function(List<ReviewEntry> es) onOther;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final days = groupByDay(entries);
+  ConsumerState<_ReviewList> createState() => _ReviewListState();
+}
+
+class _ReviewListState extends ConsumerState<_ReviewList> {
+  /// Photos whose group the user split; each keeps its own card.
+  final Set<String> _split = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final selected = widget.selected;
+    final days = groupByDay(widget.entries);
+    final cards = [
+      for (final d in days)
+        [
+          for (final g in groupTakenTogether(d.entries))
+            if (g.assetIds.any(_split.contains))
+              for (final e in g.entries) ReviewGroup([e])
+            else
+              g,
+        ],
+    ];
     final order = [
       for (final d in days)
         for (final e in d.entries) e.assetId,
@@ -289,7 +317,7 @@ class _ReviewList extends ConsumerWidget {
     // which keeps a long Inbox fast.
     return CustomScrollView(
       slivers: [
-        for (final d in days) ...[
+        for (final (di, d) in days.indexed) ...[
           SliverToBoxAdapter(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
@@ -300,21 +328,24 @@ class _ReviewList extends ConsumerWidget {
             ),
           ),
           SliverList.builder(
-            itemCount: d.entries.length,
+            itemCount: cards[di].length,
             itemBuilder: (context, i) {
-              final e = d.entries[i];
+              final g = cards[di][i];
+              final ids = g.assetIds;
               return _ReviewCard(
                 // Key by asset so a card keeps its "kept" state when the
                 // list reorders.
-                key: ValueKey(e.assetId),
-                entry: e,
-                selected: selected.contains(e.assetId),
+                key: ValueKey(g.cover.assetId),
+                group: g,
+                selected: ids.every(selected.contains),
                 selecting: selecting,
-                onToggle: () => selection.toggle(e.assetId),
-                onOpen: () => context.push('/photo/${e.assetId}', extra: order),
-                onFile: (c) => onFile(e, c),
-                onNotClassMaterial: () => onNotClassMaterial(e),
-                onOther: () => onOther(e),
+                onToggle: () => selection.toggleAll(ids),
+                onOpen: () =>
+                    context.push('/photo/${g.cover.assetId}', extra: order),
+                onSplit: () => setState(() => _split.addAll(ids)),
+                onFile: (c) => widget.onFile(g.entries, c),
+                onNotClassMaterial: () => widget.onNotClassMaterial(g.entries),
+                onOther: () => widget.onOther(g.entries),
               );
             },
           ),
@@ -328,20 +359,22 @@ class _ReviewList extends ConsumerWidget {
 class _ReviewCard extends ConsumerStatefulWidget {
   const _ReviewCard({
     super.key,
-    required this.entry,
+    required this.group,
     required this.selected,
     required this.selecting,
     required this.onToggle,
     required this.onOpen,
+    required this.onSplit,
     required this.onFile,
     required this.onNotClassMaterial,
     required this.onOther,
   });
-  final ReviewEntry entry;
+  final ReviewGroup group;
   final bool selected;
   final bool selecting;
   final VoidCallback onToggle;
   final VoidCallback onOpen;
+  final VoidCallback onSplit;
   final void Function(String classId) onFile;
   final VoidCallback onNotClassMaterial;
   final VoidCallback onOther;
@@ -357,14 +390,15 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
 
   @override
   Widget build(BuildContext context) {
-    final e = widget.entry;
+    final g = widget.group;
+    final many = g.length > 1;
     final infos = ref.watch(classInfosProvider);
     final scheme = Theme.of(context).colorScheme;
     final chips = [
-      for (final id in e.chips)
+      for (final id in g.chips)
         if (infos[id] != null) infos[id]!,
     ];
-    final asking = e.kind == ReviewKind.keep && !_kept;
+    final asking = g.kind == ReviewKind.keep && !_kept;
     return Card(
       margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
       color: widget.selected ? scheme.primaryContainer : null,
@@ -386,8 +420,29 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(8),
-                      child: AssetThumbnail(e.assetId),
+                      child: AssetThumbnail(g.cover.assetId),
                     ),
+                    if (many)
+                      Positioned(
+                        left: 4,
+                        bottom: 4,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: Colors.black54,
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            child: Text(
+                              '${g.length}',
+                              style: const TextStyle(color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ),
                     if (widget.selecting)
                       Positioned(
                         top: 4,
@@ -413,10 +468,19 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
                       children: [
                         Text(
                           asking
-                              ? 'Is this class material?'
-                              : 'Which course is this?',
+                              ? (many
+                                    ? 'Are these class material?'
+                                    : 'Is this class material?')
+                              : (many
+                                    ? 'Which course are these?'
+                                    : 'Which course is this?'),
                           style: Theme.of(context).textTheme.titleSmall,
                         ),
+                        if (many)
+                          Text(
+                            '${g.length} photos taken together',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
                         const SizedBox(height: 8),
                         // Wrap flows the chips onto a second line on narrow
                         // screens instead of overflowing.
@@ -451,6 +515,11 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
                                   ),
                                 ],
                         ),
+                        if (many)
+                          TextButton(
+                            onPressed: widget.onSplit,
+                            child: const Text('Show separately'),
+                          ),
                       ],
                     ),
             ),

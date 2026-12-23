@@ -1,11 +1,13 @@
 // Pure Dart: turns Inbox rows (+ their evidence rows) into review cards,
-// groups them by IST day and finds "similar" photos (same session).
+// groups them by IST day and joins photos taken together (one card, one
+// answer).
 
 import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/db/app_database.dart';
 import '../../../core/db/enums.dart';
 import '../../../core/time/ist.dart';
+import '../../ingestion/pipeline_config.dart';
 
 /// What the card asks the user.
 enum ReviewKind {
@@ -22,6 +24,7 @@ class ReviewEntry {
     required this.kind,
     required this.chips,
     required this.sessionKey,
+    this.slotClassId,
   });
 
   final MediaItem item;
@@ -32,6 +35,9 @@ class ReviewEntry {
 
   /// Photos with the same non-null key were taken in one lecture.
   final String? sessionKey;
+
+  /// The class whose slot the photo was taken in, if any.
+  final String? slotClassId;
 
   String get assetId => item.assetId;
 
@@ -64,6 +70,7 @@ List<ReviewEntry> buildEntries(
           : ReviewKind.course,
       chips: chooseChips(m, evidence[m.assetId]),
       sessionKey: evidence[m.assetId]?.sessionKey,
+      slotClassId: evidence[m.assetId]?.slotClassId,
     ),
 ];
 
@@ -128,13 +135,122 @@ String dayHeader(ReviewDay d, tz.TZDateTime now) {
   return '$label · $n';
 }
 
-/// Other Inbox photos from the same session as [answered] (empty when it has
-/// no session key). Inbox only: filed photos are not in [all].
+/// Photos taken together: one card, one answer. Never empty.
+class ReviewGroup {
+  const ReviewGroup(this.entries);
+  final List<ReviewEntry> entries;
+
+  ReviewEntry get cover => entries.first;
+  int get length => entries.length;
+  Set<String> get assetIds => {for (final e in entries) e.assetId};
+
+  /// "Is this class material?" is asked if any photo needs it.
+  ReviewKind get kind => entries.any((e) => e.kind == ReviewKind.keep)
+      ? ReviewKind.keep
+      : ReviewKind.course;
+
+  /// The two courses guessed most often; a first guess counts double.
+  List<String> get chips {
+    final votes = <String, int>{};
+    for (final e in entries) {
+      for (final (i, id) in e.chips.indexed) {
+        votes[id] = (votes[id] ?? 0) + (i == 0 ? 2 : 1);
+      }
+    }
+    // Ties keep the order of first appearance (the sort must be stable).
+    final ids = votes.keys.toList();
+    final order = {for (final (i, id) in ids.indexed) id: i};
+    ids.sort((a, b) {
+      final v = votes[b]!.compareTo(votes[a]!);
+      return v != 0 ? v : order[a]!.compareTo(order[b]!);
+    });
+    return ids.take(2).toList();
+  }
+}
+
+/// Sources whose time is when the image was received or saved, not taken:
+/// forwards that arrive together can be about different subjects.
+const _notTakenHere = {
+  MediaSource.whatsapp,
+  MediaSource.otherChat,
+  MediaSource.download,
+  MediaSource.shared,
+};
+
+/// Joins photos taken together, keeping the order of [entries]:
+/// * photos of one lecture session (same [ReviewEntry.sessionKey]);
+/// * other photos from the same folder and IST day, each less than
+///   [PipelineConfig.sessionGapMin] minutes after the one before.
+/// Photos from two different class slots are never joined, and dated notices
+/// and forwarded or downloaded images always keep their own card.
+List<ReviewGroup> groupTakenTogether(Iterable<ReviewEntry> entries) {
+  final list = entries.toList();
+  final buckets = <String, List<ReviewEntry>>{};
+  for (final e in list) {
+    final t = e.item.takenAt;
+    if (t == null ||
+        e.isAnnouncement ||
+        _notTakenHere.contains(e.item.source)) {
+      continue;
+    }
+    final l = tz.TZDateTime.from(t, ist);
+    final day = '${l.year}-${l.month}-${l.day}';
+    final key = e.sessionKey != null
+        ? 'session|${e.sessionKey}|$day'
+        : 'folder|${e.item.source.name}|${e.item.relativePath ?? ''}|$day';
+    buckets.putIfAbsent(key, () => []).add(e);
+  }
+
+  final groupOf = <String, List<ReviewEntry>>{}; // asset id -> its group
+  for (final b in buckets.values) {
+    b.sort((x, y) => x.item.takenAt!.compareTo(y.item.takenAt!));
+    List<ReviewEntry>? cur;
+    String? slot; // the class slot of the current group, once known
+    for (final e in b) {
+      final near =
+          cur != null &&
+          (e.sessionKey != null ||
+              e.item.takenAt!.difference(cur.last.item.takenAt!) <
+                  const Duration(minutes: PipelineConfig.sessionGapMin));
+      final sameSlot =
+          slot == null || e.slotClassId == null || slot == e.slotClassId;
+      if (!near || !sameSlot) {
+        cur = [];
+        slot = null;
+      }
+      cur.add(e);
+      slot ??= e.slotClassId;
+      groupOf[e.assetId] = cur;
+    }
+  }
+
+  final done = <String>{};
+  final out = <ReviewGroup>[];
+  for (final e in list) {
+    if (!done.add(e.assetId)) continue;
+    final ids = {
+      for (final g in groupOf[e.assetId] ?? [e]) g.assetId,
+    };
+    done.addAll(ids);
+    // Members in list order, so the cover is the newest photo.
+    out.add(
+      ReviewGroup([
+        for (final x in list)
+          if (ids.contains(x.assetId)) x,
+      ]),
+    );
+  }
+  return out;
+}
+
+/// The other Inbox photos taken together with [answered], see
+/// [groupTakenTogether]. Inbox only: filed photos are not in [all].
 List<ReviewEntry> similarTo(ReviewEntry answered, Iterable<ReviewEntry> all) {
-  final key = answered.sessionKey;
-  if (key == null) return const [];
+  final group = groupTakenTogether(all)
+      .where((g) => g.assetIds.contains(answered.assetId))
+      .firstOrNull;
   return [
-    for (final e in all)
-      if (e.sessionKey == key && e.assetId != answered.assetId) e,
+    for (final e in group?.entries ?? const <ReviewEntry>[])
+      if (e.assetId != answered.assetId) e,
   ];
 }

@@ -18,6 +18,11 @@ class InboxSelection extends Notifier<Set<String>> {
   void toggle(String id) =>
       state = state.contains(id) ? ({...state}..remove(id)) : {...state, id};
 
+  /// Selects all of [ids], or unselects them when all are selected already.
+  void toggleAll(Set<String> ids) => state = ids.every(state.contains)
+      ? state.difference(ids)
+      : {...state, ...ids};
+
   void selectAll(Iterable<String> ids) => state = {...ids};
 
   void clear() => state = const {};
