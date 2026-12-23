@@ -4,7 +4,7 @@ import 'package:backbench/features/timetable/parser/vtop_parser.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  final sample = File('test/fixtures/timetables/vtop_sample.txt')
+  final sample = File('test/fixtures/timetables/vtop_sample_anon.txt')
       .readAsStringSync()
       .replaceAll('\r\n', '\n');
   final base = parseVtopTimetable(sample);

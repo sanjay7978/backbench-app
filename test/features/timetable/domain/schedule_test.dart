@@ -13,7 +13,7 @@ void main() {
   setUpAll(() {
     tzdata.initializeTimeZones();
     final r = parseVtopTimetable(
-      File('test/fixtures/timetables/vtop_sample.txt').readAsStringSync(),
+      File('test/fixtures/timetables/vtop_sample_anon.txt').readAsStringSync(),
     );
     schedule = Schedule(
       buildClassSlots(sessions: r.sessions, courses: r.courses),

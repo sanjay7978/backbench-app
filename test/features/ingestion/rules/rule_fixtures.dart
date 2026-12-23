@@ -18,7 +18,7 @@ class Fixture {
 
 Fixture loadFixture() {
   final r = parseVtopTimetable(
-    File('test/fixtures/timetables/vtop_sample.txt').readAsStringSync(),
+    File('test/fixtures/timetables/vtop_sample_anon.txt').readAsStringSync(),
   );
   return Fixture(buildClassSlots(sessions: r.sessions, courses: r.courses), {
     for (final c in r.courses) c.code: c.classId!,

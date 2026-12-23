@@ -36,7 +36,7 @@ void main() {
       examDates: () => const ExamDates(),
       clock: () => now,
     );
-    final raw = File('test/fixtures/timetables/vtop_sample.txt')
+    final raw = File('test/fixtures/timetables/vtop_sample_anon.txt')
         .readAsStringSync();
     await TimetableRepository(db).saveSemester(
       TimetableDraft.fromParseResult(parseVtopTimetable(raw)),
@@ -94,7 +94,7 @@ void main() {
     'Inbox screenshot: subject taken from the course title in the text',
     () async {
       final r = parseVtopTimetable(
-        File('test/fixtures/timetables/vtop_sample.txt').readAsStringSync(),
+        File('test/fixtures/timetables/vtop_sample_anon.txt').readAsStringSync(),
       );
       final withSlots = SuggestionService(
         db,

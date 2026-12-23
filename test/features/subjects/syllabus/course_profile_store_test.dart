@@ -26,7 +26,7 @@ void main() {
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     repo = TimetableRepository(db, clock: () => now);
-    paste = File('test/fixtures/timetables/vtop_sample.txt').readAsStringSync();
+    paste = File('test/fixtures/timetables/vtop_sample_anon.txt').readAsStringSync();
     draft = TimetableDraft.fromParseResult(parseVtopTimetable(paste));
   });
   tearDown(() => db.close());

@@ -41,7 +41,7 @@ void main() {
   late FakeGallerySource gallery;
 
   Future<void> seed(WidgetTester tester) async {
-    final raw = File('test/fixtures/timetables/vtop_sample.txt')
+    final raw = File('test/fixtures/timetables/vtop_sample_anon.txt')
         .readAsStringSync();
     db = AppDatabase(NativeDatabase.memory());
     final draft = TimetableDraft.fromParseResult(parseVtopTimetable(raw));

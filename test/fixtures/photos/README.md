@@ -2,7 +2,7 @@
 
 Ground truth for the sorting pipeline (docs/pipeline.md, "Evaluation harness
 and targets"). The photos are personal gallery images: they stay on this Mac
-(git-ignored); only `labels.csv` and this file are committed. Each file is a
+(git-ignored); only this file is committed. Each file is a
 copy named `<gallery asset id>__<original file name>`; the original is still
 in the phone's gallery, and the harness scans the original.
 

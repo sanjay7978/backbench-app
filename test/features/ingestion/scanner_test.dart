@@ -79,7 +79,7 @@ void main() {
   late GalleryAsset inside, near, shot, old;
 
   setUp(() async {
-    final raw = File('test/fixtures/timetables/vtop_sample.txt')
+    final raw = File('test/fixtures/timetables/vtop_sample_anon.txt')
         .readAsStringSync();
     final draft = TimetableDraft.fromParseResult(parseVtopTimetable(raw));
     db = AppDatabase(NativeDatabase.memory());

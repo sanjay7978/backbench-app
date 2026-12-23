@@ -59,7 +59,7 @@ void main() {
 
   test('sample: 11 courses, 29 sessions, semester name', () {
     final r = parseVtopTimetable(
-      File('test/fixtures/timetables/vtop_sample.txt').readAsStringSync(),
+      File('test/fixtures/timetables/vtop_sample_anon.txt').readAsStringSync(),
     );
     expect(r.courses.length, 11);
     expect(r.sessions.length, 29);

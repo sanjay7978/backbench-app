@@ -55,10 +55,13 @@ android/local.properties
 # Local backend settings (Supabase URL and key)
 config/backend.json
 
-# Eval set: personal gallery photos stay on this Mac (labels.csv is committed).
+# Eval set: personal gallery photos and their labels stay on this Mac.
 /test/fixtures/photos/*
-!/test/fixtures/photos/labels.csv
 !/test/fixtures/photos/README.md
 /eval_history/
 /test/fixtures/Syllabus/
 /test/fixtures/syllabus_text/
+/dist/
+
+# The original timetable paste (real faculty names); tests use the _anon copy.
+/test/fixtures/timetables/vtop_sample.txt

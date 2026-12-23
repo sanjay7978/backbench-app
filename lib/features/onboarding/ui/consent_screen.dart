@@ -93,12 +93,15 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                   const SizedBox(height: 16),
                   point(
                     Icons.visibility_outlined,
-                    'Now it reads only each photo’s date, size and folder. '
-                    'Later it will also read the text inside images.',
+                    'To sort them, it reads each photo’s date and folder, '
+                    'the text in it, and whether it shows a board, a slide '
+                    'or people.',
                   ),
                   point(
                     Icons.phone_android,
-                    'Everything stays on your phone. Nothing is uploaded.',
+                    'This happens on your phone. Your photos and their text '
+                    'are never uploaded. Google’s text reader may send usage '
+                    'statistics, but not your photos.',
                   ),
                   point(
                     Icons.photo_library_outlined,
@@ -107,8 +110,9 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                   ),
                   point(
                     Icons.delete_outline,
-                    'You can wipe everything $kAppName stores at any time in '
-                    'Settings.',
+                    'To wipe everything $kAppName stores, open your phone’s '
+                    'Settings > Apps > $kAppName > Storage > Clear data. '
+                    'Your gallery is not touched.',
                   ),
                 ],
               ),

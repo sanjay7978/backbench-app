@@ -60,7 +60,7 @@ void main() {
     tester,
   ) async {
     final (db, gallery) = await pump(tester, makeRouter());
-    expect(find.textContaining('Nothing is uploaded'), findsOneWidget);
+    expect(find.textContaining('are never uploaded'), findsOneWidget);
 
     await tester.tap(find.text('Allow and scan'));
     await tester.pump();

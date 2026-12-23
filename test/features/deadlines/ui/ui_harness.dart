@@ -98,7 +98,7 @@ Future<void> settle(WidgetTester tester, {int rounds = 3}) async {
 
 /// A harness whose DB holds the sample timetable (11 courses).
 Future<Harness> newHarness(WidgetTester tester) async {
-  final raw = File('test/fixtures/timetables/vtop_sample.txt')
+  final raw = File('test/fixtures/timetables/vtop_sample_anon.txt')
       .readAsStringSync();
   final db = AppDatabase(NativeDatabase.memory());
   await tester.runAsync(() async {

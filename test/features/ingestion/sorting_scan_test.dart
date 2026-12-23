@@ -84,7 +84,7 @@ void main() {
       analyzer.results['/fake/$id.jpg'] = c;
 
   setUp(() async {
-    final raw = File('test/fixtures/timetables/vtop_sample.txt')
+    final raw = File('test/fixtures/timetables/vtop_sample_anon.txt')
         .readAsStringSync();
     db = AppDatabase(NativeDatabase.memory());
     final timetable = TimetableRepository(db);

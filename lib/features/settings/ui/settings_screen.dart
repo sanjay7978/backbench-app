@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_info.dart';
 import '../../ingestion/scan_controller.dart';
 
 String _fmt(DateTime t) {
@@ -82,6 +83,14 @@ class SettingsScreen extends ConsumerWidget {
             title: const Text('Reminders'),
             subtitle: const Text('When to be reminded about deadlines'),
             onTap: () => context.push('/settings/reminders'),
+          ),
+          // Shows the MIT notice of the bundled scene model too (main.dart).
+          ListTile(
+            leading: const Icon(Icons.info_outline),
+            title: const Text('Licences'),
+            subtitle: const Text('Open-source software used by $kAppName'),
+            onTap: () =>
+                showLicensePage(context: context, applicationName: kAppName),
           ),
         ],
       ),
