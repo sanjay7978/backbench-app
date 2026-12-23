@@ -75,7 +75,8 @@ class SuggestionService {
   /// How many newest has_date items [forClasses] looks at.
   static const maxItemsScanned = 50;
 
-  DateTime _now(DateTime? now) => nowIst(clock: now == null ? _clock : () => now);
+  DateTime _now(DateTime? now) =>
+      nowIst(clock: now == null ? _clock : () => now);
 
   /// Suggestions for one photo.
   ///  * R-L3: relative dates resolve against the photo's taken_at.
@@ -145,7 +146,10 @@ class SuggestionService {
               ..where(
                 (m) =>
                     m.classId.isIn(classIds) &
-                    m.status.isIn([MediaStatus.auto.name, MediaStatus.user.name]) &
+                    m.status.isIn([
+                      MediaStatus.auto.name,
+                      MediaStatus.user.name,
+                    ]) &
                     m.tags.like('%"has_date"%'),
               )
               ..orderBy([(m) => OrderingTerm.desc(m.takenAt)])

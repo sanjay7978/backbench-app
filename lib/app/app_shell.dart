@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../features/ingestion/ingestion_providers.dart';
+import '../features/inbox/ui/inbox_controller.dart';
 
 /// Bottom navigation around the Home / Subjects / Calendar / Inbox branches.
 class AppShell extends ConsumerWidget {
@@ -11,7 +11,7 @@ class AppShell extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final inbox = ref.watch(inboxCountProvider).value ?? 0;
+    final inbox = ref.watch(inboxBadgeProvider);
     return Scaffold(
       body: navigationShell,
       bottomNavigationBar: NavigationBar(

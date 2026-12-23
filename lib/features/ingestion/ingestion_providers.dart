@@ -10,7 +10,6 @@ import 'content/mlkit_content_analyzer.dart';
 import 'gallery/gallery_source.dart';
 import 'gallery/photo_manager_source.dart';
 import 'ingestion_repository.dart';
-import 'rules/learning_rules.dart';
 import 'scanner.dart';
 
 export 'content/mlkit_content_analyzer.dart' show contentAnalyzerProvider;
@@ -26,18 +25,6 @@ final ingestionRepositoryProvider = Provider<IngestionRepository>(
     clock: ref.watch(clockProvider),
   ),
 );
-
-/// Number of photos waiting in the Inbox (live).
-/// R-M5: items older than 30 days stay in the Inbox but are not counted.
-final inboxCountProvider = StreamProvider<int>((ref) {
-  final clock = ref.watch(clockProvider);
-  return ref
-      .watch(ingestionRepositoryProvider)
-      .watchInbox()
-      .map(
-        (rows) => inboxBadgeCount([for (final r in rows) r.takenAt], clock()),
-      );
-});
 
 /// The phone's screen size in pixels. Overridable in tests.
 final deviceSizeProvider = Provider<Size?>((_) {

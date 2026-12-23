@@ -29,7 +29,8 @@ void main() {
   late String classA; // BCSE305L
   late String classB; // BCSE301L
 
-  Future<void> pumpInbox(WidgetTester tester) async {
+  /// [extraDays]: one more photo for each of the days before.
+  Future<void> pumpInbox(WidgetTester tester, {int extraDays = 0}) async {
     final raw = File('test/fixtures/timetables/vtop_sample_anon.txt')
         .readAsStringSync();
     db = AppDatabase(NativeDatabase.memory());
@@ -74,6 +75,9 @@ void main() {
       await add('c1', 0, 'review_course', 's1');
       await add('c2', 3, 'review_course', 's1');
       await add('k1', 60, 'review_keep', null);
+      for (var d = 1; d <= extraDays; d++) {
+        await add('old$d', -d * 24 * 60, 'review_keep', null);
+      }
     });
     await tester.pumpWidget(
       ProviderScope(
@@ -149,7 +153,10 @@ void main() {
 
   testWidgets('long-press selects the whole group', (tester) async {
     await pumpInbox(tester);
-    await tester.longPress(find.text('2')); // the count on the cover
+    // The count on the cover, not the one on the Inbox tab.
+    await tester.longPress(
+      find.descendant(of: find.byType(Card), matching: find.text('2')),
+    );
     await tester.pump();
     expect(find.text('2 selected'), findsOneWidget);
     await teardown(tester);
@@ -178,6 +185,40 @@ void main() {
     expect(c1!.status, MediaStatus.user);
     expect(c1.classId, classA);
     expect((await row(tester, 'k1'))!.status, MediaStatus.inbox);
+    await teardown(tester);
+  });
+
+  testWidgets('15 cards at most; the rest are in Older photos and move up', (
+    tester,
+  ) async {
+    // 2 cards today + 15 older days = 17 cards, so 2 wait.
+    await pumpInbox(tester, extraDays: 15);
+    expect(find.widgetWithText(Badge, '15'), findsWidgets);
+    final link = find.text('2 older photos waiting');
+    await tester.scrollUntilVisible(
+      link,
+      400,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(link);
+    await settle(tester);
+    expect(find.text('Older photos'), findsOneWidget);
+    expect(find.text('Is this class material?'), findsNWidgets(2));
+
+    // Answering here works like in the Inbox.
+    await tester.tap(find.text('Not class material').first);
+    await settle(tester);
+    expect((await row(tester, 'old14'))!.status, MediaStatus.ignored);
+    expect(find.text('Is this class material?'), findsOneWidget);
+
+    // Back in the Inbox, an answer lets the last one move up.
+    await tester.pageBack();
+    await settle(tester);
+    expect(find.text('1 older photo waiting'), findsOneWidget);
+    await tester.tap(find.text('Not class material').last);
+    await settle(tester);
+    expect(find.textContaining('older photo'), findsNothing);
+    expect((await row(tester, 'old15'))!.status, MediaStatus.inbox);
     await teardown(tester);
   });
 }

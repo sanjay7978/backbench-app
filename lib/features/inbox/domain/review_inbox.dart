@@ -254,3 +254,52 @@ List<ReviewEntry> similarTo(ReviewEntry answered, Iterable<ReviewEntry> all) {
       if (e.assetId != answered.assetId) e,
   ];
 }
+
+/// What the Inbox asks about now, and what waits in "Older photos".
+class InboxSplit {
+  const InboxSplit({
+    required this.shown,
+    required this.older,
+    required this.cards,
+  });
+
+  final List<ReviewEntry> shown, older;
+
+  /// The review cards behind [shown] (photos taken together share one).
+  final List<ReviewGroup> cards;
+}
+
+/// Splits the Inbox so it never asks about more than [maxCards] cards:
+/// dated notices of the last [PipelineConfig.inboxNoticeDays] days first, then
+/// the newest photos. A card is never cut in two. When cards are answered, the
+/// next ones move up on their own, because this is computed from what is left.
+InboxSplit splitInbox(
+  List<ReviewEntry> entries,
+  tz.TZDateTime now, {
+  int maxCards = PipelineConfig.inboxMaxCards,
+}) {
+  final since = now.subtract(
+    const Duration(days: PipelineConfig.inboxNoticeDays),
+  );
+  bool urgent(ReviewGroup g) =>
+      g.cover.isAnnouncement && (g.cover.item.takenAt?.isAfter(since) ?? false);
+  final cards = [
+    for (final d in groupByDay(entries)) ...groupTakenTogether(d.entries),
+  ];
+  final top = [
+    ...cards.where(urgent),
+    ...cards.where((g) => !urgent(g)),
+  ].take(maxCards).toList();
+  final ids = {for (final g in top) ...g.assetIds};
+  return InboxSplit(
+    shown: [
+      for (final e in entries)
+        if (ids.contains(e.assetId)) e,
+    ],
+    older: [
+      for (final e in entries)
+        if (!ids.contains(e.assetId)) e,
+    ],
+    cards: top,
+  );
+}
