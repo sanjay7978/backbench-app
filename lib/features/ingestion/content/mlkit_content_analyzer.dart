@@ -323,15 +323,19 @@ class _Read {
   List<TextBlock> get blocks => recognized.blocks;
 }
 
+/// The full reading stack (scene model + board stage). The app and the eval
+/// harness both build it here, so they always read photos the same way.
+MlKitContentAnalyzer standardContentAnalyzer() => MlKitContentAnalyzer(
+  scene: OnnxSceneClassifier(),
+  detector: const OpenCvBoardDetector(),
+  cropper: const OpenCvBoardCropper(),
+  rotator: const OpenCvImageRotator(),
+);
+
 /// One analyser for the app; closes the native models when disposed.
 /// Override in tests with a fake.
 final contentAnalyzerProvider = Provider<ContentAnalyzer>((ref) {
-  final a = MlKitContentAnalyzer(
-    scene: OnnxSceneClassifier(),
-    detector: const OpenCvBoardDetector(),
-    cropper: const OpenCvBoardCropper(),
-    rotator: const OpenCvImageRotator(),
-  );
+  final a = standardContentAnalyzer();
   ref.onDispose(a.dispose);
   return a;
 });

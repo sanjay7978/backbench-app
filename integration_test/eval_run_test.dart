@@ -17,7 +17,6 @@ import 'dart:ui' show PlatformDispatcher;
 
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/features/ingestion/content/mlkit_content_analyzer.dart';
-import 'package:backbench/features/ingestion/scene/onnx_scene_classifier.dart';
 import 'package:backbench/features/subjects/syllabus/course_profile_store.dart';
 import 'package:backbench/features/ingestion/ingestion_config.dart';
 import 'package:backbench/features/ingestion/ingestion_repository.dart';
@@ -64,7 +63,7 @@ void main() {
     final db = await _scratchCopyOfAppDb();
     final syllabi = await _loadSyllabi(db, ext);
     final gallery = EvalGallerySource(ids);
-    final analyzer = MlKitContentAnalyzer(scene: OnnxSceneClassifier());
+    final analyzer = standardContentAnalyzer();
     final views = PlatformDispatcher.instance.views;
     final scanner = Scanner(
       gallery: gallery,
