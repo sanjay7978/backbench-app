@@ -10,6 +10,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import '../../../core/db/enums.dart' show DocType;
 import '../../../core/time/ist.dart';
+import '../board/board_reading.dart';
 import '../content/text_normalizer.dart';
 import '../content/visual_hint.dart';
 import '../ingestion_config.dart';
@@ -120,6 +121,7 @@ class PhotoFeatures {
     required this.sceneAcademic,
     required this.scenePersonal,
     this.clip,
+    this.board,
     required this.visualType,
     required this.blur,
     required this.brightness,
@@ -169,6 +171,9 @@ class PhotoFeatures {
   /// TinyCLIP scene result (P6b); null = the model did not run, and
   /// [sceneAcademic] / [scenePersonal] are the ML Kit values.
   final SceneResult? clip;
+
+  /// Board stage result (P7); null = it did not run.
+  final BoardReading? board;
   final String visualType;
   final double? blur, brightness;
   final bool blurLow, dark;
@@ -226,6 +231,8 @@ class PhotoFeatures {
     'clip_top': clip?.top,
     'blur_low': blurLow,
     'dark': dark,
+    // P7: stored for the learned weights, not read by P(study) yet.
+    ...?board?.toJson(),
     'ocr_chars': ocrChars,
     'face_ratio': _r(faceRatio),
     'selfie': _r(selfie),
@@ -412,7 +419,16 @@ PhotoFeatures buildFeatures(
   final clip = it.clip;
   final academic = clip?.academic ?? p.hint.academicConf;
   final faceRatio = it.faceRatio;
-  final blur = it.blur, brightness = it.brightness;
+  // P7: when a board crop was measured, sharpness and exposure come from the
+  // crop (the board), not the whole frame; its own blur limit has the same
+  // value and scale (see PipelineConfig.boardBlurHard).
+  final board = it.board;
+  final onCrop = board?.sharpness != null && board?.meanLuma != null;
+  final blur = onCrop ? board!.sharpness : it.blur;
+  final brightness = onCrop ? board!.meanLuma : it.brightness;
+  final blurHard = onCrop
+      ? PipelineConfig.boardBlurHard
+      : IngestionConfig.blurHard;
   final codes = p.norm.courseCodes.toSet();
   // BM25 ranks courses for every photo, but lifts P(study) only when the
   // scene is academic (board/slide/notes/document/code screen).
@@ -474,10 +490,11 @@ PhotoFeatures buildFeatures(
     sceneAcademic: academic,
     scenePersonal: clip?.personal ?? p.hint.personalScore,
     clip: clip,
+    board: board,
     visualType: p.study.visualType,
     blur: blur,
     brightness: brightness,
-    blurLow: p.camera && blur != null && blur < IngestionConfig.blurHard,
+    blurLow: p.camera && blur != null && blur < blurHard,
     dark:
         p.camera &&
         brightness != null &&

@@ -24,6 +24,7 @@ import '../../core/time/ist.dart';
 import '../subjects/syllabus/course_profile_store.dart';
 import '../timetable/data/timetable_repository.dart';
 import '../timetable/domain/schedule.dart';
+import 'board/board_reading.dart';
 import 'content/content_analyzer.dart';
 import 'content/text_normalizer.dart';
 import 'content/visual_hint.dart';
@@ -592,6 +593,13 @@ class Scanner {
     final dbg = _decodeMap(r.assignDebug);
     final rules = dbg['rules'];
     // Phase 3 keeps the TinyCLIP result under assign_debug.clip.
+    BoardReading? board;
+    final storedBoard = dbg['board'];
+    if (storedBoard is Map) {
+      try {
+        board = BoardReading.fromJson(storedBoard.cast<String, Object?>());
+      } catch (_) {}
+    }
     SceneResult? clip;
     final storedClip = dbg['clip'];
     if (storedClip is Map) {
@@ -601,6 +609,7 @@ class Scanner {
     }
     return SortItem(
       clip: clip,
+      board: board,
       id: r.assetId,
       takenAt: r.takenAt,
       source: IngestSource.fromMediaSource(r.source),
@@ -728,7 +737,14 @@ class Scanner {
     final sw = Stopwatch()..start();
     var done = 0, ok = 0, facesRun = 0;
     // Summed per step over the current batch / whole phase (ms).
-    var bDown = 0, bDec = 0, bLab = 0, bOcr = 0, bFace = 0, bScene = 0, bN = 0;
+    var bDown = 0,
+        bDec = 0,
+        bLab = 0,
+        bOcr = 0,
+        bFace = 0,
+        bScene = 0,
+        bBoard = 0,
+        bN = 0;
     yield (0, ids.length);
     try {
       for (var i = 0; i < ids.length; i += IngestionConfig.contentBatchSize) {
@@ -736,6 +752,7 @@ class Scanner {
             .skip(i)
             .take(IngestionConfig.contentBatchSize)
             .toList();
+        final rows = await repo.mediaByIds(batch);
         // Small worker pool: each slot takes the next id until none is left.
         // (Dart is single-threaded, so `next++` needs no lock; drift queues
         // the DB writes, so they stay serialized.) Each slot has its own
@@ -753,7 +770,13 @@ class Scanner {
               );
               final down = sw.elapsedMilliseconds - t0;
               if (path != null) {
-                final c = await a.analyze(path);
+                final row = rows[id];
+                final c = await a.analyze(
+                  path,
+                  runBoard:
+                      row == null ||
+                      boardStageFor(IngestSource.fromMediaSource(row.source)),
+                );
                 await _storeContent(id, c);
                 _dupAffected.add(id);
                 ok++;
@@ -764,6 +787,7 @@ class Scanner {
                 bOcr += c.timings.ocrMs;
                 bFace += c.timings.faceMs;
                 bScene += c.timings.sceneMs;
+                bBoard += c.timings.boardMs;
                 if (c.faceRatio != null) facesRun++;
               }
             } catch (e) {
@@ -786,10 +810,11 @@ class Scanner {
             'decode+downscale ${((bDown + bDec) / bN).round()}, '
             'labeling ${(bLab / bN).round()}, OCR ${(bOcr / bN).round()}, '
             'faces ${(bFace / bN).round()}, scene (parallel) '
-            '${(bScene / bN).round()}',
+            '${(bScene / bN).round()}, board (parallel) '
+            '${(bBoard / bN).round()}',
           );
         }
-        bDown = bDec = bLab = bOcr = bFace = bScene = bN = 0;
+        bDown = bDec = bLab = bOcr = bFace = bScene = bBoard = bN = 0;
         if (_dupAffected.isNotEmpty) {
           await _kv.setString(kvDupCheckPending, '1');
         }
@@ -847,6 +872,7 @@ class Scanner {
       visualConf: hint.visualType == null ? null : hint.conf,
       pipelineVersion: IngestionConfig.pipelineVersion,
       clipJson: c.scene == null ? null : jsonEncode(c.scene!.toJson()),
+      boardJson: c.board == null ? null : jsonEncode(c.board!.toJson()),
       width: c.imageWidth,
       height: c.imageHeight,
     );

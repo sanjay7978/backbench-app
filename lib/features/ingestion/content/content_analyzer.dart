@@ -5,6 +5,8 @@
 
 import '../ingestion_config.dart';
 import '../pipeline_config.dart';
+import '../rules/source_rules.dart';
+import '../board/board_reading.dart';
 import '../scene/scene_classifier.dart';
 
 /// Axis-aligned box in image pixels.
@@ -40,6 +42,7 @@ class ContentResult {
     this.imageHeight,
     this.timings = const ReadTimings(),
     this.scene,
+    this.board,
   });
 
   final String ocrText;
@@ -58,6 +61,10 @@ class ContentResult {
   /// TinyCLIP scene probabilities; null = the model did not run.
   final SceneResult? scene;
 
+  /// Board stage (P7); null = it did not run. When it found a board, the
+  /// OCR text and blocks come from the rectified crop.
+  final BoardReading? board;
+
   /// Where the time went (for the phase-3 timing log).
   final ReadTimings timings;
 }
@@ -71,11 +78,15 @@ class ReadTimings {
     this.ocrMs = 0,
     this.faceMs = 0,
     this.sceneMs = 0,
+    this.boardMs = 0,
   });
   final int decodeMs, labelMs, ocrMs, faceMs;
 
   /// Runs in parallel with the ML Kit steps, so it is not part of their sum.
   final int sceneMs;
+
+  /// Board detect + warp + quality; runs in parallel like the scene model.
+  final int boardMs;
 }
 
 /// R-F1 gate: is face detection worth running? Yes when a person-group label
@@ -106,9 +117,17 @@ bool sceneMakesFacesMoot(SceneResult? scene, String ocrText) =>
     scene.personal >= PipelineConfig.sceneEarlyExitPersonal &&
     ocrText.length < IngestionConfig.studyMinChars;
 
+/// P7: the board stage is for photos of a board, slide or paper, taken with a
+/// camera (the user's own, or a classmate's forwarded over WhatsApp). On a
+/// screenshot or download the largest bright rectangle is an app panel, and
+/// cropping it could only lose the header or footer.
+bool boardStageFor(IngestSource source) =>
+    source == IngestSource.camera || source == IngestSource.whatsapp;
+
 abstract class ContentAnalyzer {
   /// Reads the image at [filePath]. Throws when the file cannot be decoded.
-  Future<ContentResult> analyze(String filePath);
+  /// [runBoard]: run the board stage (P7) on this photo, see [boardStageFor].
+  Future<ContentResult> analyze(String filePath, {bool runBoard = true});
 
   /// Releases native recognisers.
   Future<void> dispose();

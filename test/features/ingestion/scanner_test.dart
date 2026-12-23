@@ -1129,12 +1129,12 @@ class _SlowAnalyzer extends FakeContentAnalyzer {
   int inFlight = 0, maxInFlight = 0;
 
   @override
-  Future<ContentResult> analyze(String filePath) async {
+  Future<ContentResult> analyze(String filePath, {bool runBoard = true}) async {
     inFlight++;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
     try {
       await Future<void>.delayed(const Duration(milliseconds: 20));
-      return await super.analyze(filePath);
+      return await super.analyze(filePath, runBoard: runBoard);
     } finally {
       inFlight--;
     }

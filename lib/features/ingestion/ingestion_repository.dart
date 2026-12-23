@@ -973,6 +973,7 @@ class IngestionRepository {
     required double? visualConf,
     required int pipelineVersion,
     String? clipJson,
+    String? boardJson,
     int? width,
     int? height,
   }) => _db.transaction(() async {
@@ -999,7 +1000,7 @@ class IngestionRepository {
             ? Value(height)
             : const Value.absent(),
         // New content: the decision (phase 4) must be taken again.
-        assignDebug: Value(_withClip(row.assignDebug, clipJson)),
+        assignDebug: Value(_withReading(row.assignDebug, clipJson, boardJson)),
         // A success clears earlier failure counts.
         tags: Value([
           for (final t in row.tags)
@@ -1049,21 +1050,28 @@ class IngestionRepository {
     },
   );
 
-  /// New reading: drop the `sorted` marker and replace the stored TinyCLIP
-  /// result (`clip`, null = the model did not run) in assign_debug.
-  static String? _withClip(String? json, String? clipJson) {
+  /// New reading: drop the `sorted` marker and replace the stored phase 3
+  /// results in assign_debug: the TinyCLIP result (`clip`) and the board
+  /// stage (`board`); null = that stage did not run.
+  static String? _withReading(
+    String? json,
+    String? clipJson,
+    String? boardJson,
+  ) {
     final base = _withoutSortedMarker(json);
-    if (clipJson == null && (base == null || !base.contains('"clip"'))) {
-      return base;
-    }
+    final hasOld =
+        base != null && (base.contains('"clip"') || base.contains('"board"'));
+    if (clipJson == null && boardJson == null && !hasOld) return base;
     try {
       final m = base == null
           ? <String, Object?>{}
           : (jsonDecode(base) as Map).cast<String, Object?>();
-      if (clipJson == null) {
-        m.remove('clip');
-      } else {
-        m['clip'] = jsonDecode(clipJson);
+      for (final (key, value) in [('clip', clipJson), ('board', boardJson)]) {
+        if (value == null) {
+          m.remove(key);
+        } else {
+          m[key] = jsonDecode(value);
+        }
       }
       return jsonEncode(m);
     } catch (_) {
