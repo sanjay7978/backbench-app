@@ -17,6 +17,7 @@ import '../../settings/data/settings_providers.dart';
 import '../../subjects/domain/exam_portion.dart';
 import '../../subjects/domain/view_items.dart';
 import '../../subjects/subjects_providers.dart';
+import '../../updates/update_card.dart';
 import 'gallery_status_card.dart';
 import 'session_tile.dart';
 
@@ -105,6 +106,7 @@ class _HomeBody extends ConsumerWidget {
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
+        const UpdateCard(),
         const GalleryStatusCard(),
         _ExamBanner(today: DateTime(now.year, now.month, now.day)),
         _NextClassCard(next: next, now: now),
