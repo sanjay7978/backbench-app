@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:backbench/app/app.dart';
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/core/db/app_kv.dart';
 import 'package:backbench/core/db/db_provider.dart';
@@ -11,10 +12,18 @@ import 'package:backbench/features/calendar/sync/calendar_sync_providers.dart';
 import 'package:backbench/features/calendar/sync/calendar_sync_service.dart';
 import 'package:backbench/features/calendar/sync/choose_published.dart';
 import 'package:backbench/features/calendar/ui/calendar_updates_screen.dart';
+import 'package:backbench/features/ingestion/gallery/photo_manager_source.dart';
+import 'package:backbench/features/timetable/data/timetable_repository.dart';
+import 'package:backbench/features/timetable/domain/timetable_draft.dart';
+import 'package:backbench/features/timetable/parser/vtop_parser.dart';
+import 'package:backbench/features/timetable/ui/timetable_view_providers.dart';
 import 'package:drift/native.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:timezone/data/latest.dart' as tzdata;
+
+import '../../ingestion/fake_gallery_source.dart';
 
 PublishedCalendar cal(String sem, int v, DateTime start, DateTime end) =>
     PublishedCalendar(
@@ -41,6 +50,7 @@ class FakeFeed implements CalendarFeed {
 }
 
 void main() {
+  setUpAll(tzdata.initializeTimeZones);
   final winter = cal(
     'Winter Semester 2026-27',
     1,
@@ -87,12 +97,16 @@ void main() {
     late FakeFeed feed;
     late DateTime clock;
     late int rescans;
+    late int? semesterId;
 
     CalendarSyncService service({bool enabled = true}) => CalendarSyncService(
       feed: enabled ? feed : null,
       repository: AcademicCalendarRepository(db),
       kv: kv,
-      activeSemester: () async => (id: 1, name: winter.semester),
+      activeSemester: () async {
+        final id = semesterId;
+        return id == null ? null : (id: id, name: winter.semester);
+      },
       rescan: () async => rescans++,
       now: () => clock,
     );
@@ -103,6 +117,7 @@ void main() {
       feed = FakeFeed([winter]);
       clock = DateTime(2026, 12, 10, 9);
       rescans = 0;
+      semesterId = 1;
       // The repository updates the semester row, so one must exist.
       await db
           .into(db.semesters)
@@ -129,6 +144,35 @@ void main() {
       expect(await s.syncIfDue(force: true), SyncResult.upToDate);
       expect(feed.calls, 2);
       expect(rescans, 1);
+    });
+
+    test('opened before any timetable: the import still gets it', () async {
+      semesterId = null;
+      expect(await service().syncIfDue(), SyncResult.noneAvailable);
+      expect(feed.calls, 0);
+      semesterId = 1;
+      expect(await service().syncIfDue(), SyncResult.updated);
+    });
+
+    test('a phone stuck by the old check gets it after the update', () async {
+      // What 0.9.6 stored when it checked without a timetable.
+      await kv.setDateTime(kvSyncLast, clock);
+      expect(await service().syncIfDue(), SyncResult.updated);
+    });
+
+    test('another semester row gets the same calendar again', () async {
+      await service().syncIfDue();
+      semesterId = await db
+          .into(db.semesters)
+          .insert(
+            SemestersCompanion.insert(
+              name: 'Current semester',
+              importedAt: DateTime(2026, 12, 9),
+            ),
+          );
+      expect(await service().syncIfDue(), SyncResult.updated);
+      expect(await AcademicCalendarRepository(db).hasDays(semesterId!), isTrue);
+      expect(await service().syncIfDue(), SyncResult.upToDate);
     });
 
     test('a newer version re-applies', () async {
@@ -181,6 +225,47 @@ void main() {
     final out = parseFeedRows('[${row(ok)},${row(future)}]');
     expect(out, hasLength(1));
     expect(out.single.version, 3);
+  });
+
+  testWidgets('first start: importing a timetable brings the calendar', (
+    t,
+  ) async {
+    final db = AppDatabase(NativeDatabase.memory());
+    final feed = FakeFeed([winter]);
+    Future<void> settle() async {
+      await t.runAsync(() => Future.delayed(const Duration(milliseconds: 200)));
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await t.pumpWidget(
+      ProviderScope(
+        overrides: [
+          dbProvider.overrideWithValue(db),
+          gallerySourceProvider.overrideWithValue(FakeGallerySource(const [])),
+          calendarFeedProvider.overrideWithValue(feed),
+          clockProvider.overrideWithValue(() => DateTime.utc(2026, 12, 23, 9)),
+        ],
+        child: const App(),
+      ),
+    );
+    await settle();
+    expect(feed.calls, 0);
+    await t.runAsync(() async {
+      final paste = File('test/fixtures/timetables/vtop_sample_anon.txt')
+          .readAsStringSync();
+      await TimetableRepository(db).saveSemester(
+        TimetableDraft.fromParseResult(parseVtopTimetable(paste)),
+        rawPaste: paste,
+      );
+    });
+    await settle();
+    await settle();
+    expect(feed.calls, 1);
+    final days = await t.runAsync(() => db.select(db.academicDays).get());
+    expect(days, isNotEmpty);
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 1));
   });
 
   group('settings screen', () {
