@@ -90,7 +90,16 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           StatefulShellBranch(
             routes: [
-              GoRoute(path: '/inbox', builder: (_, _) => const InboxScreen()),
+              GoRoute(
+                path: '/inbox',
+                builder: (_, _) => const InboxScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'older',
+                    builder: (_, _) => const InboxScreen(older: true),
+                  ),
+                ],
+              ),
             ],
           ),
         ],

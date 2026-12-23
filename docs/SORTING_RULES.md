@@ -349,7 +349,7 @@ From the `periods` table (`kind = exam`): CAT1, CAT2, FAT dates.
 | R-M2 | Add the item's OCR text to the target class keyword profile; remove it from the old class profile |
 | R-M3 | **Time-bias learning:** if the user moves ≥ 3 camera photos from the same weekday+slot to another class, store a per-user override `slot_override(weekday, start_min) → class_id` (e.g. timetable says F1 but the class actually runs in another slot/room this semester) |
 | R-M4 | When the user moves one item, offer "Move the other 6 photos from this lecture too?" for items in the same ±20 min group |
-| R-M5 | Items in `inbox` older than 14 days stay there (no auto-decision), but are excluded from the badge count after 30 days |
+| R-M5 | Items in `inbox` older than 14 days stay there (no auto-decision), but are excluded from the badge count after 30 days Since 0.9.2 the Inbox asks about at most 15 cards (dated notices of the last 7 days first, then newest); the rest wait in "Older photos", and the badge counts cards. |
 
 ---
 

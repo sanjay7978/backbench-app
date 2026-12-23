@@ -262,4 +262,72 @@ void main() {
       expect(g.chips, ['Z', 'X']); // Z 4, X 2, Y 2 (X was seen first)
     });
   });
+
+  group('splitInbox', () {
+    tz.TZDateTime now() => tz.TZDateTime(loc, 2026, 12, 20, 18);
+    List<String> ids(List<ReviewEntry> es) => [for (final e in es) e.assetId];
+    // d1 = 1 December ... d10: one card per day, newest first as the DB gives.
+    List<MediaItem> days(int from, int to) => [
+      for (var d = to; d >= from; d--) item('d$d', ist(d, 9, 0)),
+    ];
+
+    test('a short Inbox is shown whole', () {
+      final s = splitInbox(buildEntries(days(1, 3), {}), now(), maxCards: 3);
+      expect(ids(s.shown), ['d3', 'd2', 'd1']);
+      expect(s.older, isEmpty);
+    });
+
+    test('newest cards first; the rest wait, nothing is lost', () {
+      final all = buildEntries(days(1, 10), {});
+      final s = splitInbox(all, now(), maxCards: 3);
+      expect(ids(s.shown), ['d10', 'd9', 'd8']);
+      expect(s.older, hasLength(7));
+      expect({...ids(s.shown), ...ids(s.older)}, ids(all).toSet());
+      // d10 answered: d7 moves up.
+      final next = splitInbox(all.sublist(1), now(), maxCards: 3);
+      expect(ids(next.shown), ['d9', 'd8', 'd7']);
+    });
+
+    test('photos taken together are one card and stay together', () {
+      final s = splitInbox(
+        buildEntries([
+          item('c', ist(19, 9, 0)),
+          item('b3', ist(18, 9, 6)),
+          item('b2', ist(18, 9, 3)),
+          item('b1', ist(18, 9, 0)),
+          item('a', ist(17, 9, 0)),
+        ], {}),
+        now(),
+        maxCards: 2,
+      );
+      expect(ids(s.shown), ['c', 'b3', 'b2', 'b1']);
+      expect(s.cards, hasLength(2));
+      expect(ids(s.older), ['a']);
+    });
+
+    test('a notice of the last 7 days goes first, an old one does not', () {
+      final s = splitInbox(
+        buildEntries([
+          item('new2', ist(20, 9, 0)),
+          item('new1', ist(19, 9, 0)),
+          item('quiz', ist(15, 9, 0), tags: ['has_date']),
+          item('oldquiz', ist(2, 9, 0), tags: ['has_date']),
+        ], {}),
+        now(),
+        maxCards: 2,
+      );
+      expect(ids(s.shown), ['new2', 'quiz']);
+      expect(ids(s.older), ['new1', 'oldquiz']);
+    });
+
+    test('undated photos wait until the dated ones are done', () {
+      final s = splitInbox(
+        buildEntries([item('d', ist(1, 9, 0)), item('u', null)], {}),
+        now(),
+        maxCards: 1,
+      );
+      expect(ids(s.shown), ['d']);
+      expect(ids(s.older), ['u']);
+    });
+  });
 }

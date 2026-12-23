@@ -3,7 +3,6 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
-import '../../../core/db/app_database.dart';
 import '../../media/ui/asset_thumbnail.dart';
 import '../../media/ui/move_followups.dart';
 import '../../media/ui/subject_picker.dart';
@@ -16,16 +15,20 @@ import '../domain/review_inbox.dart';
 import 'inbox_controller.dart';
 
 class InboxScreen extends ConsumerWidget {
-  const InboxScreen({super.key});
+  /// [older]: the "Older photos" list, i.e. everything beyond the first cards.
+  const InboxScreen({super.key, this.older = false});
+  final bool older;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final items = ref.watch(inboxItemsProvider);
-    final entries = ref.watch(inboxEntriesProvider).value ?? const [];
+    final split = ref.watch(inboxSplitProvider);
+    final entries = (older ? split?.older : split?.shown) ?? const [];
     final selected = ref.watch(inboxSelectionProvider);
     final selection = ref.read(inboxSelectionProvider.notifier);
     final selecting = selected.isNotEmpty;
-    final list = items.value ?? const <MediaItem>[];
+    // Batch actions only touch the photos on this screen.
+    final list = [for (final e in entries) e.item];
 
     Future<void> assign(Set<String> ids) async {
       final to = await pickClass(context, title: 'Assign to subject');
@@ -223,7 +226,7 @@ class InboxScreen extends ConsumerWidget {
                 ],
               )
             : AppBar(
-                title: const Text('Inbox'),
+                title: Text(older ? 'Older photos' : 'Inbox'),
                 actions: [
                   if (suggested.isNotEmpty)
                     TextButton.icon(
@@ -238,18 +241,23 @@ class InboxScreen extends ConsumerWidget {
           error: (e, _) => const Center(
             child: Text('Could not load the Inbox. Please reopen the app.'),
           ),
-          data: (list) => list.isEmpty
-              ? const Center(
+          data: (all) => all.isNotEmpty && split == null
+              ? const Center(child: CircularProgressIndicator())
+              : entries.isEmpty
+              ? Center(
                   child: Padding(
-                    padding: EdgeInsets.all(32),
+                    padding: const EdgeInsets.all(32),
                     child: Text(
-                      'Nothing to sort. Photos taken just before or after class land here.',
+                      older
+                          ? 'No older photos are waiting.'
+                          : 'Nothing to sort. Photos $kAppName is not sure about land here.',
                       textAlign: TextAlign.center,
                     ),
                   ),
                 )
               : _ReviewList(
                   entries: entries,
+                  olderCount: older ? 0 : split!.older.length,
                   selected: selected,
                   onFile: (es, classId) => answer(es, classId: classId),
                   onNotClassMaterial: answer,
@@ -273,12 +281,16 @@ class InboxScreen extends ConsumerWidget {
 class _ReviewList extends ConsumerStatefulWidget {
   const _ReviewList({
     required this.entries,
+    required this.olderCount,
     required this.selected,
     required this.onFile,
     required this.onNotClassMaterial,
     required this.onOther,
   });
   final List<ReviewEntry> entries;
+
+  /// Photos waiting in "Older photos"; 0 shows no link.
+  final int olderCount;
   final Set<String> selected;
   final void Function(List<ReviewEntry> es, String classId) onFile;
   final void Function(List<ReviewEntry> es) onNotClassMaterial;
@@ -350,6 +362,19 @@ class _ReviewListState extends ConsumerState<_ReviewList> {
             },
           ),
         ],
+        if (widget.olderCount > 0 && !selecting)
+          SliverToBoxAdapter(
+            child: ListTile(
+              leading: const Icon(Icons.history),
+              title: Text(
+                '${widget.olderCount} older '
+                '${widget.olderCount == 1 ? 'photo' : 'photos'} waiting',
+              ),
+              subtitle: const Text('They move up as you answer'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push('/inbox/older'),
+            ),
+          ),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
       ],
     );

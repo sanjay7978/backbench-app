@@ -250,4 +250,12 @@ abstract final class PipelineConfig {
   /// B12: OCR text shorter than this (non-space characters) is retried at
   /// 90 and 270 degrees; the longest result wins.
   static const ocrRetryMinChars = 10;
+
+  // ---- Inbox ("Review queue rules") ------------------------------------------
+  /// The Inbox asks about at most this many cards; the rest wait in "Older
+  /// photos".
+  static const inboxMaxCards = 15;
+
+  /// A dated notice (quiz, deadline) this recent goes ahead of other photos.
+  static const inboxNoticeDays = 7;
 }
