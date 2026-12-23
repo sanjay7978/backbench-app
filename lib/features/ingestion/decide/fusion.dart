@@ -71,16 +71,16 @@ double studyLogit(PhotoFeatures f) {
       PipelineConfig.wDark * (f.dark ? 1 : 0);
 }
 
-/// Early exit (P6b): the scene model is sure the photo is personal and there
-/// is no text to say otherwise.
 /// P6b: a screenshot or forward that the scene model is sure is a chat,
-/// social post, meme, payment screen or portal page ("other") is never filed
-/// on its own; at most it goes to review.
+/// social post, meme, payment screen, portal page ("other") or somebody's
+/// computer screen (v22) is never filed on its own; at most it goes to review.
 bool sceneOtherNoAuto(PhotoFeatures f) =>
     f.clip != null &&
     f.source != 'camera' &&
-    f.clip!.other >= PipelineConfig.sceneOtherNoAuto;
+    f.clip!.other + f.clip!.screen >= PipelineConfig.sceneOtherNoAuto;
 
+/// Early exit (P6b): the scene model is sure the photo is personal and there
+/// is no text to say otherwise.
 bool sceneEarlyExit(PhotoFeatures f) =>
     f.clip != null &&
     f.clip!.personal >= PipelineConfig.sceneEarlyExitPersonal &&
@@ -153,6 +153,7 @@ List<CourseProb> pCourse(
             PipelineConfig.aClassId * s.signal('s_classid') +
             PipelineConfig.aCode * s.signal('s_code') +
             PipelineConfig.aFaculty * s.signal('s_faculty') +
+            PipelineConfig.aCode * s.signal('s_facultyid') +
             PipelineConfig.aTitle * s.signal('s_title') +
             PipelineConfig.aSlot * s.signal('s_slot') +
             PipelineConfig.aBm25 * s.signal('s_bm25') +

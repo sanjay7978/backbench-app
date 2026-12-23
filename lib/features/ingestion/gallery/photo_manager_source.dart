@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data' show BytesBuilder;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -173,6 +174,20 @@ class PhotoManagerSource implements GallerySource {
   Future<String?> filePath(String id) async {
     final e = await AssetEntity.fromId(id);
     return (await e?.file)?.path;
+  }
+
+  @override
+  Future<Uint8List?> fileHead(String id, int bytes) async {
+    try {
+      final path = await filePath(id);
+      if (path == null) return null;
+      final out = BytesBuilder(copy: false);
+      await File(path).openRead(0, bytes).forEach(out.add);
+      return out.takeBytes();
+    } catch (e) {
+      debugPrint('fileHead($id) failed: $e');
+      return null;
+    }
   }
 
   final _slotFiles = <int, File>{};

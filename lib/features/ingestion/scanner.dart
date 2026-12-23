@@ -42,6 +42,7 @@ import 'quality/image_quality.dart';
 import 'rules/duplicate_rules.dart';
 import 'never_scan.dart';
 import 'rules/exclude_rules.dart';
+import 'rules/exif_rules.dart';
 import 'rules/quality_rules.dart';
 import 'rules/source_rules.dart';
 import 'rules/time_rules.dart';
@@ -334,6 +335,7 @@ class Scanner {
         after: after,
       );
       if (assets.isEmpty) break;
+      await _readCameraStamps(assets, device);
       // One transaction per page: fast, and a crash never leaves half a page.
       await repo.inTransaction(() async {
         final prev = await repo.mediaByIds(assets.map((a) => a.id));
@@ -1273,6 +1275,25 @@ class Scanner {
     return d.status;
   }
 
+  /// Photos in unrecognised folders whose EXIF says a camera took them (R-B2).
+  final _cameraStamped = <String>{};
+
+  /// Reads the EXIF of the few photos no folder or name rule recognises.
+  Future<void> _readCameraStamps(
+    List<GalleryAsset> assets,
+    (int, int)? device,
+  ) async {
+    for (final a in assets) {
+      if (detectSource(a, deviceSize: device).source != IngestSource.other) {
+        continue;
+      }
+      final head = await gallery.fileHead(a.id, exifHeadBytes);
+      if (head != null && exifSaysCamera(head, a.createdAt)) {
+        _cameraStamped.add(a.id);
+      }
+    }
+  }
+
   /// A -> D: source (R-B), excludes (R-C), time candidates (R-D).
   _Decision _decide(
     GalleryAsset a,
@@ -1282,7 +1303,14 @@ class Scanner {
     bool reevaluate,
     bool pixelSame,
   ) {
-    final det = detectSource(a, deviceSize: device);
+    var det = detectSource(a, deviceSize: device);
+    if (_cameraStamped.contains(a.id)) {
+      det = SourceDetection(
+        IngestSource.camera,
+        'R-B2',
+        'camera EXIF, saved by another app: ${a.relativePath}',
+      );
+    }
     final rules = <String>[det.rule];
     final debug = <String, Object?>{
       'pipeline': IngestionConfig.pipelineVersion,

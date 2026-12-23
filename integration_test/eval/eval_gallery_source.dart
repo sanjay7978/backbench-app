@@ -94,6 +94,10 @@ class EvalGallerySource implements GallerySource {
   Future<String?> filePath(String id) => _inner.filePath(id);
 
   @override
+  Future<Uint8List?> fileHead(String id, int bytes) =>
+      _inner.fileHead(id, bytes);
+
+  @override
   Future<String?> analysisImagePath(
     String id, {
     int maxSide = 1600,

@@ -13,7 +13,7 @@ abstract final class IngestionConfig {
   /// (R-I4's time-only auto-filing is no longer a flag: it needs the
   /// class-presence gate, see decide/presence_gate.dart.)
   // v20: board region, crop and quality on the crop (P7).
-  static const pipelineVersion = 21;
+  static const pipelineVersion = 22;
   // v17: A3 gap split, WhatsApp same-day prior (v16: photo type, duplicates
   // after OCR)
   // (v15: BM25 absolute per course, hard-evidence course match, BM25
@@ -107,6 +107,9 @@ abstract final class IngestionConfig {
   ];
 
   // ---- R-E quality and duplicates ----------------------------------------
+  /// R-B2: a camera's EXIF time and the gallery's date may differ by this much.
+  static const exifTimeToleranceMin = 2;
+
   /// R-E long side (px) of the grayscale image used for blur/brightness.
   static const analysisLongSide = 512;
 

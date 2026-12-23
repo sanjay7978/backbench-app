@@ -221,6 +221,12 @@ class FakeGallerySource implements GallerySource {
   Future<String?> filePath(String id) async =>
       assets.any((a) => a.id == id) ? '/fake/$id.jpg' : null;
 
+  /// Start of the original file per asset id, for EXIF.
+  final Map<String, Uint8List> heads = {};
+
+  @override
+  Future<Uint8List?> fileHead(String id, int bytes) async => heads[id];
+
   /// Calls to [analysisImagePath]: (id, maxSide, slot).
   final List<(String, int, int)> analysisCalls = [];
   bool analysisDisposed = false;

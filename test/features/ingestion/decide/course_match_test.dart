@@ -56,6 +56,18 @@ void main() {
   ]);
 
   group('BM25', () {
+    test('a course word glued into a code name counts', () {
+      double of(String text, String id) =>
+          small().match(normalizeText(text))[id]!.bm25;
+      expect(of('static int setwatchdog(int n)', 'a'), greaterThan(0));
+      expect(of('static int setWatchdog(int n)', 'a'), of('watchdog', 'a'));
+      expect(of('boolean isinterrupt()', 'a'), greaterThan(0));
+      // Not at the start, not a short word, not one letter in front.
+      expect(of('watchdogs', 'a'), 0);
+      expect(of('megablock', 'b'), 0); // BLOCK has 5 letters
+      expect(of('xwatchdog', 'a'), 0);
+    });
+
     test('the class whose words appear scores highest, others lower', () {
       final m = small().match(
         normalizeText('interrupt service routines and the watchdog timer'),

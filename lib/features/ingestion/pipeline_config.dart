@@ -47,9 +47,9 @@ abstract final class PipelineConfig {
   /// at least this, with less OCR text than `studyMinChars`, is ignored.
   static const sceneEarlyExitPersonal = 0.9;
 
-  /// A screenshot or forward whose TinyCLIP "other" probability (chat,
-  /// social, meme, payment, poster, portal, ID/receipt) is at least this is
-  /// never auto-filed (same cut-off as the early exit).
+  /// A screenshot or forward whose TinyCLIP "other" (chat, social, meme,
+  /// payment, poster, portal, ID/receipt) plus "screen" (a computer screen)
+  /// probability is at least this is never auto-filed (same cut-off as the early exit).
   static const sceneOtherNoAuto = 0.9;
 
   /// OCR term: log(1 + chars) / log(1 + [ocrCharsRef]) (about 0..1).
@@ -91,6 +91,11 @@ abstract final class PipelineConfig {
 
   /// A learned term counts at most this many times in a class document.
   static const learnedTfCap = 3.0;
+
+  /// A course word hidden at the end of a glued one (`findcelebrity`): its
+  /// smallest length, and the smallest length of what comes before it ("is").
+  static const gluedWordMinLen = 6;
+  static const gluedPrefixMinLen = 2;
 
   /// Learned terms kept per class in `course_profiles`.
   static const learnedTermsMax = 60;

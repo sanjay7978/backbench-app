@@ -61,6 +61,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Its own app on the phone, next to the released one: another key
+            // signs it, and evals must never touch real data.
+            applicationIdSuffix = ".dev"
+            resValue("string", "app_name", "Backbench dev")
+        }
         release {
             // Without the key (another computer), fall back to the debug key so
             // `flutter run --release` still works. tools/release.sh refuses to

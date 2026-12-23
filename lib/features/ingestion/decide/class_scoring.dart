@@ -65,6 +65,7 @@ const signalNames = [
   's_code',
   's_slot',
   's_faculty',
+  's_facultyid',
   's_title',
   's_time',
   's_bm25',
@@ -80,6 +81,8 @@ const _weights = {
   's_code': IngestionConfig.wCode,
   's_slot': IngestionConfig.wSlot,
   's_faculty': IngestionConfig.wFaculty,
+  // Only steers P(course), like venue and zone below.
+  's_facultyid': 0.0,
   's_title': IngestionConfig.wTitle,
   's_time': IngestionConfig.wTime,
   's_bm25': IngestionConfig.wBm25,
@@ -146,6 +149,7 @@ class ClassScore {
       's_code',
       's_title',
       's_faculty',
+      's_facultyid',
       's_bm25',
       's_phrase',
       's_zone',
@@ -197,6 +201,32 @@ List<String> facultyTokens(String? faculty) => [
   for (final t in (faculty ?? '').toUpperCase().split(RegExp('[^A-Z]+')))
     if (t.length > 2 && !IngestionConfig.facultyTitles.contains(t)) t,
 ];
+
+final _vitEmail = RegExp(r'([A-Z]+(?:\.[A-Z]+)*)\d*\s*@\s*VIT(?![A-Z])');
+
+/// Does [text] hold the VIT email ("jane.d@vit.ac.in") or the full name
+/// ("JANE D") of [faculty]? Exact, unlike R-H4, which accepts one part of the
+/// name with a typo. A one-word name is too common to identify anyone.
+bool namesLecturer(String text, String? faculty) {
+  final parts = [
+    for (final t in (faculty ?? '').toUpperCase().split(RegExp('[^A-Z]+')))
+      if (t.isNotEmpty && !IngestionConfig.facultyTitles.contains(t)) t,
+  ];
+  if (parts.length < 2 ||
+      !parts.any((t) => t.length >= IngestionConfig.facultyMinTokenLen)) {
+    return false;
+  }
+  final upper = text.toUpperCase();
+  final joined = parts.join();
+  if (_vitEmail
+      .allMatches(upper)
+      .any((m) => m.group(1)!.replaceAll('.', '') == joined)) {
+    return true;
+  }
+  // Not when it is the start of some other email address.
+  final name = parts.join(r'[^A-Z0-9]+');
+  return RegExp('(?<![A-Z0-9])$name(?![A-Z0-9]|\\s*@)').hasMatch(upper);
+}
 
 final _baseCodeOnly = RegExp(r'(?<![A-Z0-9])([A-Z]{4}\d{3})(?![A-Z0-9])');
 
@@ -343,6 +373,11 @@ ScoreResult scoreClasses({
     )) {
       // A teacher of 2+ of the user's courses narrows, it does not decide.
       s['s_faculty'] = c.facultyShared ? IngestionConfig.sharedFacultyScore : 1;
+    }
+    // The lecturer's own email or full name, and they teach only this class:
+    // as good as a course code.
+    if (!c.facultyShared && namesLecturer(text.withPunct, c.faculty)) {
+      s['s_facultyid'] = 1;
     }
     // R-H5 (amended 2026-12-16): full title phrase 1; specific tokens by
     // share (min 0.6); generic tokens only as an adjacent phrase 0.5.

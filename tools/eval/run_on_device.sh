@@ -16,7 +16,7 @@ cd "$(dirname "$0")/../.."
 ADB=${ADB:-$(command -v adb || echo "$HOME/Library/Android/sdk/platform-tools/adb")}
 DEVICE=${1:-$("$ADB" devices | awk 'NR>1 && $2=="device"{print $1; exit}')}
 [ -n "$DEVICE" ] || { echo "no phone connected (adb devices)"; exit 1; }
-PKG=com.sanjay.backbench
+PKG=com.sanjay.backbench.dev # the debug build, not the released app
 LABELS=test/fixtures/photos/labels.csv
 
 mkdir -p build/eval

@@ -53,6 +53,10 @@ abstract class GallerySource {
   /// if the asset is gone. May be a cached copy, so never write to it.
   Future<String?> filePath(String id);
 
+  /// The first [bytes] bytes of the original file (enough for its EXIF), or
+  /// null if the asset is gone or unreadable.
+  Future<Uint8List?> fileHead(String id, int bytes);
+
   /// Path of an image for ML reading whose long side is at most [maxSide]
   /// (a downscaled JPEG in a reusable temp file, one per [slot], overwritten
   /// by the next call with the same slot). Returns the original path when it

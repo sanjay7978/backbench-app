@@ -115,6 +115,13 @@ void main() {
     expect(run('screenshot', 0.95), isTrue);
     expect(run('whatsapp', 0.9), isTrue);
     expect(run('screenshot', 0.85), isFalse);
+    // A forwarded photo of a computer screen counts too.
+    final screen = feats('whatsapp', 0.1)
+      ..['clip_personal'] = 0.0
+      ..['clip_screen'] = 0.88;
+    expect(sceneOtherNoAuto(PhotoFeatures.fromJson(screen)), isTrue);
+    screen['source'] = 'camera';
+    expect(sceneOtherNoAuto(PhotoFeatures.fromJson(screen)), isFalse);
     expect(run('camera', 0.99), isFalse);
   });
 }

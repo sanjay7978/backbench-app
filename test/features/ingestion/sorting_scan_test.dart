@@ -23,6 +23,7 @@ import 'package:timezone/timezone.dart' as tz;
 
 import 'fake_content_analyzer.dart';
 import 'fake_gallery_source.dart';
+import 'rules/exif_fixture.dart';
 
 void main() {
   late AppDatabase db;
@@ -410,5 +411,56 @@ void main() {
     expect(e.topP, greaterThan(0.8));
     final probs = jsonDecode(e.courseProbs!) as List;
     expect((probs.first as Map)['text']['bm25_abs'], greaterThan(0.5));
+  });
+
+  group('photos taken inside another app', () {
+    const slide = 'Two pointer approach Java code public static void main';
+    final whiteboard = [const ImageLabelResult('Whiteboard', 0.9)];
+    // Thursday 11:00-11:50 is BSTS302P.
+    DateTime at() => istAt(12, 10, 11, 30);
+
+    test('camera EXIF makes the class time count', () async {
+      gallery.assets.add(asset('p', 'Pictures/ChatGPT/', at()));
+      gallery.heads['p'] = jpegWithExif(taken: '2026:12:10 11:30:00');
+      read('p', content(slide, labels: whiteboard));
+      await scan();
+      final p = (await byId())['p']!;
+      expect(p.source, MediaSource.camera);
+      expect(p.status, MediaStatus.auto);
+      expect(p.classId, idOf['BSTS302P']);
+    });
+
+    test('without it the photo is asked about, not filed by time', () async {
+      gallery.assets.add(asset('p', 'Pictures/ChatGPT/', at()));
+      gallery.heads['p'] = jpegWithExif(make: null, taken: null);
+      read('p', content(slide, labels: whiteboard));
+      await scan();
+      final p = (await byId())['p']!;
+      expect(p.source, MediaSource.other);
+      expect(p.status, MediaStatus.inbox);
+    });
+  });
+
+  test('a forwarded slide with the lecturer\'s email is filed, whatever class was on when it arrived', () async {
+    // Wednesday 09:37 is BCSE305L; the lecturer teaches BCSE317L.
+    gallery.assets.add(
+      asset(
+        'w',
+        'Android/media/com.whatsapp/WhatsApp/Media/WhatsApp Images/',
+        istAt(12, 2, 9, 37),
+      ),
+    );
+    read(
+      'w',
+      content(
+        'Contact Information\nCabin: SJT 411\nEmail: rajkumar.k@vit ac.in\n'
+        'Open Hours:\nWednesday: 11:00 am to 1:00 pm',
+        labels: [const ImageLabelResult('Whiteboard', 0.9)],
+      ),
+    );
+    await scan();
+    final w = (await byId())['w']!;
+    expect(w.status, MediaStatus.auto);
+    expect(w.classId, idOf['BCSE317L']);
   });
 }
