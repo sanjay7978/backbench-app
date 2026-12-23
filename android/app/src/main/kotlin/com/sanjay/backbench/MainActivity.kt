@@ -19,6 +19,10 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "manufacturer" -> result.success(Build.MANUFACTURER ?: "")
+                    // For problem reports, e.g. "vivo V2319, Android 16".
+                    "describe" -> result.success(
+                        "${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}",
+                    )
                     "openAppSettings" -> {
                         val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS)
                             .setData(Uri.fromParts("package", packageName, null))

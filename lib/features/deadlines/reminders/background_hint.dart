@@ -38,6 +38,9 @@ String backgroundSettingSteps(String manufacturer) {
 abstract class DeviceInfo {
   Future<String> manufacturer();
 
+  /// Model and Android version, e.g. "vivo V2319, Android 16".
+  Future<String> describe();
+
   /// Opens Android's App info page for Backbench (it links to Battery on
   /// every brand). We avoid REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: Play
   /// restricts it, and it does not cover vivo's freezer anyway.
@@ -50,6 +53,10 @@ class ChannelDeviceInfo implements DeviceInfo {
   @override
   Future<String> manufacturer() async =>
       await _channel.invokeMethod<String>('manufacturer') ?? '';
+
+  @override
+  Future<String> describe() async =>
+      await _channel.invokeMethod<String>('describe') ?? '';
 
   @override
   Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
