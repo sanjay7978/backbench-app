@@ -22,9 +22,12 @@ void main() {
     String? sug2,
     DocType? doc,
     List<String> tags = const [],
+    String folder = 'DCIM/Camera/',
+    MediaSource source = MediaSource.camera,
   }) => MediaItem(
     assetId: id,
-    source: MediaSource.camera,
+    source: source,
+    relativePath: folder,
     takenAt: t,
     suggestedClassId: sug,
     secondSuggestedClassId: sug2,
@@ -43,8 +46,10 @@ void main() {
     String? top,
     String? second,
     String? session,
+    String? slot,
   }) => PhotoEvidenceRow(
     assetId: id,
+    slotClassId: slot,
     bucket: bucket,
     topClassId: top,
     secondClassId: second,
@@ -122,7 +127,7 @@ void main() {
     expect(dayHeader(days[2], now), 'Undated · 1 to review');
   });
 
-  test('similarTo: same session key only, never itself or other sessions', () {
+  test('similarTo: same session only, never itself or other sessions', () {
     final entries = buildEntries(
       [
         item('a', ist(14, 9, 0)),
@@ -141,6 +146,120 @@ void main() {
     );
     expect(similarTo(entries[0], entries).map((e) => e.assetId), ['b', 'c']);
     expect(similarTo(entries[3], entries), isEmpty);
-    expect(similarTo(entries[4], entries), isEmpty); // no key, no similar
+    // 'e' has no session key, so it is not joined to a photo that has one.
+    expect(similarTo(entries[4], entries), isEmpty);
+  });
+
+  group('groupTakenTogether', () {
+    List<List<String>> ids(
+      List<MediaItem> items, [
+      Map<String, PhotoEvidenceRow> evidence = const {},
+    ]) => [
+      for (final g in groupTakenTogether(buildEntries(items, evidence)))
+        [for (final e in g.entries) e.assetId],
+    ];
+
+    test('same folder, each less than 12 minutes after the last', () {
+      expect(
+        ids([
+          item('d', ist(16, 23, 12)), // exactly 12 min after c: new card
+          item('c', ist(16, 23, 0)),
+          item('b', ist(16, 22, 49)),
+          item('a', ist(16, 22, 41)),
+        ]),
+        [
+          ['d'],
+          ['c', 'b', 'a'],
+        ],
+      );
+    });
+
+    test('other folders, days and undated photos stay apart', () {
+      expect(
+        ids([
+          item('next', ist(17, 0, 1)),
+          item('late', ist(16, 23, 58)),
+          item('shot', ist(16, 23, 57), folder: 'Pictures/Screenshots/'),
+          item('u1', null),
+          item('u2', null),
+        ]),
+        [
+          ['next'],
+          ['late'],
+          ['shot'],
+          ['u1'],
+          ['u2'],
+        ],
+      );
+    });
+
+    test('a dated notice keeps its own card', () {
+      expect(
+        ids([
+          item('a', ist(14, 9, 0)),
+          item('n', ist(14, 9, 1), tags: ['has_date']),
+          item('b', ist(14, 9, 2)),
+        ]),
+        [
+          ['a', 'b'],
+          ['n'],
+        ],
+      );
+    });
+
+    test('forwards received together keep their own cards', () {
+      expect(
+        ids([
+          item('w2', ist(2, 9, 37), source: MediaSource.whatsapp),
+          item('w1', ist(2, 9, 36), source: MediaSource.whatsapp),
+        ]),
+        [
+          ['w2'],
+          ['w1'],
+        ],
+      );
+    });
+
+    test('two class slots are never joined, even in one session', () {
+      expect(
+        ids(
+          [
+            item('b2', ist(14, 9, 4)),
+            item('b1', ist(14, 9, 1)),
+            item('gap', ist(14, 8, 55)),
+            item('a1', ist(14, 8, 49)),
+          ],
+          {
+            'a1': ev('a1', session: 's', slot: 'A'),
+            'gap': ev('gap', session: 's'),
+            'b1': ev('b1', session: 's', slot: 'B'),
+            'b2': ev('b2', session: 's', slot: 'B'),
+          },
+        ),
+        [
+          ['b2', 'b1'],
+          ['gap', 'a1'],
+        ],
+      );
+    });
+
+    test('the group asks Keep if any photo does; chips are voted', () {
+      final g = groupTakenTogether(
+        buildEntries(
+          [
+            item('a', ist(14, 9, 0)),
+            item('b', ist(14, 9, 1)),
+            item('c', ist(14, 9, 2)),
+          ],
+          {
+            'a': ev('a', bucket: 'review_course', top: 'X', second: 'Y'),
+            'b': ev('b', bucket: 'review_keep', top: 'Z', second: 'Y'),
+            'c': ev('c', bucket: 'review_course', top: 'Z'),
+          },
+        ),
+      ).single;
+      expect(g.kind, ReviewKind.keep);
+      expect(g.chips, ['Z', 'X']); // Z 4, X 2, Y 2 (X was seen first)
+    });
   });
 }

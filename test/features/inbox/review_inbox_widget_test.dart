@@ -100,14 +100,16 @@ void main() {
   testWidgets('cards: day header, course chips, keep question', (tester) async {
     await pumpInbox(tester);
     expect(find.text('Today · 3 to review'), findsOneWidget);
-    expect(find.text('Which course is this?'), findsNWidgets(2));
+    // c1 and c2 are one session, so they share a card.
+    expect(find.text('Which course are these?'), findsOneWidget);
+    expect(find.text('2 photos taken together'), findsOneWidget);
     expect(find.text('Is this class material?'), findsOneWidget);
-    expect(find.text('Other…'), findsNWidgets(2)); // not shown before Keep
+    expect(find.text('Other…'), findsOneWidget); // not shown before Keep
 
     // Keep reveals the course chips.
     await tester.tap(find.text('Keep'));
     await tester.pump();
-    expect(find.text('Which course is this?'), findsNWidgets(3));
+    expect(find.text('Which course is this?'), findsOneWidget);
     await teardown(tester);
   });
 
@@ -123,10 +125,43 @@ void main() {
     await teardown(tester);
   });
 
-  testWidgets('chip files the photo; apply to similar files its session', (
+  testWidgets('one answer files the whole group; Undo brings it back', (
     tester,
   ) async {
     await pumpInbox(tester);
+    // k1's card comes first (newest) and shows no chips yet.
+    await tester.tap(find.textContaining('BCSE305L').first);
+    await settle(tester);
+    for (final id in ['c1', 'c2']) {
+      final r = await row(tester, id);
+      expect(r!.status, MediaStatus.user);
+      expect(r.classId, classA);
+    }
+    expect((await row(tester, 'k1'))!.status, MediaStatus.inbox);
+
+    await tester.tap(find.text('Undo'));
+    await settle(tester);
+    for (final id in ['c1', 'c2']) {
+      expect((await row(tester, id))!.status, MediaStatus.inbox);
+    }
+    await teardown(tester);
+  });
+
+  testWidgets('long-press selects the whole group', (tester) async {
+    await pumpInbox(tester);
+    await tester.longPress(find.text('2')); // the count on the cover
+    await tester.pump();
+    expect(find.text('2 selected'), findsOneWidget);
+    await teardown(tester);
+  });
+
+  testWidgets('Show separately: one photo is filed, then offer the rest', (
+    tester,
+  ) async {
+    await pumpInbox(tester);
+    await tester.tap(find.text('Show separately'));
+    await tester.pump();
+    expect(find.text('Which course is this?'), findsNWidgets(2));
     // Newest first, so the first chip belongs to c2.
     await tester.tap(find.textContaining('BCSE305L').first);
     await settle(tester);
