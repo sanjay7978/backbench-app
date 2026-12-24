@@ -9,6 +9,7 @@ import 'app_info.dart';
 import 'messenger.dart';
 import 'router.dart';
 import 'theme.dart';
+import 'theme_mode.dart';
 
 class App extends ConsumerWidget {
   const App({super.key});
@@ -20,6 +21,7 @@ class App extends ConsumerWidget {
       scaffoldMessengerKey: rootMessengerKey,
       theme: lightTheme,
       darkTheme: darkTheme,
+      themeMode: ref.watch(themeModeProvider).value ?? ThemeMode.system,
       routerConfig: ref.watch(routerProvider),
       // builder wraps every screen, so the hook lives as long as the app.
       builder: (context, child) => ReminderBootstrap(

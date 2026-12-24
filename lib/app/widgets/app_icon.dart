@@ -26,6 +26,7 @@ enum AppIcons {
   trash('M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13'),
   navigate('M3 11l18-8-8 18-2-8z'),
   pdf('M6 3h8l4 4v14H6zM14 3v4h4M9 13h6M9 17h6'),
+  moon('M20 14a8 8 0 11-10-10a6 6 0 0010 10z'),
   lock('M6 11h12v10H6zM8 11V8a4 4 0 018 0v3'),
   phone('M7 3h10v18H7zM11 18h2'),
   copy('M8 8h11v13H8zM5 16V3h11'),

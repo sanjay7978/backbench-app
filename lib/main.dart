@@ -7,8 +7,9 @@ import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
 
 import 'app/app.dart';
+import 'app/theme_mode.dart';
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // Shows the TinyCLIP (MIT) and font (OFL) licences on the app's licence page.
   LicenseRegistry.addLicense(() async* {
@@ -24,6 +25,16 @@ void main() {
   });
   tzdata.initializeTimeZones();
   tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));
-  // ProviderScope holds all Riverpod state.
-  runApp(const ProviderScope(child: App()));
+  // Holds all Riverpod state. Made here rather than by a ProviderScope so the
+  // light/dark choice can be read before the first frame: otherwise the app
+  // would flash in the phone's mode first.
+  final container = ProviderContainer();
+  try {
+    await container
+        .read(themeModeProvider.future)
+        .timeout(const Duration(seconds: 1));
+  } catch (e, st) {
+    debugPrint('Could not read the appearance setting yet: $e\n$st');
+  }
+  runApp(UncontrolledProviderScope(container: container, child: const App()));
 }
