@@ -81,6 +81,7 @@ class _Body extends ConsumerWidget {
     messenger.showSnackBar(
       SnackBar(
         content: const Text('Deadline deleted'),
+        persist: false, // else it stays until swiped away
         action: SnackBarAction(
           label: 'Undo',
           onPressed: () => actions.undoDelete(snapshot),

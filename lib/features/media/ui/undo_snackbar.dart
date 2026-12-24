@@ -28,6 +28,7 @@ Future<UndoSnapshot?> runUndoable(
       ..showSnackBar(
         SnackBar(
           content: Text(message),
+          persist: false, // else it stays until swiped away
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () async {

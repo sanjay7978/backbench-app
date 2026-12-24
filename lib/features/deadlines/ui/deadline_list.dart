@@ -206,6 +206,7 @@ class _SwipeRow extends ConsumerWidget {
       messenger.showSnackBar(
         SnackBar(
           content: Text(done ? 'Marked done' : 'Marked not done'),
+          persist: false, // else it stays until swiped away
           action: SnackBarAction(
             label: 'Undo',
             onPressed: () => actions.setDone(d.id, !done),
@@ -218,6 +219,7 @@ class _SwipeRow extends ConsumerWidget {
         messenger.showSnackBar(
           SnackBar(
             content: const Text('Deadline deleted'),
+            persist: false, // else it stays until swiped away
             action: SnackBarAction(
               label: 'Undo',
               onPressed: () => actions.undoDelete(snapshot),

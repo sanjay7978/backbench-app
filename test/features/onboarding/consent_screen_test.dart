@@ -38,6 +38,7 @@ void main() {
     initialLocation: '/consent',
     routes: [
       GoRoute(path: '/', builder: (_, _) => const Text('HOME')),
+      GoRoute(path: '/scanning', builder: (_, _) => const Text('SCANNING')),
       GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
     ],
   );
@@ -56,25 +57,27 @@ void main() {
     await tester.runAsync(db.close);
   }
 
-  testWidgets('Allow and scan stores consent, asks permission, goes home', (
-    tester,
-  ) async {
-    final (db, gallery) = await pump(tester, makeRouter());
-    expect(find.textContaining('are never uploaded'), findsOneWidget);
+  testWidgets(
+    'Allow and scan stores consent, asks permission, shows the scan',
+    (tester) async {
+      final (db, gallery) = await pump(tester, makeRouter());
+      expect(find.textContaining('are never uploaded'), findsOneWidget);
 
-    await tester.tap(find.text('Allow and scan'));
-    await tester.pump();
-    await settle(tester);
-    await tester.pumpAndSettle();
+      await tester.tap(find.text('Allow and scan'));
+      await tester.pump();
+      await settle(tester);
+      await tester.pumpAndSettle();
 
-    expect(gallery.requestCalls, 1);
-    expect(
-      await tester.runAsync(() => AppKvStore(db).getString(kvConsentVersion)),
-      '1',
-    );
-    expect(find.text('HOME'), findsOneWidget);
-    await teardown(tester, db);
-  }, timeout: const Timeout(Duration(seconds: 30)));
+      expect(gallery.requestCalls, 1);
+      expect(
+        await tester.runAsync(() => AppKvStore(db).getString(kvConsentVersion)),
+        '1',
+      );
+      expect(find.text('SCANNING'), findsOneWidget);
+      await teardown(tester, db);
+    },
+    timeout: const Timeout(Duration(seconds: 30)),
+  );
 
   testWidgets('Not now goes home without asking or storing consent', (
     tester,

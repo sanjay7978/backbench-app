@@ -44,8 +44,10 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           ),
         );
       } else {
-        // Not awaited: the scan keeps running while Home shows its progress.
+        // Not awaited: the next screen shows the scan's progress.
         ref.read(scanControllerProvider.notifier).startFull();
+        router.pushReplacement('/scanning'); // back leads Home
+        return;
       }
     } catch (e, st) {
       debugPrint('Consent flow failed: $e\n$st');

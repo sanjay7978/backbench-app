@@ -190,18 +190,23 @@ class IngestionRepository {
     return [for (final r in rows) r.read(_db.mediaItems.assetId)!];
   }
 
-  Future<Map<MediaStatus, int>> countsByStatus() async {
+  Future<Map<MediaStatus, int>> countsByStatus() =>
+      _countsByStatus().get().then(Map.fromEntries);
+
+  /// The same, live (scanning screen).
+  Stream<Map<MediaStatus, int>> watchCountsByStatus() =>
+      _countsByStatus().watch().map(Map.fromEntries);
+
+  Selectable<MapEntry<MediaStatus, int>> _countsByStatus() {
     final count = _db.mediaItems.assetId.count();
-    final rows =
-        await (_db.selectOnly(_db.mediaItems)
-              ..addColumns([_db.mediaItems.status, count])
-              ..groupBy([_db.mediaItems.status]))
-            .get();
-    return {
-      for (final r in rows)
-        // Column type is a textEnum, so read it as the converted enum.
-        r.readWithConverter(_db.mediaItems.status)!: r.read(count)!,
-    };
+    final q = _db.selectOnly(_db.mediaItems)
+      ..addColumns([_db.mediaItems.status, count])
+      ..groupBy([_db.mediaItems.status]);
+    return q.map(
+      // Column type is a textEnum, so read it as the converted enum.
+      (r) =>
+          MapEntry(r.readWithConverter(_db.mediaItems.status)!, r.read(count)!),
+    );
   }
 
   /// Statuses that mean "filed under a class". `auto` + `userCorrected`

@@ -131,6 +131,7 @@ Future<void> _learnSlotOverride(
               '$moveMessage · From now on ${weekdayName(specs.first.weekday)} '
               '${formatMinutes(start)} photos go to $title',
             ),
+            persist: false, // else it stays until swiped away
             action: SnackBarAction(
               label: 'Undo',
               onPressed: () async {

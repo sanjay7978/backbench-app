@@ -129,6 +129,7 @@ class VersionTile extends ConsumerWidget {
                       )
                     : SnackBar(
                         content: Text('$kAppName $v is available.'),
+                        persist: false, // else it stays until swiped away
                         action: SnackBarAction(
                           label: 'Download',
                           onPressed: () {
