@@ -46,7 +46,8 @@ void main() {
       day(16, DayKind.holiday, label: 'Pongal'),
       day(17, DayKind.holiday, label: 'Pongal'),
     ]);
-    expect(find.text('Holiday · Pongal — no classes today'), findsOneWidget);
+    expect(find.text('No classes today'), findsOneWidget);
+    expect(find.text('Pongal'), findsOneWidget);
     expect(find.text('No classes today. Enjoy the free day!'), findsNothing);
     // Next class is on Fri 18 Dec: "Fri 08:00" style, not "Tomorrow".
     expect(find.textContaining('Tomorrow'), findsNothing);
@@ -64,7 +65,7 @@ void main() {
     final h = await homeWith(tester, [day(16, DayKind.instructional)]);
     expect(find.textContaining('no classes'), findsNothing);
     expect(find.text('Weekend'), findsNothing);
-    expect(find.textContaining('Today ·'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     await h.dispose(tester);
   });
 }

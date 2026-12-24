@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
 import '../../ingestion/gallery/gallery_source.dart';
 import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/scan_controller.dart';
@@ -60,12 +63,7 @@ class GalleryStatusCard extends ConsumerWidget {
         if (scan.running)
           _ProgressCard(progress: scan.progress)
         else if (scan.error != null)
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.error_outline),
-              title: Text(scan.error!),
-            ),
-          )
+          AppRow(icon: AppIcons.warning, title: scan.error!)
         else if (scan.summary != null)
           _SummaryLine(p: scan.summary!),
       ],
@@ -85,23 +83,30 @@ class _PromptCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(title, style: theme.textTheme.titleMedium),
+            Text(title, style: text.titleMedium),
             const SizedBox(height: 4),
-            Text(body),
-            const SizedBox(height: 8),
-            Align(
-              alignment: Alignment.centerRight,
-              child: FilledButton.tonal(
-                onPressed: onPressed,
-                child: Text(action),
+            Text(
+              body,
+              style: text.bodyMedium!.copyWith(color: c.mute, height: 1.45),
+            ),
+            const SizedBox(height: 12),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor: c.ink,
+                foregroundColor: c.background,
               ),
+              onPressed: onPressed,
+              child: Text(action),
             ),
           ],
         ),
@@ -110,44 +115,55 @@ class _PromptCard extends StatelessWidget {
   }
 }
 
+/// Scan progress. A scan runs in three phases, each with its own count.
 class _ProgressCard extends StatelessWidget {
   const _ProgressCard({required this.progress});
   final ScanProgress? progress;
 
   @override
   Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
     final p = progress;
     final known = p != null && p.total > 0;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
+    final found = p == null ? '' : '${_n(p.inbox)} likely class photos';
+    final what = switch (p?.phase) {
+      null => null,
+      ScanPhase.reading => 'Reading the text in them. Found $found.',
+      ScanPhase.quality => 'Checking photo quality. Found $found.',
+      _ => 'Looking at photo dates and folders. $found so far.',
+    };
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: AppCard(
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Phase 2 (R-O1): phase 1 is finished, so "found" is already
-            // known; quality checking continues in the background.
-            if (p != null && p.phase == ScanPhase.reading) ...[
-              Text('Found ${_n(p.inbox)} likely class photos'),
-              Text(
-                'Reading text in photos ${_n(p.processed)}/${_n(p.total)}',
-                style: Theme.of(context).textTheme.bodySmall,
+            if (known) ...[
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(_n(p.processed), style: text.displayLarge),
               ),
-            ] else if (p != null && p.phase == ScanPhase.quality) ...[
-              Text('Found ${_n(p.inbox)} likely class photos'),
-              Text(
-                'Checking photo quality ${_n(p.processed)}/${_n(p.total)}',
-                style: Theme.of(context).textTheme.bodySmall,
-              ),
+              const SizedBox(height: 6),
+              Text('of ${_n(p.total)} photos', style: text.titleLarge),
             ] else
+              Text('Checking your photos…', style: text.titleLarge),
+            if (known && what != null) ...[
+              const SizedBox(height: 6),
               Text(
-                known
-                    ? 'Reading photo info ${_n(p.processed)}/${_n(p.total)} · '
-                          '${_n(p.inbox)} likely class photos so far'
-                    : 'Checking your photos…',
+                what,
+                style: text.bodyMedium!.copyWith(
+                  color: AppColors.of(context).mute,
+                  height: 1.45,
+                ),
               ),
-            const SizedBox(height: 8),
+            ],
+            const SizedBox(height: 16),
             // value: null = indeterminate animation until we know the total.
             LinearProgressIndicator(
+              minHeight: 18,
+              borderRadius: BorderRadius.circular(9),
+              color: Accents.yellow,
               value:
                   known ||
                       p?.phase == ScanPhase.quality ||
@@ -173,7 +189,7 @@ class _SummaryLine extends StatelessWidget {
   Widget build(BuildContext context) {
     if (p.processed == 0) return const SizedBox.shrink();
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8, left: 4),
+      padding: const EdgeInsets.only(bottom: 10),
       child: Text(
         'Scanned ${_n(p.processed)} photos · '
         'Found ${_n(p.inbox)} likely class photos',

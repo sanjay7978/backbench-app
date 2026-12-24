@@ -3,6 +3,8 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:backbench/app/app.dart';
+import 'package:backbench/app/widgets/app_icon.dart';
+import 'package:backbench/app/widgets/app_segmented.dart';
 import 'package:backbench/core/db/app_database.dart';
 import 'package:backbench/core/db/db_provider.dart';
 import 'package:backbench/core/db/enums.dart';
@@ -158,11 +160,8 @@ void main() {
     await openSubject(tester);
 
     ExamView selected() => tester
-        .widget<SegmentedButton<ExamView>>(
-          find.byType(SegmentedButton<ExamView>),
-        )
-        .selected
-        .single;
+        .widget<AppSegmented<ExamView>>(find.byType(AppSegmented<ExamView>))
+        .selected;
 
     // 14 days before CAT-1 -> opens on CAT-1: a, b + pinned syllabus.
     expect(selected(), ExamView.cat1);
@@ -188,7 +187,7 @@ void main() {
     expect(find.text('Syllabus'), findsOneWidget);
 
     // The choice stays while the page is open (switching tabs keeps it).
-    await tester.tap(find.text('Class Photos'));
+    await tester.tap(find.text('Photos'));
     await settle(tester);
     expect(selected(), ExamView.cat1);
     await teardown(tester);
@@ -206,7 +205,7 @@ void main() {
   ) async {
     await pumpApp(tester, withExamDates: false);
     await openSubject(tester);
-    expect(find.byType(SegmentedButton<ExamView>), findsNothing);
+    expect(find.byType(AppSegmented<ExamView>), findsNothing);
     expect(find.text('Set your CAT dates to see exam portions'), findsOne);
     await tester.tap(find.text('Set your CAT dates to see exam portions'));
     await settle(tester);
@@ -219,7 +218,9 @@ void main() {
   ) async {
     await pumpApp(tester);
     // a and b are CAT-1 photos of one subject.
-    expect(find.text('CAT-1 in 14 days · 1 subject with photos'), findsOne);
+    expect(find.text('14'), findsOne);
+    expect(find.text('days to CAT-1'), findsOne);
+    expect(find.text('1 subject has material'), findsOne);
     await teardown(tester);
   });
 
@@ -227,7 +228,7 @@ void main() {
     tester,
   ) async {
     await pumpApp(tester, now: DateTime.utc(2026, 11, 1, 2)); // 57 days
-    expect(find.textContaining('CAT-1 in'), findsNothing);
+    expect(find.textContaining('to CAT-1'), findsNothing);
     await teardown(tester);
   });
 
@@ -267,7 +268,9 @@ void main() {
     expect(find.byTooltip('Nothing to export in this view'), findsOneWidget);
     final button = tester.widget<IconButton>(
       find.ancestor(
-        of: find.byIcon(Icons.picture_as_pdf_outlined),
+        of: find.byWidgetPredicate(
+          (w) => w is AppIcon && w.icon == AppIcons.pdf,
+        ),
         matching: find.byType(IconButton),
       ),
     );

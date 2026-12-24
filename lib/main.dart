@@ -10,11 +10,17 @@ import 'app/app.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  // Shows the TinyCLIP (MIT) licence on the app's licence page.
+  // Shows the TinyCLIP (MIT) and font (OFL) licences on the app's licence page.
   LicenseRegistry.addLicense(() async* {
     yield LicenseEntryWithLineBreaks([
       'TinyCLIP scene model',
     ], await rootBundle.loadString('assets/models/LICENSE-TinyCLIP.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Bricolage Grotesque font',
+    ], await rootBundle.loadString('assets/fonts/OFL-BricolageGrotesque.txt'));
+    yield LicenseEntryWithLineBreaks([
+      'Figtree font',
+    ], await rootBundle.loadString('assets/fonts/OFL-Figtree.txt'));
   });
   tzdata.initializeTimeZones();
   tz.setLocalLocation(tz.getLocation('Asia/Kolkata'));

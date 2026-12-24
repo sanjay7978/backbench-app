@@ -2,8 +2,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/widgets/app_header.dart';
 import '../../../app/app_info.dart';
 import '../../feedback/report_problem.dart';
+import '../../inbox/ui/inbox_controller.dart' show ignoredItemsProvider;
 import '../../ingestion/scan_controller.dart';
 import '../../updates/update_card.dart';
 
@@ -19,85 +23,99 @@ class SettingsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final scan = ref.watch(scanControllerProvider);
+    final ignored = ref.watch(ignoredItemsProvider).value?.length;
     return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
+      appBar: const AppHeader(title: 'Settings'),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
         children: [
-          ListTile(
-            leading: const Icon(Icons.refresh),
-            title: const Text('Rescan gallery'),
-            subtitle: Text(
-              scan.running
-                  ? 'Scanning…'
-                  : scan.lastRunAt == null
-                  ? 'Not scanned yet'
-                  : 'Last scan: ${_fmt(scan.lastRunAt!)}',
-            ),
-            enabled: !scan.running,
-            onTap: () async {
-              final messenger = ScaffoldMessenger.of(context);
-              await ref.read(scanControllerProvider.notifier).startFull();
-              if (!context.mounted) return;
-              final s = ref.read(scanControllerProvider);
-              if (s.error != null) {
-                messenger.showSnackBar(SnackBar(content: Text(s.error!)));
-              } else if (s.lastRunAt == null) {
-                messenger.showSnackBar(
-                  const SnackBar(
-                    content: Text('Allow photo access from Home to scan.'),
-                  ),
-                );
-              }
-            },
+          const SectionTitle('Gallery', top: 8),
+          AppRow(
+            icon: AppIcons.refresh,
+            title: 'Rescan gallery',
+            subtitle: scan.running
+                ? 'Scanning…'
+                : scan.lastRunAt == null
+                ? 'Not scanned yet'
+                : 'Last scan: ${_fmt(scan.lastRunAt!)}',
+            onTap: scan.running
+                ? null
+                : () async {
+                    final messenger = ScaffoldMessenger.of(context);
+                    await ref.read(scanControllerProvider.notifier).startFull();
+                    if (!context.mounted) return;
+                    final s = ref.read(scanControllerProvider);
+                    if (s.error != null) {
+                      messenger.showSnackBar(SnackBar(content: Text(s.error!)));
+                    } else if (s.lastRunAt == null) {
+                      messenger.showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Allow photo access from Home to scan.',
+                          ),
+                        ),
+                      );
+                    }
+                  },
           ),
-          ListTile(
-            leading: const Icon(Icons.visibility_off_outlined),
-            title: const Text('Ignored photos'),
-            subtitle: const Text('Rescue photos that were left out'),
+          AppRow(
+            icon: AppIcons.image,
+            title: 'Ignored photos',
+            subtitle: ignored == null
+                ? 'Rescue photos that were left out'
+                : '$ignored photo${ignored == 1 ? '' : 's'}',
             onTap: () => context.push('/settings/ignored'),
           ),
-          ListTile(
-            leading: const Icon(Icons.folder_off_outlined),
-            title: const Text('Folders to skip'),
-            subtitle: const Text('Never scan these gallery folders'),
+          AppRow(
+            icon: AppIcons.folder,
+            title: 'Folders to skip',
+            subtitle: 'Never scan these gallery folders',
             onTap: () => context.push('/settings/folders'),
           ),
-          ListTile(
-            leading: const Icon(Icons.beach_access_outlined),
-            title: const Text('Holidays & leave'),
-            subtitle: const Text('Days with no classes to sort'),
-            onTap: () => context.push('/settings/holidays'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.event_note_outlined),
-            title: const Text('Exam dates'),
-            subtitle: const Text('CAT-1, CAT-2 and FAT'),
+          const SectionTitle('Semester'),
+          AppRow(
+            icon: AppIcons.calendar,
+            title: 'Exam dates',
+            subtitle: 'CAT-1, CAT-2 and FAT',
             onTap: () => context.push('/settings/exams'),
           ),
-          ListTile(
-            leading: const Icon(Icons.calendar_month_outlined),
-            title: const Text('Academic calendar'),
-            subtitle: const Text('Holidays and exam weeks from VIT'),
+          AppRow(
+            icon: AppIcons.home,
+            title: 'Holidays and leave',
+            subtitle: 'Days with no classes to sort',
+            onTap: () => context.push('/settings/holidays'),
+          ),
+          AppRow(
+            icon: AppIcons.calendar,
+            title: 'Academic calendar',
+            subtitle: 'Holidays and exam weeks from VIT',
             onTap: () => context.push('/settings/calendar'),
           ),
-          ListTile(
-            leading: const Icon(Icons.notifications_outlined),
-            title: const Text('Reminders'),
-            subtitle: const Text('When to be reminded about deadlines'),
+          AppRow(
+            icon: AppIcons.checklist,
+            title: 'Re-import timetable',
+            subtitle: 'Replaces this semester',
+            onTap: () => context.push('/import'),
+          ),
+          const SectionTitle('App'),
+          AppRow(
+            icon: AppIcons.bell,
+            title: 'Reminders',
+            subtitle: 'When to be reminded about deadlines',
             onTap: () => context.push('/settings/reminders'),
           ),
-          ListTile(
-            leading: const Icon(Icons.feedback_outlined),
-            title: const Text('Report a problem'),
-            subtitle: const Text('Send a message about what went wrong'),
+          AppRow(
+            icon: AppIcons.warning,
+            title: 'Report a problem',
+            subtitle: 'Send a message about what went wrong',
             onTap: () => showReportProblem(context, ref, where: 'Settings'),
           ),
           const VersionTile(),
           // Shows the MIT notice of the bundled scene model too (main.dart).
-          ListTile(
-            leading: const Icon(Icons.info_outline),
-            title: const Text('Licences'),
-            subtitle: const Text('Open-source software used by $kAppName'),
+          AppRow(
+            icon: AppIcons.info,
+            title: 'Licences',
+            subtitle: 'Open-source software used by $kAppName',
             onTap: () =>
                 showLicensePage(context: context, applicationName: kAppName),
           ),

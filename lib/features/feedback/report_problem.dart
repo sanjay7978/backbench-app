@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../app/widgets/app_field.dart';
+
 import 'package:share_plus/share_plus.dart';
 
 import '../../app/app_info.dart';
@@ -98,17 +101,17 @@ class _ReportDialogState extends State<_ReportDialog> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
-            controller: _what,
-            autofocus: true,
-            minLines: 3,
-            maxLines: 6,
-            textCapitalization: TextCapitalization.sentences,
-            decoration: const InputDecoration(
-              labelText: 'What went wrong?',
-              border: OutlineInputBorder(),
+          AppField(
+            'What went wrong?',
+            top: 0,
+            child: TextField(
+              controller: _what,
+              autofocus: true,
+              minLines: 3,
+              maxLines: 6,
+              textCapitalization: TextCapitalization.sentences,
+              onChanged: (_) => setState(() {}),
             ),
-            onChanged: (_) => setState(() {}),
           ),
           const SizedBox(height: 12),
           Text('Also sent:\n${widget.details}', style: small),
@@ -121,7 +124,7 @@ class _ReportDialogState extends State<_ReportDialog> {
         ],
       ),
       actions: [
-        TextButton(
+        OutlinedButton(
           onPressed: () => Navigator.pop(context),
           child: const Text('Cancel'),
         ),

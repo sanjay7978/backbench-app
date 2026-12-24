@@ -1,11 +1,21 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_loading.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/widgets/app_sheet.dart';
+import '../../../app/widgets/app_header.dart';
 import '../../../core/db/app_database.dart';
 import '../../deadlines/deadlines_providers.dart';
-import '../../deadlines/domain/deadline_labels.dart' show formatDay;
 import '../../deadlines/ui/deadline_list.dart';
-import '../../home/ui/session_tile.dart';
+import '../../home/ui/session_tile.dart' show openVenueInMaps;
+import '../../settings/data/settings_providers.dart';
+import '../../subjects/domain/exam_portion.dart';
+import '../../subjects/subjects_providers.dart' show courseKeyOf;
+import '../../subjects/ui/subject_color.dart';
+import '../../timetable/domain/labels.dart';
 import '../../timetable/domain/schedule.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
 import '../../timetable/data/timetable_providers.dart';
@@ -16,17 +26,31 @@ import 'day_style.dart';
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
 /// The VIT-style month calendar: each day is coloured by what it is.
-class CalendarScreen extends ConsumerWidget {
+class CalendarScreen extends ConsumerStatefulWidget {
   const CalendarScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CalendarScreen> createState() => _CalendarScreenState();
+}
+
+class _CalendarScreenState extends ConsumerState<CalendarScreen> {
+  /// Changes when "Today" is tapped; the month pager listens to it.
+  final _todayTaps = ValueNotifier(0);
+
+  @override
+  void dispose() {
+    _todayTaps.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final now = ref.watch(nowProvider).value;
     final semester = ref.watch(
       activeTimetableProvider.select((t) => t.value?.semester),
     );
     if (now == null) {
-      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+      return const Scaffold(body: SafeArea(child: AppLoading()));
     }
     final today = _dateOnly(now);
 
@@ -40,9 +64,16 @@ class CalendarScreen extends ConsumerWidget {
     }
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Calendar')),
+      appBar: AppHeader(
+        title: 'Calendar',
+        eyebrow: longDay(today),
+        large: true,
+        actions: [
+          HeaderButton(label: 'Today', onPressed: () => _todayTaps.value++),
+        ],
+      ),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 24),
         children: [
           // The key makes the pager restart when the month range changes
           // (e.g. when the semester dates change).
@@ -51,9 +82,12 @@ class CalendarScreen extends ConsumerWidget {
             first: first,
             last: last,
             today: today,
+            todayTaps: _todayTaps,
           ),
           const SizedBox(height: 12),
           const _Legend(),
+          _Exams(today: today),
+          const _Deadlines(),
         ],
       ),
     );
@@ -65,32 +99,132 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
+    final c = AppColors.of(context);
+    final style = Theme.of(context).textTheme.labelSmall!
+        .copyWith(fontWeight: FontWeight.w400);
     return Wrap(
       spacing: 12,
-      runSpacing: 4,
+      runSpacing: 12,
       children: [
         for (final k in DayKind.values)
           Row(
             mainAxisSize: MainAxisSize.min,
+            spacing: 6,
             children: [
               Container(
                 key: Key('legend-${k.name}'),
-                width: 14,
-                height: 14,
+                width: 12,
+                height: 12,
                 decoration: BoxDecoration(
-                  color: dayKindColor(scheme, k),
-                  borderRadius: BorderRadius.circular(3),
-                  border: Border.all(color: scheme.outlineVariant),
+                  color: dayKindColor(c, k),
+                  borderRadius: BorderRadius.circular(4),
+                  border: k == DayKind.instructional
+                      ? Border.all(color: c.line)
+                      : null,
                 ),
               ),
-              const SizedBox(width: 4),
-              Text(
-                dayKindName(k),
-                style: Theme.of(context).textTheme.labelSmall,
-              ),
+              Text(dayKindName(k), style: style),
             ],
           ),
+      ],
+    );
+  }
+}
+
+/// Days left until each exam. Shows nothing until exam dates are set.
+class _Exams extends ConsumerWidget {
+  const _Exams({required this.today});
+  final DateTime today;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final s = ref.watch(examScheduleProvider);
+    final exams = [
+      (name: 'CAT-1', span: s.cat1, color: Accents.yellow),
+      (name: 'CAT-2', span: s.cat2, color: Accents.lilac),
+      (name: 'FAT', span: s.fat, color: Accents.coral),
+    ].where((e) => e.span != null).toList();
+    if (exams.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+
+    // Days are counted in UTC so a clock change can never shift them.
+    DateTime utc(DateTime d) => DateTime.utc(d.year, d.month, d.day);
+    String left(ExamSpan e) {
+      final days = utc(e.start).difference(utc(today)).inDays;
+      if (days > 0) return '$days';
+      return today.isAfter(e.end) ? 'Done' : 'Now';
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Exams'),
+        Row(
+          spacing: 8,
+          children: [
+            for (final e in exams)
+              Expanded(
+                child: Container(
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: e.color,
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          left(e.span!),
+                          semanticsLabel: int.tryParse(left(e.span!)) == null
+                              ? null
+                              : '${left(e.span!)} days to',
+                          style: headingStyle(
+                            34,
+                            color: Accents.ink,
+                            height: 1,
+                          ),
+                        ),
+                      ),
+                      Text(
+                        e.name,
+                        style: text.labelLarge!.copyWith(color: Accents.ink),
+                      ),
+                      Text(
+                        '${e.span!.start.day} '
+                        '${monthNames[e.span!.start.month - 1].substring(0, 3)}',
+                        style: text.labelSmall!.copyWith(
+                          color: Accents.ink,
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+}
+
+/// The next deadlines; the same rows as "Coming up" on Home.
+class _Deadlines extends ConsumerWidget {
+  const _Deadlines();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final rows = ref.watch(upcomingDeadlinesProvider(5)).value ?? const [];
+    final now = ref.watch(coarseNowProvider);
+    if (rows.isEmpty || now == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Deadlines'),
+        for (final d in rows)
+          DeadlineTile(deadline: d, now: now, showSubject: true),
       ],
     );
   }
@@ -103,8 +237,10 @@ class _MonthPager extends ConsumerStatefulWidget {
     required this.first,
     required this.last,
     required this.today,
+    required this.todayTaps,
   });
   final DateTime first, last, today;
+  final Listenable todayTaps;
 
   @override
   ConsumerState<_MonthPager> createState() => _MonthPagerState();
@@ -126,17 +262,23 @@ class _MonthPagerState extends ConsumerState<_MonthPager> {
   @override
   void initState() {
     super.initState();
-    // Open on today's month, or the nearest end of the range.
-    final t =
-        (widget.today.year - widget.first.year) * 12 +
-        widget.today.month -
-        widget.first.month;
-    _page = t.clamp(0, _count - 1);
+    _page = _todayPage;
     _controller = PageController(initialPage: _page);
+    widget.todayTaps.addListener(_goToday);
   }
+
+  /// Today's month, or the nearest end of the range.
+  int get _todayPage =>
+      ((widget.today.year - widget.first.year) * 12 +
+              widget.today.month -
+              widget.first.month)
+          .clamp(0, _count - 1);
+
+  void _goToday() => _go(_todayPage);
 
   @override
   void dispose() {
+    widget.todayTaps.removeListener(_goToday);
     _controller.dispose();
     super.dispose();
   }
@@ -150,54 +292,59 @@ class _MonthPagerState extends ConsumerState<_MonthPager> {
   @override
   Widget build(BuildContext context) {
     final month = _monthOf(_page);
-    final theme = Theme.of(context);
-    final cell = ((MediaQuery.sizeOf(context).width - 32) / 7).clamp(
-      36.0,
-      52.0,
+    final c = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
+    Widget arrow(String tooltip, AppIcons icon, int page) => IconButton(
+      tooltip: tooltip,
+      icon: AppIcon(icon),
+      onPressed: page < 0 || page >= _count ? null : () => _go(page),
     );
     return Column(
       children: [
         Row(
           children: [
-            IconButton(
-              tooltip: 'Previous month',
-              icon: const Icon(Icons.chevron_left),
-              onPressed: _page > 0 ? () => _go(_page - 1) : null,
-            ),
+            arrow('Previous month', AppIcons.back, _page - 1),
             Expanded(
               child: Text(
                 '${monthNames[month.month - 1]} ${month.year}',
                 textAlign: TextAlign.center,
-                style: theme.textTheme.titleMedium,
+                style: headingStyle(20, color: c.ink),
               ),
             ),
-            IconButton(
-              tooltip: 'Next month',
-              icon: const Icon(Icons.chevron_right),
-              onPressed: _page < _count - 1 ? () => _go(_page + 1) : null,
-            ),
+            arrow('Next month', AppIcons.forward, _page + 1),
           ],
         ),
         Row(
+          spacing: _gap,
           children: [
             for (final d in const ['M', 'T', 'W', 'T', 'F', 'S', 'S'])
               Expanded(
-                child: Center(
-                  child: Text(d, style: theme.textTheme.labelMedium),
+                child: Text(
+                  d,
+                  textAlign: TextAlign.center,
+                  style: text.labelSmall!.copyWith(
+                    color: c.mute,
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
               ),
           ],
         ),
-        const SizedBox(height: 4),
-        // Always 6 rows tall so the page does not jump between months.
-        SizedBox(
-          height: cell * 6,
+        const SizedBox(height: _gap),
+        // Grows or shrinks to the number of weeks of the month shown.
+        AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          height: _weeksOf(month) * (_cell + _gap) - _gap,
           child: PageView.builder(
             controller: _controller,
             itemCount: _count,
             onPageChanged: (p) => setState(() => _page = p),
-            itemBuilder: (_, p) =>
-                _MonthGrid(month: _monthOf(p), today: widget.today, cell: cell),
+            // The scroll view only prevents an overflow error while the
+            // height above is still changing.
+            itemBuilder: (_, p) => SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              child: _MonthGrid(month: _monthOf(p), today: widget.today),
+            ),
           ),
         ),
       ],
@@ -205,82 +352,87 @@ class _MonthPagerState extends ConsumerState<_MonthPager> {
   }
 }
 
+const _cell = 46.0, _gap = 5.0;
+
+/// Monday-first: empty cells before the 1st.
+int _offsetOf(DateTime month) => DateTime(month.year, month.month).weekday - 1;
+
+int _lengthOf(DateTime month) => DateTime(month.year, month.month + 1, 0).day;
+
+int _weeksOf(DateTime month) =>
+    ((_offsetOf(month) + _lengthOf(month)) / 7).ceil();
+
 class _MonthGrid extends ConsumerWidget {
-  const _MonthGrid({
-    required this.month,
-    required this.today,
-    required this.cell,
-  });
+  const _MonthGrid({required this.month, required this.today});
   final DateTime month, today;
-  final double cell;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final days = ref.watch(dayResolverProvider);
-    final scheme = Theme.of(context).colorScheme;
+    final c = AppColors.of(context);
+    final style = Theme.of(context).textTheme.titleMedium!;
     // Dates with a not-done deadline get a dot.
     final dueDays = {
       for (final d in ref.watch(allDeadlinesProvider).value ?? const [])
         if (!d.isDone) _dateOnly(d.dueAt),
     };
-    // Monday-first: offset of the 1st within its week.
-    final offset = DateTime(month.year, month.month).weekday - 1;
-    final length = DateTime(month.year, month.month + 1, 0).day;
+    final offset = _offsetOf(month), length = _lengthOf(month);
 
     Widget dayCell(int dayNum) {
       final date = DateTime(month.year, month.month, dayNum);
       final info = days.infoOn(date);
       final isToday = date == today;
-      return Padding(
-        padding: const EdgeInsets.all(1.5),
-        child: InkWell(
-          key: Key('day-${date.year}-${date.month}-${date.day}'),
-          borderRadius: BorderRadius.circular(8),
-          onTap: () => _showDaySheet(context, date),
-          child: Ink(
-            decoration: BoxDecoration(
-              color: dayKindColor(scheme, info.kind),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                color: isToday ? scheme.primary : scheme.outlineVariant,
-                width: isToday ? 2 : 0.5,
+      final radius = BorderRadius.circular(14);
+      final color = onDayKindColor(c, info.kind);
+      return InkWell(
+        key: Key('day-${date.year}-${date.month}-${date.day}'),
+        borderRadius: radius,
+        onTap: () => _showDaySheet(context, date),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: dayKindColor(c, info.kind),
+            borderRadius: radius,
+            border: isToday ? Border.all(color: color, width: 3) : null,
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              Text(
+                '$dayNum',
+                textScaler: TextScaler.noScaling, // the cell has a fixed size
+                style: style.copyWith(color: color),
               ),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Text(
-                  '$dayNum',
-                  style: TextStyle(
-                    fontWeight: isToday ? FontWeight.bold : null,
-                  ),
-                ),
-                if (dueDays.contains(date))
-                  Positioned(
-                    bottom: 4,
-                    child: Container(
-                      key: Key('dot-${date.year}-${date.month}-${date.day}'),
-                      width: 5,
-                      height: 5,
-                      decoration: BoxDecoration(
-                        color: scheme.primary,
-                        shape: BoxShape.circle,
-                      ),
+              if (dueDays.contains(date))
+                Positioned(
+                  bottom: 5,
+                  child: Container(
+                    key: Key('dot-${date.year}-${date.month}-${date.day}'),
+                    width: 6,
+                    height: 6,
+                    decoration: BoxDecoration(
+                      // Red would vanish on the coral of an exam day.
+                      color: info.kind == DayKind.exam
+                          ? Accents.ink
+                          : Accents.badge,
+                      shape: BoxShape.circle,
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ),
       );
     }
 
     return Column(
+      spacing: _gap,
       children: [
-        for (var row = 0; row < 6; row++)
+        for (var row = 0; row < _weeksOf(month); row++)
           SizedBox(
-            height: cell,
+            height: _cell,
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: _gap,
               children: [
                 for (var col = 0; col < 7; col++)
                   Expanded(
@@ -300,12 +452,7 @@ class _MonthGrid extends ConsumerWidget {
 }
 
 void _showDaySheet(BuildContext context, DateTime date) {
-  showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => _DaySheet(date: date),
-  );
+  showAppSheet<void>(context, builder: (_) => _DaySheet(date: date));
 }
 
 class _DaySheet extends ConsumerWidget {
@@ -326,53 +473,65 @@ class _DaySheet extends ConsumerWidget {
           in ref.watch(allDeadlinesProvider).value ?? const <Deadline>[])
         if (_dateOnly(d.dueAt) == date) d,
     ];
-    final isToday = now != null && _dateOnly(now) == date;
     final title = info.label == null
         ? dayKindName(info.kind)
         : '${dayKindName(info.kind)} · ${info.label}';
 
     // A plain scrollable Column (not a lazy ListView): the list is short and
     // every row should exist, e.g. for tests and screen readers.
-    return SafeArea(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              '${formatDay(date)} ${date.year}',
-              style: theme.textTheme.titleLarge,
+    final soft = AppColors.of(context).soft;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(20, 0, 20, 28),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            '${longDay(date)} ${date.year}',
+            style: theme.textTheme.headlineSmall,
+          ),
+          const SizedBox(height: 4),
+          Text(
+            title,
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: AppColors.of(context).mute,
             ),
-            const SizedBox(height: 4),
-            Text(title, style: theme.textTheme.titleSmall),
-            if (info.kind == DayKind.instructional) ...[
-              const SizedBox(height: 16),
-              Text('Classes', style: theme.textTheme.titleMedium),
-              if (slots.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 8),
-                  child: Text('No classes this day.'),
+          ),
+          if (info.kind == DayKind.instructional) ...[
+            const SectionTitle('Classes', top: 14),
+            if (slots.isEmpty) const Text('No classes this day.'),
+            for (final s in slots)
+              AppRow(
+                color: soft,
+                stripe: ref.watch(
+                  subjectColorProvider(courseKeyOf(s.courseCode)),
                 ),
-              for (final s in slots)
-                SessionTile(
-                  slot: s,
-                  status: isToday && schedule != null
-                      ? schedule.status(s, now)
-                      : SlotStatus.upcoming,
-                ),
-            ],
-            const SizedBox(height: 16),
-            Text('Due', style: theme.textTheme.titleMedium),
-            if (due.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('Nothing due.'),
-              )
-            else
-              for (final d in due)
-                DeadlineTile(deadline: d, now: now ?? date, showSubject: true),
+                title: s.title,
+                subtitle: [
+                  s.timeRange,
+                  ?s.venue,
+                  kindLabel(s.kind),
+                ].join(' · '),
+                trailing: s.venue == null
+                    ? null
+                    : IconButton(
+                        tooltip: 'Navigate',
+                        icon: const AppIcon(AppIcons.navigate),
+                        onPressed: () => openVenueInMaps(context, s.venue!),
+                      ),
+              ),
           ],
-        ),
+          const SectionTitle('Due', top: 14),
+          if (due.isEmpty)
+            const Text('Nothing due.')
+          else
+            for (final d in due)
+              DeadlineTile(
+                deadline: d,
+                now: now ?? date,
+                showSubject: true,
+                color: soft,
+              ),
+        ],
       ),
     );
   }

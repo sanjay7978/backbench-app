@@ -73,6 +73,15 @@ void main() {
     await tester.runAsync(db.close);
   }
 
+  /// Save is below the list of modules, so the screen has to be tall.
+  Future<void> tapSave(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pump();
+    await tester.tap(find.text('Save topics'));
+  }
+
   testWidgets('empty: "No topics yet" with a hint, Save disabled', (
     tester,
   ) async {
@@ -92,11 +101,14 @@ void main() {
     await openTopics(tester, 'Embedded Systems');
     await tester.enterText(find.byType(TextField), theory);
     await tester.pump();
-    expect(find.text('4 modules'), findsOneWidget);
+    expect(find.text('4 modules found'), findsOneWidget);
     expect(find.text('Module 1 · Overview Of Widgets'), findsOneWidget);
-    expect(find.widgetWithText(Chip, 'Widget life cycle'), findsOneWidget);
+    expect(
+      find.textContaining('Widget life cycle'),
+      findsWidgets,
+    ); // the field and the preview
 
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tapSave(tester);
     await settle(tester);
     expect(_FakeScan.rescans, 1);
     final row = await tester.runAsync(
@@ -116,15 +128,15 @@ void main() {
   ) async {
     await pumpApp(tester);
     await openTopics(tester, 'Cryptography and Network Security');
-    expect(find.text('BCSE309L · Theory'), findsOneWidget);
-    expect(find.text('BCSE309P · Lab'), findsOneWidget);
+    expect(find.text('Theory'), findsOneWidget);
+    expect(find.text('Lab'), findsOneWidget);
 
-    await tester.tap(find.text('BCSE309P · Lab'));
+    await tester.tap(find.text('Lab'));
     await settle(tester);
     await tester.enterText(find.byType(TextField), lab);
     await tester.pump();
-    expect(find.text('6 experiments'), findsOneWidget);
-    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    expect(find.text('6 experiments found'), findsOneWidget);
+    await tapSave(tester);
     await settle(tester);
 
     final rows = await tester.runAsync(
@@ -138,7 +150,7 @@ void main() {
     expect(byCode['BCSE309L']!.syllabusRaw, isNull); // the theory is untouched
 
     // Switching back shows the theory's (empty) field.
-    await tester.tap(find.text('BCSE309L · Theory'));
+    await tester.tap(find.text('Theory'));
     await settle(tester);
     expect(find.text('No topics yet'), findsOneWidget);
     await teardown(tester);

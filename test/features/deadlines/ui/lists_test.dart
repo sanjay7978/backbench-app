@@ -1,4 +1,5 @@
 import 'package:backbench/core/db/enums.dart';
+import 'package:backbench/features/deadlines/ui/deadline_list.dart';
 import 'package:backbench/features/deadlines/data/deadlines_repository.dart';
 import 'package:backbench/features/home/ui/home_screen.dart';
 import 'package:backbench/features/ingestion/ingestion_providers.dart';
@@ -86,10 +87,8 @@ void main() {
     expect(find.byType(FloatingActionButton), findsNothing); // photos tab
     await tester.tap(find.text('Dates'));
     await settle(tester);
-    expect(
-      find.text('No dates yet. Tap + to add a quiz, DA or review.'),
-      findsOneWidget,
-    );
+    expect(find.text('No dates yet'), findsOneWidget);
+    expect(find.text('Tap + to add a quiz, DA or review.'), findsOneWidget);
     expect(find.byType(FloatingActionButton), findsOneWidget);
     await h.dispose(tester);
   });
@@ -119,7 +118,8 @@ void main() {
     final ys = [for (final t in titles) tester.getTopLeft(find.text(t)).dy];
     expect(ys, [...ys]..sort());
     expect(find.text('T30'), findsNothing); // only 5
-    expect(find.text('Done'), findsNothing);
+    // The finished deadline, not the "Done" tag of a class.
+    expect(find.widgetWithText(DeadlineTile, 'Done'), findsNothing);
     expect(find.text('Past'), findsNothing);
     expect(find.text('See all'), findsOneWidget);
     expect(find.text('Data Privacy · Quiz'), findsNothing);

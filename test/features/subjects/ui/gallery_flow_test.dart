@@ -55,6 +55,10 @@ void main() {
       await add('in1', inClass.add(const Duration(days: 1)), MediaStatus.inbox);
       await add('in2', inClass.add(const Duration(days: 2)), MediaStatus.inbox);
     });
+    // Phone height: every subject row must be on screen.
+    tester.view.physicalSize = const Size(800, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -83,9 +87,11 @@ void main() {
 
     // Theory + lab of BCSE301 are one row.
     expect(find.text('Software Engineering'), findsOneWidget);
-    expect(find.text('BCSE301L · BCSE301P'), findsOneWidget);
-    expect(find.text('1 photo'), findsOneWidget); // Embedded Systems
-    expect(find.text('0 photos'), findsWidgets);
+    expect(find.text('BCSE301 · theory and lab'), findsOneWidget);
+    Finder count(String label) =>
+        find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == label);
+    expect(count('1 photo'), findsOneWidget); // Embedded Systems
+    expect(count('0 photos'), findsWidgets);
 
     await tester.tap(find.text('Embedded Systems'));
     await settle(tester);
@@ -112,7 +118,7 @@ void main() {
     await tester.pump();
     expect(find.text('2 selected'), findsOneWidget);
 
-    await tester.tap(find.byTooltip('Assign to subject'));
+    await tester.tap(find.text('Assign to subject'));
     await settle(tester);
     // The sheet is a long list; scroll the row into view first.
     await tester.ensureVisible(find.text('BCSE305L · Theory'));

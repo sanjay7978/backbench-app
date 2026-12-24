@@ -133,7 +133,7 @@ void main() {
 
     await tester.longPress(find.text('Blurry (R-E1)'));
     await tester.pump();
-    await tester.tap(find.byTooltip('Rescue to Inbox'));
+    await tester.tap(find.text('Rescue to Inbox'));
     await settle(tester);
 
     final r = await tester.runAsync(
@@ -175,7 +175,7 @@ void main() {
     );
 
     // Undo is offered on the tile; check it before leaving the screen.
-    await tester.tap(find.text('Undo'));
+    await tester.tap(find.text('Undo cancellation'));
     await settle(tester);
     expect(find.text('Cancelled'), findsNothing);
     expect(
@@ -303,7 +303,10 @@ void main() {
     await tester.tap(find.text('Inbox').last);
     await settle(tester);
 
-    await tester.tap(find.widgetWithText(ActionChip, 'BCSE305L · Theory'));
+    final answer = find.widgetWithText(FilledButton, 'BCSE305L · Theory');
+    await tester.ensureVisible(answer);
+    await tester.pump();
+    await tester.tap(answer);
     await settle(tester);
     await settle(tester);
     expect(

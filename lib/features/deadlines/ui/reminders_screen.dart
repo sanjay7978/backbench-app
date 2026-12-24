@@ -2,6 +2,10 @@ import 'package:flutter/foundation.dart' show kDebugMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/theme.dart';
 import '../../../core/time/ist.dart' show formatMinutes;
 import '../../ingestion/ingestion_providers.dart' show appKvProvider;
 import '../deadlines_providers.dart';
@@ -68,51 +72,88 @@ class _RemindersScreenState extends ConsumerState<RemindersScreen> {
     }
   }
 
+  /// "Evening before, 8:00 pm" with a Change button; grey while off.
+  Widget _timeRow(
+    String title,
+    int minutes,
+    bool enabled,
+    ReminderSettings Function(int) change,
+  ) {
+    Future<void> pick() async {
+      final m = await _pickTime(minutes);
+      if (m != null) await _save(change(m));
+    }
+
+    final mute = AppColors.of(context).mute;
+    return AppRow(
+      title: title,
+      titleStyle: enabled ? null : TextStyle(color: mute),
+      subtitle: formatMinutes(minutes),
+      onTap: enabled ? pick : null,
+      trailing: Text(
+        'Change',
+        style: Theme.of(context).textTheme.labelLarge!
+            .copyWith(color: enabled ? null : mute),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = _s;
+    final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Reminders')),
+      appBar: const AppHeader(title: 'Reminders'),
       body: s == null
           ? const SizedBox.shrink()
           : ListView(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
               children: [
-                if (s.enabled) const _BackgroundHintCard(),
-                SwitchListTile(
-                  title: const Text('Remind me about deadlines'),
-                  value: s.enabled,
-                  onChanged: _toggle,
-                ),
-                ListTile(
-                  enabled: s.enabled,
-                  title: const Text('Evening before'),
-                  subtitle: Text(formatMinutes(s.eveningMin)),
-                  onTap: () async {
-                    final m = await _pickTime(s.eveningMin);
-                    if (m != null) await _save(s.copyWith(eveningMin: m));
-                  },
-                ),
-                ListTile(
-                  enabled: s.enabled,
-                  title: const Text('Same day'),
-                  subtitle: Text(formatMinutes(s.morningMin)),
-                  onTap: () async {
-                    final m = await _pickTime(s.morningMin);
-                    if (m != null) await _save(s.copyWith(morningMin: m));
-                  },
-                ),
-                const Padding(
-                  padding: EdgeInsets.all(16),
-                  child: Text(
-                    'Reminders may arrive a few minutes late to save battery.',
+                Card(
+                  margin: const EdgeInsets.only(bottom: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: SwitchListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    title: const Text('Remind me about deadlines'),
+                    value: s.enabled,
+                    onChanged: _toggle,
                   ),
                 ),
-                if (kDebugMode)
-                  ListTile(
-                    leading: const Icon(Icons.bug_report_outlined),
-                    title: const Text('Send a test reminder in 2 minutes'),
+                _timeRow(
+                  'Evening before',
+                  s.eveningMin,
+                  s.enabled,
+                  (m) => s.copyWith(eveningMin: m),
+                ),
+                _timeRow(
+                  'Same day',
+                  s.morningMin,
+                  s.enabled,
+                  (m) => s.copyWith(morningMin: m),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Reminders may arrive a few minutes late to save battery.',
+                  style: text.bodyMedium!.copyWith(
+                    color: AppColors.of(context).mute,
+                    height: 1.45,
+                  ),
+                ),
+                if (s.enabled) const _BackgroundHintCard(),
+                if (kDebugMode) ...[
+                  const SizedBox(height: 24),
+                  AppRow(
+                    icon: AppIcons.bell,
+                    title: 'Send a test reminder in 2 minutes',
                     onTap: _sendTest,
                   ),
+                ],
               ],
             ),
     );
@@ -128,42 +169,47 @@ class _BackgroundHintCard extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final brand = ref.watch(backgroundHintProvider).value;
     if (brand == null) return const SizedBox.shrink();
-    final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      color: theme.colorScheme.tertiaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(kBackgroundHintTitle, style: theme.textTheme.titleMedium),
-            const SizedBox(height: 8),
-            const Text(kBackgroundHintBody),
-            const SizedBox(height: 8),
-            Text(backgroundSettingSteps(brand)),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () async {
-                    await ref
-                        .read(appKvProvider)
-                        .setString(kBackgroundHintDoneKey, 'true');
-                    ref.invalidate(backgroundHintProvider);
-                  },
-                  child: const Text("I've done this"),
+    final c = AppColors.of(context);
+    final style = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(color: c.mute, height: 1.45);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle(kBackgroundHintTitle),
+        AppCard(
+          padding: const EdgeInsets.all(18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(kBackgroundHintBody, style: style),
+              const SizedBox(height: 8),
+              Text(
+                backgroundSettingSteps(brand),
+                style: style.copyWith(color: c.ink),
+              ),
+              const SizedBox(height: 14),
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: c.ink,
+                  foregroundColor: c.background,
                 ),
-                FilledButton.tonal(
-                  onPressed: () =>
-                      ref.read(deviceInfoProvider).openAppSettings(),
-                  child: const Text('Open settings'),
-                ),
-              ],
-            ),
-          ],
+                onPressed: () => ref.read(deviceInfoProvider).openAppSettings(),
+                child: const Text('Open settings'),
+              ),
+              const SizedBox(height: 8),
+              OutlinedButton(
+                onPressed: () async {
+                  await ref
+                      .read(appKvProvider)
+                      .setString(kBackgroundHintDoneKey, 'true');
+                  ref.invalidate(backgroundHintProvider);
+                },
+                child: const Text("I've done this"),
+              ),
+            ],
+          ),
         ),
-      ),
+      ],
     );
   }
 }

@@ -2,10 +2,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_loading.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_header.dart';
 import '../../../core/db/app_database.dart';
 import '../../inbox/ui/inbox_controller.dart';
 import '../../ingestion/rules/learning_rules.dart';
-import '../../media/ui/asset_thumbnail.dart';
+import '../../media/ui/photo_tile.dart';
 import '../../media/ui/subject_picker.dart';
 import '../../media/ui/undo_snackbar.dart';
 import '../../subjects/subjects_providers.dart';
@@ -57,120 +62,129 @@ class IgnoredPhotosScreen extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: selecting
-            ? AppBar(
-                leading: IconButton(
+            ? AppHeader(
+                oneLine: true,
+                leading: RoundIconButton(
                   tooltip: 'Cancel',
-                  icon: const Icon(Icons.close),
+                  icon: AppIcons.close,
                   onPressed: selection.clear,
                 ),
-                title: Text('${selected.length} selected'),
+                title: '${selected.length} selected',
                 actions: [
-                  IconButton(
-                    tooltip: 'Select all',
-                    icon: const Icon(Icons.select_all),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      textStyle: Theme.of(context).textTheme.titleMedium,
+                    ),
                     onPressed: () =>
                         selection.selectAll(list.map((m) => m.assetId)),
-                  ),
-                  IconButton(
-                    tooltip: 'Rescue to Inbox',
-                    icon: const Icon(Icons.move_to_inbox_outlined),
-                    onPressed: () => rescue(selected),
-                  ),
-                  IconButton(
-                    tooltip: 'Assign to subject',
-                    icon: const Icon(Icons.drive_file_move_outlined),
-                    onPressed: () => assign(selected),
+                    child: const Text('Select all'),
                   ),
                 ],
               )
-            : AppBar(title: const Text('Ignored photos')),
+            : const AppHeader(
+                title: 'Ignored photos',
+                subtitle: 'Nothing here was deleted',
+              ),
+        bottomNavigationBar: !selecting
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 8,
+                    children: [
+                      FilledButton(
+                        onPressed: () => rescue(selected),
+                        child: const Text('Rescue to Inbox'),
+                      ),
+                      OutlinedButton(
+                        onPressed: () => assign(selected),
+                        child: const Text('Assign to subject'),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
         body: items.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => const Center(
-            child: Text(
-              'Could not load ignored photos. Please reopen the app.',
+          loading: () => const AppLoading(),
+          error: (e, _) => const EmptyPage(
+            EmptyState.error(
+              title: 'Could not load ignored photos',
+              body: 'Please reopen the app.',
             ),
           ),
           data: (list) => list.isEmpty
-              ? const Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(32),
-                    child: Text(
-                      'Nothing ignored. Blurry, dark and non-class photos '
-                      'show up here so you can rescue them.',
-                      textAlign: TextAlign.center,
-                    ),
+              ? const EmptyPage(
+                  EmptyState(
+                    icon: AppIcons.image,
+                    color: Accents.sky,
+                    title: 'Nothing ignored',
+                    body:
+                        'Blurry, dark and non-class photos show up here so '
+                        'you can rescue them.',
                   ),
                 )
-              : GridView.builder(
-                  padding: const EdgeInsets.all(8),
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 130,
-                    mainAxisSpacing: 4,
-                    crossAxisSpacing: 4,
-                  ),
-                  itemCount: list.length,
-                  itemBuilder: (context, i) {
-                    final m = list[i];
-                    final isSel = selected.contains(m.assetId);
-                    return GestureDetector(
-                      onTap: () => selecting
-                          ? selection.toggle(m.assetId)
-                          : context.push(
-                              '/photo/${m.assetId}',
-                              extra: [for (final x in list) x.assetId],
+              : CustomScrollView(
+                  slivers: [
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 10, 18, 0),
+                      sliver: SliverGrid.builder(
+                        gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
+                          maxCrossAxisExtent: 130,
+                          mainAxisSpacing: 10,
+                          crossAxisSpacing: 10,
+                          mainAxisExtent:
+                              104 +
+                              5 +
+                              MediaQuery.textScalerOf(context).scale(16),
+                        ),
+                        itemCount: list.length,
+                        itemBuilder: (context, i) {
+                          final m = list[i];
+                          return PhotoTile(
+                            assetId: m.assetId,
+                            caption: ignoredReason(
+                              status: m.status,
+                              tags: m.tags,
+                              userCorrected: m.userCorrected,
                             ),
-                      onLongPress: () => selection.toggle(m.assetId),
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          AssetThumbnail(m.assetId),
-                          if (isSel)
-                            ColoredBox(
-                              color: Theme.of(context).colorScheme.primary
-                                  .withAlpha(90),
-                            ),
-                          if (selecting)
-                            Positioned(
-                              top: 4,
-                              right: 4,
-                              child: Icon(
-                                isSel
-                                    ? Icons.check_circle
-                                    : Icons.circle_outlined,
-                                color: Colors.white,
-                                shadows: const [Shadow(blurRadius: 4)],
-                              ),
-                            ),
-                          Positioned(
-                            left: 2,
-                            right: 2,
-                            bottom: 2,
-                            child: Align(
-                              alignment: Alignment.bottomLeft,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Chip(
-                                  visualDensity: VisualDensity.compact,
-                                  padding: EdgeInsets.zero,
-                                  label: Text(
-                                    ignoredReason(
-                                      status: m.status,
-                                      tags: m.tags,
-                                      userCorrected: m.userCorrected,
-                                    ),
+                            onTap: () => selecting
+                                ? selection.toggle(m.assetId)
+                                : context.push(
+                                    '/photo/${m.assetId}',
+                                    extra: [for (final x in list) x.assetId],
                                   ),
-                                  labelStyle: Theme.of(context)
-                                      .textTheme
-                                      .labelSmall,
+                            onLongPress: () => selection.toggle(m.assetId),
+                            badges: [
+                              if (selecting)
+                                Positioned.fill(
+                                  child: SelectMark(
+                                    selected: selected.contains(m.assetId),
+                                  ),
                                 ),
-                              ),
-                            ),
-                          ),
-                        ],
+                            ],
+                          );
+                        },
                       ),
-                    );
-                  },
+                    ),
+                    if (!selecting)
+                      SliverToBoxAdapter(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 16),
+                          child: Text(
+                            'Long-press to select several.',
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium!
+                                .copyWith(color: AppColors.of(context).mute),
+                          ),
+                        ),
+                      )
+                    else
+                      const SliverToBoxAdapter(child: SizedBox(height: 16)),
+                  ],
                 ),
         ),
       ),

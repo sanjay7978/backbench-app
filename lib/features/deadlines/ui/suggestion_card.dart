@@ -1,13 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/dashed_border.dart';
+import '../../../app/widgets/app_cards.dart';
 import '../../ingestion/ingestion_providers.dart' show appKvProvider;
 import '../../subjects/subjects_providers.dart';
 import '../data/suggestion_service.dart';
 import '../deadlines_providers.dart';
 import '../domain/deadline_labels.dart';
 import '../reminders/reminder_service.dart';
-import 'deadline_ui.dart';
 import 'quick_add_sheet.dart';
 
 /// "Add 'Quiz 2 on 18 Nov' to Data Privacy?" with Add / Edit / Dismiss
@@ -48,7 +50,13 @@ class SuggestionCard extends ConsumerWidget {
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
     final s = suggestion;
-    final saved = await showQuickAddSheet(context, ref, initial: s.toDraft());
+    final saved = await showQuickAddSheet(
+      // The photo viewer is dark in both modes; the app-level context keeps
+      // the sheet in the phone's mode.
+      Navigator.of(context, rootNavigator: true).context,
+      ref,
+      initial: s.toDraft(),
+    );
     if (saved == null) return;
     // The user's version replaces the suggestion.
     await ref
@@ -68,55 +76,63 @@ class SuggestionCard extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final s = suggestion;
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     final subject = ref.watch(classInfosProvider)[s.classId]?.title;
-    return Card(
-      margin: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+    const tight = EdgeInsets.symmetric(horizontal: 8);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: CustomPaint(
+        foregroundPainter: DashedBorder(AppColors.of(context).line),
+        child: Card(
+          margin: EdgeInsets.zero,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Icon(deadlineKindIcon(s.kind), size: 20),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    subject == null
-                        ? "Add '${s.title}'?"
-                        : "Add '${s.title}' to $subject?",
-                    style: theme.textTheme.titleSmall,
-                  ),
+                Text(
+                  subject == null
+                      ? "Add '${s.title}'?"
+                      : "Add '${s.title}' to $subject?",
+                  style: text.titleMedium,
+                ),
+                Text(
+                  formatDue(s.dueAt, s.minutes == null),
+                  style: text.bodySmall,
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  spacing: 6,
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(padding: tight),
+                        onPressed: () => _add(context, ref),
+                        child: const Text('Add'),
+                      ),
+                    ),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(padding: tight),
+                        onPressed: () => _edit(context, ref),
+                        child: const Text('Edit'),
+                      ),
+                    ),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(padding: tight),
+                        onPressed: () => _dismiss(ref),
+                        child: const Text('Dismiss'),
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),
-            Padding(
-              padding: const EdgeInsets.only(left: 28, top: 2),
-              child: Text(
-                formatDue(s.dueAt, s.minutes == null),
-                style: theme.textTheme.bodySmall,
-              ),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => _dismiss(ref),
-                  child: const Text('Dismiss'),
-                ),
-                TextButton(
-                  onPressed: () => _edit(context, ref),
-                  child: const Text('Edit'),
-                ),
-                FilledButton(
-                  onPressed: () => _add(context, ref),
-                  child: const Text('Add'),
-                ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -143,19 +159,10 @@ class _SuggestionsSectionState extends ConsumerState<SuggestionsSection> {
     if (items.isEmpty) return const SizedBox.shrink();
     final shown = _all ? items : items.take(_collapsedCount).toList();
     final hidden = items.length - shown.length;
-    final theme = Theme.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Text(
-            'From your screenshots',
-            style: theme.textTheme.titleSmall?.copyWith(
-              color: theme.colorScheme.primary,
-            ),
-          ),
-        ),
+        const SectionTitle('From your screenshots', top: 16),
         for (final s in shown)
           SuggestionCard(
             // Same photo + day + kind is the dismissal identity (R-L6).
@@ -164,12 +171,9 @@ class _SuggestionsSectionState extends ConsumerState<SuggestionsSection> {
             onChanged: () => ref.invalidate(provider),
           ),
         if (hidden > 0)
-          Padding(
-            padding: const EdgeInsets.only(left: 8),
-            child: TextButton(
-              onPressed: () => setState(() => _all = true),
-              child: Text('Show $hidden more'),
-            ),
+          TextButton(
+            onPressed: () => setState(() => _all = true),
+            child: Text('Show $hidden more'),
           ),
       ],
     );
@@ -187,15 +191,18 @@ class PhotoSuggestions extends ConsumerWidget {
     final provider = mediaSuggestionsProvider(assetId);
     final items = ref.watch(provider).value ?? const [];
     if (items.isEmpty) return const SizedBox.shrink();
-    return Column(
-      children: [
-        for (final s in items.take(2))
-          SuggestionCard(
-            key: ValueKey('${s.assetId}|${s.date}|${s.kind.name}'),
-            suggestion: s,
-            onChanged: () => ref.invalidate(provider),
-          ),
-      ],
+    return Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Column(
+        children: [
+          for (final s in items.take(2))
+            SuggestionCard(
+              key: ValueKey('${s.assetId}|${s.date}|${s.kind.name}'),
+              suggestion: s,
+              onChanged: () => ref.invalidate(provider),
+            ),
+        ],
+      ),
     );
   }
 }

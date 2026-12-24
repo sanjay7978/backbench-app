@@ -3,6 +3,8 @@ import 'dart:io';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
+
 import '../../ingestion/ingestion_providers.dart' show gallerySourceProvider;
 import '../../settings/data/settings_providers.dart';
 import '../../subjects/domain/exam_portion.dart';
@@ -149,7 +151,12 @@ class _ProgressDialogState extends State<_ProgressDialog> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            LinearProgressIndicator(value: total == 0 ? null : done / total),
+            LinearProgressIndicator(
+              minHeight: 12,
+              borderRadius: BorderRadius.circular(6),
+              color: Accents.yellow,
+              value: total == 0 ? null : done / total,
+            ),
             const SizedBox(height: 12),
             Text(
               _cancelling
@@ -165,7 +172,7 @@ class _ProgressDialogState extends State<_ProgressDialog> {
       },
     ),
     actions: [
-      TextButton(
+      OutlinedButton(
         onPressed: _cancelling
             ? null
             : () {

@@ -45,12 +45,16 @@ void main() {
 
     // Empty / junk paste stays on the screen with an error.
     await tester.enterText(find.byType(TextField), 'hello');
+    await tester.ensureVisible(find.text('Read timetable'));
+    await tester.pump();
     await tester.tap(find.text('Read timetable'));
     await tester.pump();
     expect(find.byType(PasteScreen), findsOneWidget);
     expect(find.textContaining('No timetable found'), findsOneWidget);
 
     await tester.enterText(find.byType(TextField), raw);
+    await tester.ensureVisible(find.text('Read timetable'));
+    await tester.pump();
     await tester.tap(find.text('Read timetable'));
     await tester.pumpAndSettle();
     expect(find.byType(ReviewScreen), findsOneWidget);
@@ -60,9 +64,12 @@ void main() {
     );
     expect(container.read(reviewControllerProvider).draft.courses.length, 11);
     expect(container.read(reviewControllerProvider).draft.sessions.length, 29);
-    expect(find.text('BCSE301L'), findsOneWidget); // a course card is shown
+    expect(
+      find.textContaining('BCSE301L'),
+      findsOneWidget,
+    ); // a course card is shown
 
-    await tester.tap(find.text('Save'));
+    await tester.tap(find.text('Save timetable'));
     await tester.pump();
     await settle();
     await tester.pumpAndSettle();

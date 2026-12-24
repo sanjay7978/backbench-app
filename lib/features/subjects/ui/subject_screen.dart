@@ -1,14 +1,21 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_loading.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/widgets/app_segmented.dart';
+import '../../../app/theme.dart';
 import '../../../core/db/app_database.dart';
 import '../../deadlines/deadlines_providers.dart';
 import '../../export/ui/export_flow.dart';
 import '../../deadlines/ui/deadline_list.dart';
 import '../../deadlines/ui/quick_add_sheet.dart';
 import '../../deadlines/ui/suggestion_card.dart';
-import '../../media/ui/asset_thumbnail.dart';
+import '../../media/ui/photo_tile.dart';
 import '../../settings/data/settings_providers.dart';
 import '../../timetable/ui/timetable_view_providers.dart' show nowProvider;
 import '../domain/exam_portion.dart';
@@ -18,6 +25,7 @@ import '../domain/view_items.dart';
 import '../subjects_providers.dart';
 import 'exam_view_selector.dart';
 import 'important_groups_view.dart';
+import 'subject_color.dart';
 
 class SubjectScreen extends ConsumerStatefulWidget {
   const SubjectScreen({super.key, required this.courseKey});
@@ -58,67 +66,168 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
     final count = ref.watch(
       _viewCountProvider((courseKey: courseKey, view: view)),
     );
+    final color = ref.watch(subjectColorProvider(courseKey));
     // DefaultTabController wires the TabBar and TabBarView together.
-    return DefaultTabController(
+    final page = DefaultTabController(
       length: 3,
       child: Scaffold(
         floatingActionButton: _DatesFab(courseKey: courseKey),
-        appBar: AppBar(
-          title: Text(group?.title ?? courseKey),
-          actions: [
-            IconButton(
-              icon: const Icon(Icons.checklist_outlined),
-              tooltip: 'Course topics',
-              onPressed: () => context.push('/subjects/$courseKey/topics'),
-            ),
-            IconButton(
-              icon: const Icon(Icons.picture_as_pdf_outlined),
-              // A null onPressed disables the button; the tooltip says why.
-              tooltip: count == 0
-                  ? 'Nothing to export in this view'
-                  : 'Export PDF',
-              onPressed: count == 0
-                  ? null
-                  : () => exportSubjectPdf(
-                      context,
-                      ref,
-                      courseKey: courseKey,
-                      view: view,
-                    ),
-            ),
-          ],
-          bottom: const TabBar(
-            tabs: [
-              Tab(text: 'Class Photos'),
-              Tab(text: 'Important'),
-              Tab(text: 'Dates'),
-            ],
-          ),
-        ),
         body: Column(
           children: [
-            if (schedule.hasPortions)
-              ExamViewSelector(
-                view: view,
-                count: count,
-                onChanged: (v) => setState(() => _picked = v),
-              )
-            else if (loaded)
-              const SetExamDatesCard(), // R-K6
+            // Keeps the status bar in the subject's colour while the rest of
+            // the header scrolls away.
+            ColoredBox(
+              color: color,
+              child: SizedBox(
+                width: double.infinity,
+                height: MediaQuery.paddingOf(context).top,
+              ),
+            ),
             Expanded(
-              child: TabBarView(
-                children: [
-                  _ClassPhotos(courseKey: courseKey, view: view),
-                  _Important(courseKey: courseKey, view: view),
-                  _Dates(courseKey: courseKey, view: view),
-                ],
+              child: MediaQuery.removePadding(
+                context: context,
+                removeTop: true,
+                // NestedScrollView scrolls the header together with the list
+                // of whichever tab is open.
+                child: NestedScrollView(
+                  headerSliverBuilder: (context, _) => [
+                    SliverToBoxAdapter(
+                      child: _SubjectHeader(
+                        title: group?.title ?? courseKey,
+                        color: color,
+                        count: count,
+                        onTopics: () =>
+                            context.push('/subjects/$courseKey/topics'),
+                        onExport: () => exportSubjectPdf(
+                          context,
+                          ref,
+                          courseKey: courseKey,
+                          view: view,
+                        ),
+                      ),
+                    ),
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(18, 12, 18, 0),
+                      sliver: SliverList.list(
+                        children: [
+                          if (schedule.hasPortions) ...[
+                            ExamViewSelector(
+                              view: view,
+                              onChanged: (v) => setState(() => _picked = v),
+                            ),
+                            const SizedBox(height: 12),
+                          ] else if (loaded) ...[
+                            const SetExamDatesCard(), // R-K6
+                            const SizedBox(height: 12),
+                          ],
+                          const AppTabBar(
+                            labels: ['Photos', 'Important', 'Dates'],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  body: TabBarView(
+                    children: [
+                      _ClassPhotos(courseKey: courseKey, view: view),
+                      _Important(courseKey: courseKey, view: view),
+                      _Dates(courseKey: courseKey, view: view),
+                    ],
+                  ),
+                ),
               ),
             ),
           ],
         ),
       ),
     );
+    // Dark status bar icons: the subject colours are bright in both modes.
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(
+        statusBarColor: Colors.transparent,
+      ),
+      child: page,
+    );
   }
+}
+
+/// The coloured top of the page: buttons, subject name, number of items.
+class _SubjectHeader extends StatelessWidget {
+  const _SubjectHeader({
+    required this.title,
+    required this.color,
+    required this.count,
+    required this.onTopics,
+    required this.onExport,
+  });
+  final String title;
+  final Color color;
+  final int count;
+  final VoidCallback onTopics, onExport;
+
+  @override
+  Widget build(BuildContext context) => OnAccent(
+    child: Builder(
+      builder: (context) {
+        final text = Theme.of(context).textTheme;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(18, 12, 18, 18),
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(32),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                spacing: 8,
+                children: [
+                  RoundIconButton(
+                    icon: AppIcons.back,
+                    tooltip: MaterialLocalizations.of(context)
+                        .backButtonTooltip,
+                    onPressed: () => Navigator.maybePop(context),
+                  ),
+                  const Spacer(),
+                  RoundIconButton(
+                    icon: AppIcons.checklist,
+                    tooltip: 'Course topics',
+                    onPressed: onTopics,
+                  ),
+                  RoundIconButton(
+                    icon: AppIcons.pdf,
+                    // A null onPressed disables the button; the tooltip says
+                    // why.
+                    tooltip: count == 0
+                        ? 'Nothing to export in this view'
+                        : 'Export PDF',
+                    onPressed: count == 0 ? null : onExport,
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: text.headlineLarge!.copyWith(height: 1),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                count == 1
+                    ? '1 item in this view'
+                    : '$count items in this view',
+                style: text.bodyMedium!.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ],
+          ),
+        );
+      },
+    ),
+  );
 }
 
 /// Items shown in a view (photos + General), for the count under the selector.
@@ -148,11 +257,12 @@ class _DatesFab extends ConsumerWidget {
       listenable: tabs,
       builder: (context, _) => tabs.index != 2
           ? const SizedBox.shrink()
-          : FloatingActionButton(
+          : FloatingActionButton.extended(
               tooltip: 'Add deadline',
               onPressed: () =>
                   showQuickAddSheet(context, ref, courseCode: courseKey),
-              child: const Icon(Icons.add),
+              icon: const AppIcon(AppIcons.plus),
+              label: const Text('Add deadline'),
             ),
     );
   }
@@ -169,15 +279,17 @@ class _Dates extends ConsumerWidget {
     final rows = ref.watch(courseDeadlinesProvider(courseKey));
     final schedule = ref.watch(examScheduleProvider);
     return rows.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (_, _) =>
-          const Center(child: Text('Could not load dates. Please reopen.')),
+      loading: () => const AppLoading(),
+      error: (_, _) => const EmptyPage(
+        EmptyState.error(title: 'Could not load dates', body: 'Please reopen.'),
+      ),
       data: (items) => DeadlineGroupsView(
         deadlines: [
           for (final d in items)
             if (deadlineInView(d.dueAt, view, schedule)) d,
         ],
-        emptyText: 'No dates yet. Tap + to add a quiz, DA or review.',
+        emptyTitle: 'No dates yet',
+        emptyText: 'Tap + to add a quiz, DA or review.',
         // Dates found in screenshots of this subject (R-L6: ask, never auto-add).
         header: [SuggestionsSection(courseKey: courseKey)],
       ),
@@ -204,9 +316,10 @@ class _Important extends ConsumerWidget {
     bool shown(MediaItem m) =>
         inView((takenAt: m.takenAt, docType: m.docType), view, schedule);
     return photos.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) =>
-          const Center(child: Text('Could not load this. Please reopen.')),
+      loading: () => const AppLoading(),
+      error: (e, _) => const EmptyPage(
+        EmptyState.error(title: 'Could not load this', body: 'Please reopen.'),
+      ),
       data: (all) {
         final items = all.where(shown).toList();
         final groups = importantGroups(items, [
@@ -214,9 +327,15 @@ class _Important extends ConsumerWidget {
             if (shown(g.item)) g.item,
         ]);
         if (groups.isEmpty) {
-          return const _Placeholder(
-            'Nothing important yet. Syllabus, rubrics, schedules and '
-            '"important topics" screenshots show up here.',
+          return const EmptyPage(
+            EmptyState(
+              icon: AppIcons.checklist,
+              color: Accents.lilac,
+              title: 'Nothing important yet',
+              body:
+                  'Syllabus, rubrics, schedules and "important topics" '
+                  'screenshots show up here.',
+            ),
           );
         }
         return ImportantGroupsView(
@@ -228,19 +347,6 @@ class _Important extends ConsumerWidget {
       },
     );
   }
-}
-
-class _Placeholder extends StatelessWidget {
-  const _Placeholder(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Padding(
-      padding: const EdgeInsets.all(32),
-      child: Text(text, textAlign: TextAlign.center),
-    ),
-  );
 }
 
 class _ClassPhotos extends ConsumerStatefulWidget {
@@ -280,9 +386,13 @@ class _ClassPhotosState extends ConsumerState<_ClassPhotos> {
     final slots = ref.watch(classSlotsProvider);
     final schedule = ref.watch(examScheduleProvider);
     return photos.when(
-      loading: () => const Center(child: CircularProgressIndicator()),
-      error: (e, _) =>
-          const Center(child: Text('Could not load photos. Please reopen.')),
+      loading: () => const AppLoading(),
+      error: (e, _) => const EmptyPage(
+        EmptyState.error(
+          title: 'Could not load photos',
+          body: 'Please reopen.',
+        ),
+      ),
       data: (all) {
         // Filter first: a duplicate copy follows its own time, which is
         // within seconds of its primary's.
@@ -296,10 +406,21 @@ class _ClassPhotosState extends ConsumerState<_ClassPhotos> {
               m,
         ]);
         if (items.isEmpty) {
-          return _Placeholder(
+          return EmptyPage(
             widget.view == ExamView.all
-                ? 'No class photos yet. Photos taken during this class show up here automatically.'
-                : 'No class photos in this exam portion.',
+                ? const EmptyState(
+                    icon: AppIcons.image,
+                    color: Accents.sky,
+                    title: 'No class photos yet',
+                    body:
+                        'Photos taken during this class show up here '
+                        'automatically.',
+                  )
+                : const EmptyState(
+                    icon: AppIcons.calendar,
+                    color: Accents.lilac,
+                    title: 'No class photos in this exam portion',
+                  ),
           );
         }
         final days = groupPhotos(items, slots);
@@ -315,76 +436,77 @@ class _ClassPhotosState extends ConsumerState<_ClassPhotos> {
           for (final d in days)
             for (final s in d.sessions) s: _tiles(s),
         };
-        final theme = Theme.of(context);
+        final text = Theme.of(context).textTheme;
         return CustomScrollView(
           slivers: [
-            for (final d in days) ...[
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                  child: Text(d.header, style: theme.textTheme.titleMedium),
-                ),
-              ),
-              for (final s in d.sessions) ...[
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-                    child: Text(
-                      s.label,
-                      style: theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.primary,
-                      ),
+            for (final d in days)
+              for (final (si, s) in d.sessions.indexed) ...[
+                SliverPadding(
+                  padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                  sliver: SliverToBoxAdapter(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (si == 0) ...[
+                          Text(d.header, style: text.titleSmall),
+                          const SizedBox(height: 2),
+                        ],
+                        Text(s.label, style: text.bodySmall),
+                      ],
                     ),
                   ),
                 ),
                 SliverPadding(
-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
                   sliver: SliverGrid.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithMaxCrossAxisExtent(
-                          maxCrossAxisExtent: 120,
-                          mainAxisSpacing: 4,
-                          crossAxisSpacing: 4,
-                        ),
+                    gridDelegate: photoGrid(context),
                     itemCount: tilesOf[s]!.length,
                     itemBuilder: (context, i) {
                       final t = tilesOf[s]![i];
                       final id = t.item.assetId;
-                      return GestureDetector(
+                      return PhotoTile(
+                        assetId: id,
+                        caption: photoClock(t.item) ?? '',
                         onTap: () => context.push('/photo/$id', extra: order),
                         // Long-press is the second way to fold/unfold a cluster.
                         onLongPress: t.hidden > 0 || t.expandedRep
                             ? () => _toggle(t.repId)
                             : null,
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            AssetThumbnail(id),
-                            if (isBlurry(t.item))
-                              const Positioned(
-                                left: 4,
-                                bottom: 4,
-                                child: _Badge('blurry'),
-                              ),
-                            if (t.hidden > 0 || t.expandedRep)
-                              Positioned(
-                                right: 4,
-                                top: 4,
-                                child: GestureDetector(
-                                  onTap: () => _toggle(t.repId),
-                                  child: _Badge(
+                        badges: [
+                          if (isBlurry(t.item))
+                            const Positioned(
+                              left: 6,
+                              bottom: 6,
+                              child: PhotoBadge('blurry'),
+                            ),
+                          if (t.hidden > 0 || t.expandedRep)
+                            Positioned(
+                              right: 0,
+                              bottom: 0,
+                              child: GestureDetector(
+                                behavior: HitTestBehavior.opaque,
+                                onTap: () => _toggle(t.repId),
+                                // The padding makes the small badge easier to
+                                // hit.
+                                child: Padding(
+                                  padding: const EdgeInsets.fromLTRB(
+                                    14,
+                                    18,
+                                    6,
+                                    6,
+                                  ),
+                                  child: PhotoBadge(
                                     t.expandedRep ? 'hide' : '+${t.hidden}',
                                   ),
                                 ),
                               ),
-                          ],
-                        ),
+                            ),
+                        ],
                       );
                     },
                   ),
                 ),
               ],
-            ],
             const SliverToBoxAdapter(child: SizedBox(height: 24)),
           ],
         );
@@ -403,22 +525,4 @@ class _Tile {
   /// Number of collapsed duplicates behind this tile.
   final int hidden;
   final bool expandedRep;
-}
-
-class _Badge extends StatelessWidget {
-  const _Badge(this.text);
-  final String text;
-
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-    decoration: BoxDecoration(
-      color: Colors.black54,
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Text(
-      text,
-      style: const TextStyle(color: Colors.white, fontSize: 11),
-    ),
-  );
 }

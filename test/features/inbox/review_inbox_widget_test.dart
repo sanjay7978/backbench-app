@@ -79,6 +79,9 @@ void main() {
         await add('old$d', -d * 24 * 60, 'review_keep', null);
       }
     });
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [
@@ -103,17 +106,17 @@ void main() {
 
   testWidgets('cards: day header, course chips, keep question', (tester) async {
     await pumpInbox(tester);
-    expect(find.text('Today · 3 to review'), findsOneWidget);
+    expect(find.text('Today'), findsOneWidget);
     // c1 and c2 are one session, so they share a card.
-    expect(find.text('Which course are these?'), findsOneWidget);
-    expect(find.text('2 photos taken together'), findsOneWidget);
+    expect(find.text('Which subject are these?'), findsOneWidget);
+    expect(find.textContaining('2 photos taken together'), findsOneWidget);
     expect(find.text('Is this class material?'), findsOneWidget);
-    expect(find.text('Other…'), findsOneWidget); // not shown before Keep
+    expect(find.text('Other'), findsOneWidget); // not shown before Keep
 
     // Keep reveals the course chips.
     await tester.tap(find.text('Keep'));
     await tester.pump();
-    expect(find.text('Which course is this?'), findsOneWidget);
+    expect(find.text('Which subject is this?'), findsOneWidget);
     await teardown(tester);
   });
 
@@ -166,9 +169,9 @@ void main() {
     tester,
   ) async {
     await pumpInbox(tester);
-    await tester.tap(find.text('Show separately'));
+    await tester.tap(find.text('Show these 2 separately'));
     await tester.pump();
-    expect(find.text('Which course is this?'), findsNWidgets(2));
+    expect(find.text('Which subject is this?'), findsNWidgets(2));
     // Newest first, so the first chip belongs to c2.
     await tester.tap(find.textContaining('BCSE305L').first);
     await settle(tester);
@@ -194,7 +197,7 @@ void main() {
     // 2 cards today + 15 older days = 17 cards, so 2 wait.
     await pumpInbox(tester, extraDays: 15);
     expect(find.widgetWithText(Badge, '15'), findsWidgets);
-    final link = find.text('2 older photos waiting');
+    final link = find.text('2 older photos');
     await tester.scrollUntilVisible(
       link,
       400,
@@ -214,7 +217,7 @@ void main() {
     // Back in the Inbox, an answer lets the last one move up.
     await tester.pageBack();
     await settle(tester);
-    expect(find.text('1 older photo waiting'), findsOneWidget);
+    expect(find.text('1 older photo'), findsOneWidget);
     await tester.tap(find.text('Not class material').last);
     await settle(tester);
     expect(find.textContaining('older photo'), findsNothing);

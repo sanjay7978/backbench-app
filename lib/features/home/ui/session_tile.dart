@@ -1,6 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../core/time/ist.dart' show formatMinutes;
+import '../../subjects/subjects_providers.dart' show courseKeyOf;
+import '../../subjects/ui/subject_color.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/domain/schedule.dart';
 import '../../timetable/domain/venue.dart';
@@ -22,7 +29,10 @@ Future<void> openVenueInMaps(BuildContext context, String venue) async {
   }
 }
 
-class SessionTile extends StatefulWidget {
+/// One class of today: time, subject, room and whether it is done, on now,
+/// next, later or cancelled. The menu (also on long-press) opens Maps and
+/// marks the class as cancelled.
+class SessionTile extends ConsumerStatefulWidget {
   const SessionTile({
     super.key,
     required this.slot,
@@ -39,125 +49,145 @@ class SessionTile extends StatefulWidget {
   /// R-D2.6: marked "Cancelled today" (shown struck through).
   final bool cancelled;
 
-  /// Null hides the menu (only today's tiles can be cancelled).
+  /// Null when the class cannot be cancelled.
   final VoidCallback? onCancel;
   final VoidCallback? onUndoCancel;
 
   @override
-  State<SessionTile> createState() => _SessionTileState();
+  ConsumerState<SessionTile> createState() => _SessionTileState();
 }
 
-class _SessionTileState extends State<SessionTile> {
+class _SessionTileState extends ConsumerState<SessionTile> {
   final _menuKey = GlobalKey<PopupMenuButtonState<String>>();
 
   @override
   Widget build(BuildContext context) {
     final slot = widget.slot;
-    final status = widget.status;
-    final isNext = widget.isNext;
     final cancelled = widget.cancelled;
-    final theme = Theme.of(context);
-    final scheme = theme.colorScheme;
-    final isNow = status == SlotStatus.now;
-    final done = status == SlotStatus.done;
+    final text = Theme.of(context).textTheme;
+    final canCancel = widget.onCancel != null && !cancelled;
+    final hasMenu = canCancel || slot.venue != null;
 
-    final card = Card(
-      color: isNow ? scheme.primaryContainer : null,
-      shape: isNext
-          ? RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
-              side: BorderSide(color: scheme.primary, width: 1.5),
-            )
+    final tag = cancelled
+        ? AppTag(
+            'Cancelled',
+            color: AppColors.light.bad, // the same red in both modes
+            textColor: Colors.white,
+          )
+        : switch (widget.status) {
+            SlotStatus.done => const AppTag('Done'),
+            SlotStatus.now => const AppTag(
+              'Now',
+              color: Accents.yellow,
+              textColor: Accents.ink,
+            ),
+            SlotStatus.upcoming when widget.isNext => const AppTag(
+              'Next',
+              color: Accents.mint,
+              textColor: Accents.onMint,
+            ),
+            SlotStatus.upcoming => const AppTag('Later'),
+          };
+
+    final row = AppRow(
+      stripe: ref.watch(subjectColorProvider(courseKeyOf(slot.courseCode))),
+      padding: EdgeInsets.fromLTRB(12, 11, hasMenu ? 0 : 12, 11),
+      title: slot.title,
+      titleStyle: cancelled
+          ? const TextStyle(decoration: TextDecoration.lineThrough)
           : null,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+      subtitle: [
+        ?slot.venue,
+        cancelled ? 'cancelled today' : kindLabel(slot.kind),
+      ].join(cancelled ? ', ' : ' · '),
+      trailing: Row(
+        children: [
+          tag,
+          if (hasMenu)
+            // The row is lower than a 48 px button; let the button overlap
+            // the row's padding instead of making every row taller.
             SizedBox(
-              width: 56,
-              child: Text(
-                slot.timeRange.replaceFirst('–', '\n'),
-                style: theme.textTheme.labelLarge,
+              width: 40,
+              height: 36,
+              child: OverflowBox(
+                maxHeight: 48,
+                child: PopupMenuButton<String>(
+                  key: _menuKey,
+                  tooltip: 'More',
+                  padding: EdgeInsets.zero,
+                  icon: AppIcon(
+                    AppIcons.more,
+                    color: AppColors.of(context).mute,
+                  ),
+                  onSelected: (v) => v == 'cancel'
+                      ? widget.onCancel!()
+                      : openVenueInMaps(context, slot.venue!),
+                  itemBuilder: (_) => [
+                    if (slot.venue != null)
+                      const PopupMenuItem(
+                        value: 'maps',
+                        child: Text('Open in Maps'),
+                      ),
+                    if (canCancel)
+                      const PopupMenuItem(
+                        value: 'cancel',
+                        child: Text('Cancelled today'),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return Column(
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            Padding(
+              padding: const EdgeInsets.only(top: 12),
+              child: SizedBox(
+                width: 40,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(formatMinutes(slot.startMin), style: text.labelLarge),
+                    Text(
+                      formatMinutes(slot.endMin),
+                      style: text.labelSmall!.copyWith(
+                        fontWeight: FontWeight.w400,
+                        color: AppColors.of(context).mute,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    slot.title,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      decoration: cancelled ? TextDecoration.lineThrough : null,
-                    ),
-                  ),
-                  if (cancelled)
-                    Row(
-                      children: [
-                        Text(
-                          'Cancelled',
-                          style: theme.textTheme.labelLarge?.copyWith(
-                            color: scheme.error,
-                          ),
-                        ),
-                        TextButton(
-                          onPressed: widget.onUndoCancel,
-                          child: const Text('Undo'),
-                        ),
-                      ],
-                    ),
-                  const SizedBox(height: 2),
-                  Wrap(
-                    spacing: 8,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(slot.courseCode, style: theme.textTheme.bodySmall),
-                      Chip(
-                        label: Text(kindLabel(slot.kind)),
-                        visualDensity: VisualDensity.compact,
-                        padding: EdgeInsets.zero,
-                      ),
-                    ],
-                  ),
-                  if (slot.venue != null)
-                    Text(slot.venue!, style: theme.textTheme.bodyMedium),
-                  if (slot.faculty != null)
-                    Text(slot.faculty!, style: theme.textTheme.bodySmall),
-                ],
+              child: GestureDetector(
+                onLongPress: hasMenu
+                    ? () => _menuKey.currentState?.showButtonMenu()
+                    : null,
+                child: row,
               ),
             ),
-            if (slot.venue != null)
-              IconButton(
-                tooltip: 'Navigate',
-                icon: const Icon(Icons.directions),
-                onPressed: () => openVenueInMaps(context, slot.venue!),
-              ),
-            if (widget.onCancel != null && !cancelled)
-              PopupMenuButton<String>(
-                key: _menuKey,
-                tooltip: 'More',
-                onSelected: (_) => widget.onCancel!(),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(
-                    value: 'cancel',
-                    child: Text('Cancelled today'),
-                  ),
-                ],
-              ),
           ],
         ),
-      ),
+        if (cancelled)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: SizedBox(
+              width: double.infinity,
+              child: TextButton(
+                onPressed: widget.onUndoCancel,
+                child: const Text('Undo cancellation'),
+              ),
+            ),
+          ),
+      ],
     );
-    // Dim finished and cancelled classes.
-    final dimmed = done || cancelled
-        ? Opacity(opacity: 0.5, child: card)
-        : card;
-    // Long-press opens the same menu as the "more" button.
-    return widget.onCancel == null || cancelled
-        ? dimmed
-        : GestureDetector(
-            onLongPress: () => _menuKey.currentState?.showButtonMenu(),
-            child: dimmed,
-          );
   }
 }

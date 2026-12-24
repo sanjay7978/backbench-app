@@ -1,10 +1,12 @@
 import 'package:backbench/core/db/enums.dart';
+import 'package:backbench/app/theme.dart';
 import 'package:backbench/features/calendar/data/academic_calendar_repository.dart';
 import 'package:backbench/features/calendar/domain/calendar_day.dart';
 import 'package:backbench/features/calendar/ui/calendar_screen.dart';
 import 'package:backbench/features/deadlines/data/deadlines_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:backbench/features/settings/data/schedule_changes_repository.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
@@ -66,8 +68,8 @@ void main() {
     return h;
   }
 
-  ColorScheme schemeOf(WidgetTester t) =>
-      Theme.of(t.element(find.byType(CalendarScreen))).colorScheme;
+  AppColors colorsOf(WidgetTester t) =>
+      AppColors.of(t.element(find.byType(CalendarScreen)));
 
   testWidgets('colours by kind, legend, today ring', (tester) async {
     final h = await open(
@@ -78,29 +80,20 @@ void main() {
         day(17, DayKind.exam, exam: 'CAT1'),
       ],
     );
-    final s = schemeOf(tester);
+    final c = colorsOf(tester);
     expect(find.text('December 2026'), findsOneWidget);
-    expect(decoOf(tester, 'day-2026-12-14').color, s.tertiaryContainer);
-    expect(decoOf(tester, 'day-2026-12-15').color, s.secondaryContainer);
-    expect(decoOf(tester, 'day-2026-12-17').color, s.errorContainer);
-    expect(decoOf(tester, 'day-2026-12-19').color, s.surfaceContainerHighest);
-    expect(decoOf(tester, 'day-2026-12-18').color, s.surface);
-    for (final k in [
-      'Instructional',
-      'Holiday',
-      'No instruction',
-      'Exam',
-      'Weekend',
-    ]) {
+    expect(decoOf(tester, 'day-2026-12-14').color, Accents.lilac);
+    expect(decoOf(tester, 'day-2026-12-15').color, Accents.sky);
+    expect(decoOf(tester, 'day-2026-12-17').color, Accents.coral);
+    expect(decoOf(tester, 'day-2026-12-19').color, c.soft);
+    expect(decoOf(tester, 'day-2026-12-18').color, c.card);
+    for (final k in ['Class day', 'Holiday', 'No classes', 'Exam', 'Weekend']) {
       expect(find.text(k), findsOneWidget);
     }
     expect(find.byKey(const Key('legend-holiday')), findsOneWidget);
     // Today (16th) is ringed, the 18th is not.
-    expect((decoOf(tester, 'day-2026-12-16').border! as Border).top.width, 2);
-    expect(
-      (decoOf(tester, 'day-2026-12-18').border! as Border).top.width,
-      lessThan(2),
-    );
+    expect((decoOf(tester, 'day-2026-12-16').border! as Border).top.width, 3);
+    expect(decoOf(tester, 'day-2026-12-18').border, isNull);
     expect(find.text('Upload'), findsNothing);
     await h.dispose(tester);
   });
@@ -110,9 +103,9 @@ void main() {
   ) async {
     final h = await open(tester);
     expect(find.text('Upload'), findsNothing);
-    final s = schemeOf(tester);
-    expect(decoOf(tester, 'day-2026-12-20').color, s.surfaceContainerHighest);
-    expect(decoOf(tester, 'day-2026-12-15').color, s.surface);
+    final c = colorsOf(tester);
+    expect(decoOf(tester, 'day-2026-12-20').color, c.soft);
+    expect(decoOf(tester, 'day-2026-12-15').color, c.card);
     await h.dispose(tester);
   });
 
@@ -138,12 +131,17 @@ void main() {
     await tester.tap(find.byKey(const Key('day-2026-12-17')));
     await settle(tester);
     expect(find.text('Classes'), findsOneWidget);
-    expect(find.text('Quiz Z'), findsOneWidget);
-    expect(find.text('Thu 17 Dec 2026'), findsOneWidget);
+    // The page behind the sheet lists the deadline too.
+    final quiz = find.descendant(
+      of: find.byType(BottomSheet),
+      matching: find.text('Quiz Z'),
+    );
+    expect(quiz, findsOneWidget);
+    expect(find.text('Thursday, 17 December 2026'), findsOneWidget);
 
-    await tester.ensureVisible(find.text('Quiz Z')); // sheet scrolls
+    await tester.ensureVisible(quiz); // sheet scrolls
     await tester.pump(const Duration(milliseconds: 400));
-    await tester.tap(find.text('Quiz Z'));
+    await tester.tap(quiz);
     await settle(tester);
     expect(find.text('deadline $id'), findsOneWidget);
     await h.dispose(tester);
@@ -159,6 +157,39 @@ void main() {
     expect(find.text('Holiday · Pongal'), findsOneWidget);
     expect(find.text('Classes'), findsNothing);
     expect(find.text('Nothing due.'), findsOneWidget);
+    await h.dispose(tester);
+  });
+
+  testWidgets('Today goes back to this month; exams show days left', (
+    tester,
+  ) async {
+    final h = await open(tester);
+    expect(find.text('Exams'), findsNothing); // no exam dates yet
+    await tester.runAsync(() async {
+      final sem = await h.db.select(h.db.semesters).getSingle();
+      await ScheduleChangesRepository(h.db).setExamPeriod(
+        sem.id,
+        'CAT1',
+        DateTime(2026, 12, 28),
+        DateTime(2026, 12, 30),
+      );
+    });
+    await settle(tester);
+    expect(find.text('CAT-1'), findsOneWidget);
+    expect(find.text('28 Dec'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Text && w.semanticsLabel == '12 days to',
+      ),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.byTooltip('Next month'));
+    await settle(tester);
+    expect(find.text('January 2027'), findsOneWidget);
+    await tester.tap(find.text('Today'));
+    await settle(tester);
+    expect(find.text('December 2026'), findsOneWidget);
     await h.dispose(tester);
   });
 

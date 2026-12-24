@@ -3,6 +3,9 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/app_info.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_field.dart';
+import '../../../app/widgets/app_icon.dart';
 import '../../ingestion/gallery/gallery_source.dart';
 import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/scan_controller.dart';
@@ -59,74 +62,92 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    Widget point(IconData icon, String text) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: theme.colorScheme.primary),
-          const SizedBox(width: 12),
-          Expanded(child: Text(text)),
-        ],
+    final text = Theme.of(context).textTheme;
+    final mute = AppColors.of(context).mute;
+    Widget point(AppIcons icon, Color color, String title, String body) => Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 14,
+          children: [
+            IconTile(icon, color),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: text.titleMedium),
+                  const SizedBox(height: 2),
+                  Text(body, style: text.bodySmall!.copyWith(height: 1.4)),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Your photos')),
       body: SafeArea(
         child: Column(
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.all(24),
+                padding: const EdgeInsets.fromLTRB(18, 44, 18, 8),
                 children: [
+                  Text('Your photos', style: text.displayMedium),
+                  const SizedBox(height: 10),
                   Text(
-                    'Sort your class photos',
-                    style: theme.textTheme.headlineSmall,
+                    'Read this before $kAppName looks at your gallery.',
+                    style: text.bodyMedium!.copyWith(color: mute, height: 1.45),
                   ),
-                  const SizedBox(height: 12),
-                  Text(
-                    '$kAppName files the photos and screenshots in your gallery '
-                    'under the right subject, using your timetable.',
-                  ),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 18),
                   point(
-                    Icons.visibility_outlined,
-                    'To sort them, it reads each photo’s date and folder, '
-                    'the text in it, and whether it shows a board, a slide '
-                    'or people.',
+                    AppIcons.image,
+                    Accents.yellow,
+                    'What is read',
+                    'Each photo’s date and folder, the text in it, and whether '
+                        'it shows a board, a slide or people. With your '
+                        'timetable, that is how photos get sorted.',
                   ),
                   point(
-                    Icons.phone_android,
-                    'This happens on your phone. Your photos and their text '
-                    'are never uploaded. Google’s text reader may send usage '
-                    'statistics, but not your photos.',
+                    AppIcons.phone,
+                    Accents.mint,
+                    'Stays on your phone',
+                    'Your photos and their text are never uploaded. Google’s '
+                        'text reader may send usage statistics, but not your '
+                        'photos.',
                   ),
                   point(
-                    Icons.photo_library_outlined,
+                    AppIcons.copy,
+                    Accents.lilac,
+                    'Nothing is copied',
                     'Your photos are never copied or moved. $kAppName only '
-                    'remembers where each one belongs.',
+                        'remembers where each one belongs.',
                   ),
                   point(
-                    Icons.delete_outline,
-                    'To wipe everything $kAppName stores, open your phone’s '
-                    'Settings > Apps > $kAppName > Storage > Clear data. '
-                    'Your gallery is not touched.',
+                    AppIcons.trash,
+                    Accents.coral,
+                    'Wipe it any time',
+                    'Open your phone’s Settings > Apps > $kAppName > Storage > '
+                        'Clear data. Your gallery is not touched.',
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
                 children: [
                   FilledButton(
                     onPressed: _busy ? null : _allow,
                     child: const Text('Allow and scan'),
                   ),
-                  TextButton(
+                  OutlinedButton(
                     onPressed: _busy ? null : () => context.go('/'),
                     child: const Text('Not now'),
                   ),

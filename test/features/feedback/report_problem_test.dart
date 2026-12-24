@@ -33,7 +33,12 @@ void main() {
 
   Future<void> open(WidgetTester t, Widget screen, {DeviceInfo? device}) async {
     final db = AppDatabase(NativeDatabase.memory());
-    addTearDown(() => t.runAsync(db.close));
+    addTearDown(() async {
+      // Unmount first: closing waits for the screen's live queries to end.
+      await t.pumpWidget(const SizedBox());
+      await t.pump(const Duration(seconds: 1));
+      await t.runAsync(db.close);
+    });
     await t.pumpWidget(
       ProviderScope(
         overrides: [

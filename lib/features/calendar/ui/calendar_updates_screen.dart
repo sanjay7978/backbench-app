@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_info.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_icon.dart';
 import '../../ingestion/ingestion_providers.dart';
 import '../sync/calendar_sync_providers.dart';
 import '../sync/calendar_sync_service.dart';
@@ -78,46 +83,58 @@ class _State extends ConsumerState<CalendarUpdatesScreen> {
     final i = _info;
     final applied = i?.applied;
     final at = applied?.lastIndexOf('@') ?? -1;
+    final c = AppColors.of(context);
+    final mute = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(color: c.mute);
     return Scaffold(
-      appBar: AppBar(title: const Text('Academic calendar')),
+      appBar: const AppHeader(title: 'Academic calendar'),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
         children: [
           if (!enabled)
-            const ListTile(
-              leading: Icon(Icons.cloud_off_outlined),
-              title: Text('Calendar updates are not set up in this build'),
+            const EmptyState(
+              icon: AppIcons.calendar,
+              color: Accents.coral,
+              title: 'Not available',
+              body: 'Calendar updates are not set up in this build',
             )
           else if (i != null) ...[
-            ListTile(
-              title: const Text('Applied calendar'),
-              subtitle: Text(
-                applied == null || at < 0
-                    ? 'None yet'
-                    : '${applied.substring(0, at)} · version ${applied.substring(at + 1)}',
+            Card(
+              margin: EdgeInsets.zero,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 4,
+                  children: [
+                    Text(
+                      applied == null || at < 0
+                          ? 'No calendar yet'
+                          : applied.substring(0, at),
+                      style: headingStyle(22, color: c.ink),
+                    ),
+                    if (applied != null && at >= 0)
+                      Text('Version ${applied.substring(at + 1)}', style: mute),
+                    if (i.manual)
+                      Text('Edited by you', style: mute)
+                    else if (i.from != null)
+                      Text('From ${i.from}, shared by $kAppName', style: mute),
+                    Text(
+                      'Last checked: '
+                      '${i.last == null ? 'never' : _fmt(i.last!)}',
+                      style: mute,
+                    ),
+                  ],
+                ),
               ),
             ),
-            ListTile(
-              title: const Text('Source'),
-              subtitle: Text(
-                i.manual
-                    ? 'Edited by you'
-                    : i.from == null
-                    ? 'None yet'
-                    : 'From ${i.from}, shared by Backbench',
-              ),
-            ),
-            ListTile(
-              title: const Text('Last checked'),
-              subtitle: Text(i.last == null ? 'Never' : _fmt(i.last!)),
-            ),
-            const Divider(),
-            Padding(
-              padding: const EdgeInsets.all(16),
-              child: FilledButton.icon(
-                onPressed: _busy ? null : _check,
-                icon: const Icon(Icons.refresh),
-                label: Text(_busy ? 'Checking…' : 'Check for updates'),
-              ),
+            const SizedBox(height: 14),
+            FilledButton(
+              onPressed: _busy ? null : _check,
+              child: Text(_busy ? 'Checking…' : 'Check for updates'),
             ),
           ],
         ],

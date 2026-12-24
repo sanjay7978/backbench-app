@@ -55,6 +55,9 @@ void main() {
       await seed(IngestionRepository(db));
     });
     _FakeScan.rescans = 0;
+    tester.view.physicalSize = const Size(800, 1600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       ProviderScope(
         overrides: [

@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_field.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_icon.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/enums.dart';
 import '../../ingestion/scan_controller.dart';
@@ -43,16 +48,20 @@ class HolidaysScreen extends ConsumerWidget {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(
-          leave ? 'Away: name (optional)' : 'Holiday name (optional)',
+          leave ? 'Name this leave (optional)' : 'Name this holiday (optional)',
         ),
-        content: TextField(
-          controller: controller,
-          decoration: InputDecoration(
-            hintText: leave ? 'e.g. Home visit' : 'e.g. Pongal',
+        content: AppField(
+          'Name',
+          top: 0,
+          child: TextField(
+            controller: controller,
+            decoration: InputDecoration(
+              hintText: leave ? 'e.g. Home visit' : 'e.g. Pongal',
+            ),
           ),
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx),
             child: const Text('Cancel'),
           ),
@@ -77,7 +86,8 @@ class HolidaysScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final periods = ref.watch(holidaysAndLeaveProvider).value ?? const [];
-    final theme = Theme.of(context);
+    final mute = Theme.of(context).textTheme.bodyMedium!
+        .copyWith(color: AppColors.of(context).mute, height: 1.45);
     final holidays = [
       for (final p in periods)
         if (p.kind == PeriodKind.holiday) p,
@@ -90,32 +100,27 @@ class HolidaysScreen extends ConsumerWidget {
     Widget section(
       String title,
       String addLabel,
+      Color color,
       bool isLeave,
       List<Period> ps,
     ) => Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 8, 0),
-          child: Row(
-            children: [
-              Expanded(child: Text(title, style: theme.textTheme.titleSmall)),
-              TextButton.icon(
-                onPressed: () => _add(context, ref, leave: isLeave),
-                icon: const Icon(Icons.add),
-                label: Text(addLabel),
-              ),
-            ],
+        SectionTitle(title),
+        if (ps.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text('None yet', style: mute),
           ),
-        ),
-        if (ps.isEmpty) const ListTile(title: Text('None yet')),
         for (final p in ps)
-          ListTile(
-            title: Text(p.name),
-            subtitle: Text(formatRange(p.startDate, p.endDate)),
+          AppRow(
+            stripe: color,
+            padding: const EdgeInsets.fromLTRB(14, 8, 4, 8),
+            title: p.name,
+            subtitle: formatRange(p.startDate, p.endDate),
             trailing: IconButton(
               tooltip: 'Delete ${p.name}',
-              icon: const Icon(Icons.delete_outline),
+              icon: const AppIcon(AppIcons.trash),
               onPressed: () async {
                 await ref
                     .read(scheduleChangesRepositoryProvider)
@@ -124,21 +129,25 @@ class HolidaysScreen extends ConsumerWidget {
               },
             ),
           ),
+        FilledButton.icon(
+          onPressed: () => _add(context, ref, leave: isLeave),
+          icon: const AppIcon(AppIcons.plus),
+          label: Text(addLabel),
+        ),
       ],
     );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Holidays & leave')),
+      appBar: const AppHeader(title: 'Holidays and leave'),
       body: ListView(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-            child: Text(
-              'Camera photos taken on these days are not filed under a class.',
-            ),
+          Text(
+            'Camera photos taken on these days are not filed under a class.',
+            style: mute,
           ),
-          section('Holidays', 'Add holiday', false, holidays),
-          section("I'm away", 'Add leave', true, leave),
+          section('Holidays', 'Add holiday', Accents.lilac, false, holidays),
+          section("I'm away", 'Add leave', Accents.sky, true, leave),
         ],
       ),
     );
