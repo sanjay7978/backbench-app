@@ -10,11 +10,7 @@ import '../../ingestion/gallery/gallery_source.dart';
 import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/scan_controller.dart';
 import '../../ingestion/scanner.dart';
-
-String _n(int v) => v.toString().replaceAllMapped(
-  RegExp(r'(\d)(?=(\d{3})+$)'),
-  (m) => '${m[1]},',
-);
+import '../../ingestion/ui/scanning_screen.dart' show groupDigits, scanStep;
 
 /// Top of Home: consent/permission prompts, then scan progress or summary.
 /// Renders nothing when there is nothing to say.
@@ -115,7 +111,7 @@ class _PromptCard extends StatelessWidget {
   }
 }
 
-/// Scan progress. A scan runs in three phases, each with its own count.
+/// Scan progress in short; opens the scanning screen.
 class _ProgressCard extends StatelessWidget {
   const _ProgressCard({required this.progress});
   final ScanProgress? progress;
@@ -123,58 +119,60 @@ class _ProgressCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
     final p = progress;
     final known = p != null && p.total > 0;
-    final found = p == null ? '' : '${_n(p.inbox)} likely class photos';
-    final what = switch (p?.phase) {
-      null => null,
-      ScanPhase.reading => 'Reading the text in them. Found $found.',
-      ScanPhase.quality => 'Checking photo quality. Found $found.',
-      _ => 'Looking at photo dates and folders. $found so far.',
-    };
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: AppCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (known) ...[
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(_n(p.processed), style: text.displayLarge),
-              ),
-              const SizedBox(height: 6),
-              Text('of ${_n(p.total)} photos', style: text.titleLarge),
-            ] else
-              Text('Checking your photos…', style: text.titleLarge),
-            if (known && what != null) ...[
-              const SizedBox(height: 6),
-              Text(
-                what,
-                style: text.bodyMedium!.copyWith(
-                  color: AppColors.of(context).mute,
-                  height: 1.45,
+    final step = known ? scanStep(p) : null;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias, // keeps the tap ripple inside
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
+      child: InkWell(
+        onTap: () => context.push('/scanning'),
+        child: Padding(
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (known) ...[
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    groupDigits(p.processed),
+                    style: text.displayLarge,
+                  ),
                 ),
+                const SizedBox(height: 6),
+              ],
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      step?.of ?? 'Checking your photos…',
+                      style: text.titleLarge,
+                    ),
+                  ),
+                  AppIcon(AppIcons.forward, color: c.ink),
+                ],
+              ),
+              if (step != null) ...[
+                const SizedBox(height: 6),
+                Text(
+                  step.step,
+                  style: text.bodyMedium!.copyWith(color: c.mute, height: 1.45),
+                ),
+              ],
+              const SizedBox(height: 16),
+              // value: null = moving bar until we know the total.
+              LinearProgressIndicator(
+                minHeight: 18,
+                borderRadius: BorderRadius.circular(9),
+                color: Accents.yellow,
+                value: known ? (p.processed / p.total).clamp(0.0, 1.0) : null,
               ),
             ],
-            const SizedBox(height: 16),
-            // value: null = indeterminate animation until we know the total.
-            LinearProgressIndicator(
-              minHeight: 18,
-              borderRadius: BorderRadius.circular(9),
-              color: Accents.yellow,
-              value:
-                  known ||
-                      p?.phase == ScanPhase.quality ||
-                      p?.phase == ScanPhase.reading
-                  ? (p!.total == 0 ? 1.0 : p.processed / p.total).clamp(
-                      0.0,
-                      1.0,
-                    )
-                  : null,
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -191,8 +189,8 @@ class _SummaryLine extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(
-        'Scanned ${_n(p.processed)} photos · '
-        'Found ${_n(p.inbox)} likely class photos',
+        'Scanned ${groupDigits(p.processed)} photos · '
+        'Found ${groupDigits(p.inbox)} likely class photos',
         style: Theme.of(context).textTheme.bodySmall,
       ),
     );

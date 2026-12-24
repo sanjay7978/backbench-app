@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/calendar/ui/calendar_screen.dart';
 import '../features/home/ui/home_screen.dart';
 import '../features/inbox/ui/inbox_screen.dart';
+import '../features/ingestion/ui/scanning_screen.dart';
 import '../features/media/ui/photo_viewer.dart';
 import '../features/search/ui/search_screen.dart';
 import '../features/subjects/ui/course_topics_screen.dart';
@@ -144,6 +145,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         ],
       ),
       GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
+      GoRoute(path: '/scanning', builder: (_, _) => const ScanningScreen()),
       GoRoute(
         path: '/settings',
         builder: (_, _) => const SettingsScreen(),

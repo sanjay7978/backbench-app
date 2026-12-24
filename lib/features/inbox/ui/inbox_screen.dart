@@ -152,6 +152,7 @@ class InboxScreen extends ConsumerWidget {
           SnackBar(
             content: Text(label),
             duration: const Duration(seconds: 8),
+            persist: false, // else it stays until swiped away
             action: SnackBarAction(
               label:
                   'Apply to ${similar.length} similar '

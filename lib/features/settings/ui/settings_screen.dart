@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +11,8 @@ import '../../../app/app_info.dart';
 import '../../../app/theme_mode.dart';
 import '../../feedback/report_problem.dart';
 import '../../inbox/ui/inbox_controller.dart' show ignoredItemsProvider;
+import '../../ingestion/gallery/gallery_source.dart';
+import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/scan_controller.dart';
 import '../../updates/update_card.dart';
 import 'appearance_sheet.dart';
@@ -36,14 +40,27 @@ class SettingsScreen extends ConsumerWidget {
             icon: AppIcons.refresh,
             title: 'Rescan gallery',
             subtitle: scan.running
-                ? 'Scanning…'
+                ? 'Scanning… Tap to see the progress'
                 : scan.lastRunAt == null
                 ? 'Not scanned yet'
                 : 'Last scan: ${_fmt(scan.lastRunAt!)}',
             onTap: scan.running
-                ? null
+                ? () => context.push('/scanning')
                 : () async {
                     final messenger = ScaffoldMessenger.of(context);
+                    final canScan =
+                        await ref.read(consentVersionProvider.future) != null &&
+                        await ref.read(galleryPermissionProvider.future) !=
+                            GalleryPermission.denied;
+                    if (!context.mounted) return;
+                    if (canScan) {
+                      // Not awaited: the next screen shows its progress.
+                      unawaited(
+                        ref.read(scanControllerProvider.notifier).startFull(),
+                      );
+                      unawaited(context.push('/scanning'));
+                      return;
+                    }
                     await ref.read(scanControllerProvider.notifier).startFull();
                     if (!context.mounted) return;
                     final s = ref.read(scanControllerProvider);
