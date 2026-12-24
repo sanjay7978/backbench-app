@@ -6,10 +6,12 @@ import '../../../app/widgets/app_cards.dart';
 import '../../../app/widgets/app_icon.dart';
 import '../../../app/widgets/app_header.dart';
 import '../../../app/app_info.dart';
+import '../../../app/theme_mode.dart';
 import '../../feedback/report_problem.dart';
 import '../../inbox/ui/inbox_controller.dart' show ignoredItemsProvider;
 import '../../ingestion/scan_controller.dart';
 import '../../updates/update_card.dart';
+import 'appearance_sheet.dart';
 
 String _fmt(DateTime t) {
   final l = t.toLocal();
@@ -98,6 +100,14 @@ class SettingsScreen extends ConsumerWidget {
             onTap: () => context.push('/import'),
           ),
           const SectionTitle('App'),
+          AppRow(
+            icon: AppIcons.moon,
+            title: 'Appearance',
+            subtitle: themeModeLabel(
+              ref.watch(themeModeProvider).value ?? ThemeMode.system,
+            ),
+            onTap: () => showAppearanceSheet(context),
+          ),
           AppRow(
             icon: AppIcons.bell,
             title: 'Reminders',
