@@ -933,7 +933,7 @@ class IngestionRepository {
 
   /// Asset ids phase 3 still has to read, newest first (R-O2): rows the scan
   /// may sort (not excluded, ignored, duplicate or user-owned) that have no
-  /// OCR text yet or were made by older rules, minus photos that failed
+  /// OCR text yet or were last read by another pipeline version, minus photos that failed
   /// [IngestionConfig.contentMaxAttempts] times.
   Future<List<String>> assetIdsNeedingContent(int pipelineVersion) async {
     final m = _db.mediaItems;
@@ -943,7 +943,12 @@ class IngestionRepository {
                 (r) =>
                     r.userCorrected.equals(false) &
                     (r.ocrText.isNull() |
-                        r.pipelineVersion.isSmallerThanValue(pipelineVersion)) &
+                        r.assignDebug.isNull() |
+                        (r.assignDebug.like('%"read":$pipelineVersion,%') |
+                                r.assignDebug.like(
+                                  '%"read":$pipelineVersion}%',
+                                ))
+                            .not()) &
                     r.status.isIn([
                       MediaStatus.auto.name,
                       MediaStatus.inbox.name,
@@ -1000,7 +1005,9 @@ class IngestionRepository {
             ? Value(height)
             : const Value.absent(),
         // New content: the decision (phase 4) must be taken again.
-        assignDebug: Value(_withReading(row.assignDebug, clipJson, boardJson)),
+        assignDebug: Value(
+          _withReading(row.assignDebug, clipJson, boardJson, pipelineVersion),
+        ),
         // A success clears earlier failure counts.
         tags: Value([
           for (final t in row.tags)
@@ -1052,16 +1059,16 @@ class IngestionRepository {
 
   /// New reading: drop the `sorted` marker and replace the stored phase 3
   /// results in assign_debug: the TinyCLIP result (`clip`) and the board
-  /// stage (`board`); null = that stage did not run.
+  /// stage (`board`); null = that stage did not run. `read` is the pipeline
+  /// version that read the photo. (The row's own pipelineVersion cannot tell:
+  /// phase 1 raises it before phase 3 runs.)
   static String? _withReading(
     String? json,
     String? clipJson,
     String? boardJson,
+    int version,
   ) {
     final base = _withoutSortedMarker(json);
-    final hasOld =
-        base != null && (base.contains('"clip"') || base.contains('"board"'));
-    if (clipJson == null && boardJson == null && !hasOld) return base;
     try {
       final m = base == null
           ? <String, Object?>{}
@@ -1073,6 +1080,7 @@ class IngestionRepository {
           m[key] = jsonDecode(value);
         }
       }
+      m['read'] = version;
       return jsonEncode(m);
     } catch (_) {
       return base;

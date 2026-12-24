@@ -6,7 +6,7 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
-/// Decodes [bytes], resizes the shortest side to [size] (bicubic), centre
+/// Decodes [bytes], resizes the shortest side to [size], centre
 /// crops to [size] x [size], normalises with [mean]/[std] and returns NCHW
 /// float32 data of length 3 * size * size. Null when the bytes do not decode.
 Float32List? preprocessForClip(
@@ -22,11 +22,16 @@ Float32List? preprocessForClip(
   final scale = size / (im.width < im.height ? im.width : im.height);
   final w = (im.width * scale).round().clamp(size, 1 << 20);
   final h = (im.height * scale).round().clamp(size, 1 << 20);
+  // The model was trained on photos shrunk with every pixel blended in. The
+  // package's cubic mode only samples a few, which turns the text of a laptop
+  // screen into scribbles that look like a whiteboard; averaging does not.
   im = img.copyResize(
     im,
     width: w,
     height: h,
-    interpolation: img.Interpolation.cubic,
+    interpolation: w < im.width
+        ? img.Interpolation.average
+        : img.Interpolation.cubic,
   );
   final x0 = (w - size) ~/ 2, y0 = (h - size) ~/ 2;
   final out = Float32List(3 * size * size);

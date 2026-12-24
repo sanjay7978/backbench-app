@@ -15,6 +15,8 @@ import 'package:backbench/features/timetable/domain/timetable_draft.dart';
 import 'package:backbench/features/timetable/parser/vtop_parser.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:drift/native.dart';
+import 'package:backbench/features/ingestion/scene/scene_classifier.dart';
+import 'package:backbench/features/subjects/syllabus/course_profile_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:timezone/data/latest.dart' as tzdata;
 import 'package:timezone/timezone.dart' as tz;
@@ -1003,6 +1005,73 @@ void main() {
       analyzer.calls.clear();
       await run(reader.incrementalScan());
       expect(analyzer.calls, isEmpty);
+    });
+
+    group('app update and re-checks', () {
+      const scene = SceneResult(
+        scenes: {},
+        academic: 0.9,
+        screen: 0,
+        personal: 0.1,
+        other: 0,
+        top: 'slides',
+      );
+      Map<String, Object?> debugOf(MediaItem m) =>
+          (jsonDecode(m.assignDebug!) as Map).cast<String, Object?>();
+
+      setUp(
+        () => analyzer.results['/fake/inside.jpg'] = const ContentResult(
+          ocrText: 'Unit 2 Deadlock',
+          faceRatio: 0,
+          scene: scene,
+        ),
+      );
+
+      test('an app update reads every photo again', () async {
+        await run(reader.fullScan());
+        final read = analyzer.calls.toSet();
+        expect(read, isNotEmpty);
+        // The phone as an older version left it.
+        const old = IngestionConfig.pipelineVersion - 1;
+        for (final m in (await byId()).values) {
+          await (db.update(
+            db.mediaItems,
+          )..where((x) => x.assetId.equals(m.assetId))).write(
+            MediaItemsCompanion(
+              pipelineVersion: const Value(old),
+              assignDebug: Value(
+                m.assignDebug?.replaceAll(
+                  '"read":${IngestionConfig.pipelineVersion}',
+                  '"read":$old',
+                ),
+              ),
+            ),
+          );
+        }
+        analyzer.calls.clear();
+        await run(reader.fullScan());
+        expect(analyzer.calls.toSet(), read);
+        expect(analyzer.calls, hasLength(read.length)); // each once
+        final m = (await byId())['inside']!;
+        expect(debugOf(m)['read'], IngestionConfig.pipelineVersion);
+        expect((debugOf(m)['clip'] as Map)['top'], 'slides');
+      });
+
+      test('a full re-check keeps the scene result, reads nothing', () async {
+        await run(reader.fullScan());
+        analyzer.calls.clear();
+        // A new syllabus makes the next scan judge every photo again.
+        await saveSyllabus(
+          db,
+          otherClass,
+          'Module:1 Something New 5 hours\nSomething New, Basics\n',
+          now: DateTime.utc(2026, 12, 16),
+        );
+        await run(reader.fullScan());
+        expect(analyzer.calls, isEmpty);
+        final m = (await byId())['inside']!;
+        expect((debugOf(m)['clip'] as Map)['top'], 'slides');
+      });
     });
 
     test('user rows are untouched', () async {

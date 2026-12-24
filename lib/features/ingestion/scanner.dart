@@ -1317,9 +1317,15 @@ class Scanner {
       'source': det.source.name,
       'sourceReason': det.reason,
     };
-    // Quality numbers of an unchanged image survive a re-evaluation.
-    final q = pixelSame ? _decodeMap(prev?.assignDebug)['quality'] : null;
-    if (q != null) debug['quality'] = q;
+    // What was measured and read from an unchanged image survives a
+    // re-evaluation (new timetable or syllabus). After an app update nothing is
+    // carried, so phase 3 reads the photo again.
+    if (pixelSame) {
+      final old = _decodeMap(prev?.assignDebug);
+      for (final k in const ['quality', 'clip', 'board', 'read']) {
+        if (old[k] != null) debug[k] = old[k];
+      }
+    }
     final carried = [
       if (pixelSame && (prev?.tags.contains('blurry') ?? false)) 'blurry',
       if (pixelSame && (prev?.tags.contains('dark') ?? false)) 'dark',
