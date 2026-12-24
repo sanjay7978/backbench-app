@@ -3,6 +3,12 @@ import 'dart:async' show unawaited;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_info.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_field.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/widgets/app_header.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/db_provider.dart';
 import '../../ingestion/scan_controller.dart';
@@ -10,6 +16,7 @@ import '../../timetable/ui/timetable_view_providers.dart' show clockProvider;
 import '../subjects_providers.dart';
 import '../syllabus/course_profile_store.dart';
 import '../syllabus/syllabus_parser.dart';
+import 'subject_color.dart';
 
 /// The stored profile row of a class (live); null until the timetable has
 /// been imported with schema 8 or the first save.
@@ -88,8 +95,10 @@ class _CourseTopicsScreenState extends ConsumerState<CourseTopicsScreen> {
     final classIds = group?.classIds ?? const <String>[];
     if (classIds.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Course topics')),
-        body: const Center(child: Text('This subject was not found.')),
+        appBar: const AppHeader(title: 'Course topics'),
+        body: const EmptyPage(
+          EmptyState.error(title: 'This subject was not found'),
+        ),
       );
     }
     final classId = classIds.contains(_classId) ? _classId! : classIds.first;
@@ -105,139 +114,129 @@ class _CourseTopicsScreenState extends ConsumerState<CourseTopicsScreen> {
     final canSave =
         !_saving && text != _saved && (text.isEmpty || !parsed.isEmpty);
 
+    final theme = Theme.of(context).textTheme;
+    final mute = theme.bodyMedium!.copyWith(
+      color: AppColors.of(context).mute,
+      height: 1.45,
+    );
+    // "Theory" and "Lab"; the full label if that would not tell them apart.
+    final kinds = {for (final id in classIds) infos[id]?.kind ?? ''};
+    final short = kinds.length == classIds.length && !kinds.contains('');
+
     return Scaffold(
-      appBar: AppBar(title: Text(group?.title ?? 'Course topics')),
+      appBar: AppHeader(title: 'Course topics', subtitle: group?.title),
       body: ListView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
         children: [
+          Text(
+            'Used to work out which subject a photo belongs to.',
+            style: mute,
+          ),
           if (classIds.length > 1) ...[
-            SegmentedButton<String>(
-              segments: [
+            const SizedBox(height: 14),
+            AppChoicePills<String>(
+              options: {
                 for (final id in classIds)
-                  ButtonSegment(value: id, label: Text(infos[id]?.label ?? id)),
-              ],
-              selected: {classId},
-              onSelectionChanged: (s) => _select(s.first),
+                  id: short ? infos[id]!.kind : infos[id]?.label ?? id,
+              },
+              selected: classId,
+              onChanged: _select,
             ),
-            const SizedBox(height: 16),
           ],
-          TextField(
-            controller: _controller,
-            minLines: 5,
-            maxLines: 10,
-            onChanged: (_) => setState(() {}),
-            decoration: const InputDecoration(
-              labelText: 'Syllabus text',
-              hintText: 'Paste the text copied from the course syllabus PDF',
-              border: OutlineInputBorder(),
+          AppField(
+            'Syllabus text',
+            top: 14,
+            child: TextField(
+              controller: _controller,
+              minLines: 5,
+              maxLines: 10,
+              onChanged: (_) => setState(() {}),
+              decoration: const InputDecoration(
+                hintText: 'Paste the text copied from the course syllabus PDF',
+              ),
             ),
           ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: FilledButton(
-              onPressed: canSave ? () => _save(classId) : null,
-              child: const Text('Save'),
-            ),
+          _Preview(
+            text: text,
+            parsed: parsed,
+            color: ref.watch(subjectColorProvider(widget.courseKey)),
           ),
-          const SizedBox(height: 8),
-          _Preview(text: text, parsed: parsed),
+          const SizedBox(height: 14),
+          FilledButton(
+            onPressed: canSave ? () => _save(classId) : null,
+            child: const Text('Save topics'),
+          ),
+          if (text != _saved.trim())
+            Padding(
+              padding: const EdgeInsets.only(top: 10),
+              child: Text(
+                'You have unsaved changes.',
+                textAlign: TextAlign.center,
+                style: mute,
+              ),
+            ),
         ],
       ),
     );
   }
 }
 
+/// What was understood from the pasted text.
 class _Preview extends StatelessWidget {
-  const _Preview({required this.text, required this.parsed});
+  const _Preview({
+    required this.text,
+    required this.parsed,
+    required this.color,
+  });
   final String text;
   final ParsedSyllabus parsed;
+  final Color color; // of the subject
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
     if (text.isEmpty) {
-      return _Note(
-        'No topics yet',
-        'Paste the syllabus and Backbench uses its topics to sort your '
-            'photos into this subject.',
+      return const Padding(
+        padding: EdgeInsets.only(top: 16),
+        child: EmptyState(
+          icon: AppIcons.checklist,
+          color: Accents.yellow,
+          title: 'No topics yet',
+          body:
+              'Paste the syllabus and $kAppName uses its topics to sort your '
+              'photos into this subject.',
+        ),
       );
     }
     if (parsed.isEmpty) {
-      return _Note(
-        'Nothing recognised',
-        'Look for lines like "Module:1 Title" or "Indicative Experiments".',
+      return const Padding(
+        padding: EdgeInsets.only(top: 16),
+        child: EmptyState.error(
+          title: 'Nothing recognised',
+          body:
+              'Look for lines like "Module:1 Title" or "Indicative '
+              'Experiments".',
+        ),
       );
     }
-    if (parsed.modules.isEmpty) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${parsed.experiments.length} experiments',
-            style: theme.textTheme.titleSmall,
-          ),
-          const SizedBox(height: 8),
-          for (final (i, e) in parsed.experiments.indexed)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Text('${i + 1}. $e'),
+    final modules = parsed.modules, experiments = parsed.experiments;
+    String found(int n, String what) => '$n $what${n == 1 ? '' : 's'} found';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (modules.isEmpty) ...[
+          SectionTitle(found(experiments.length, 'experiment')),
+          for (final (i, e) in experiments.indexed)
+            AppRow(stripe: color, title: '${i + 1}. $e'),
+        ] else ...[
+          SectionTitle(found(modules.length, 'module')),
+          for (final m in modules)
+            AppRow(
+              stripe: color,
+              title: 'Module ${m.n} · ${m.title}',
+              subtitle: m.topics.isEmpty ? null : m.topics.join(', '),
             ),
         ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          '${parsed.modules.length} modules',
-          style: theme.textTheme.titleSmall,
-        ),
-        const SizedBox(height: 8),
-        for (final m in parsed.modules)
-          Card(
-            margin: const EdgeInsets.only(bottom: 8),
-            child: Padding(
-              padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'Module ${m.n} · ${m.title}',
-                    style: theme.textTheme.titleSmall,
-                  ),
-                  if (m.topics.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (final t in m.topics) Chip(label: Text(t)),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ),
       ],
     );
   }
-}
-
-class _Note extends StatelessWidget {
-  const _Note(this.title, this.hint);
-  final String title, hint;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.symmetric(vertical: 24),
-    child: Column(
-      children: [
-        Text(title, style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: 4),
-        Text(hint, textAlign: TextAlign.center),
-      ],
-    ),
-  );
 }

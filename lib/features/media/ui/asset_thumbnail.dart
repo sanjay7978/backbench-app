@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../ingestion/ingestion_providers.dart';
+import '../../../app/widgets/app_icon.dart';
 import '../media_providers.dart';
 
 /// A gallery photo's thumbnail. Loads bytes through the [GallerySource] (never
@@ -87,12 +88,7 @@ class _AssetThumbnailState extends ConsumerState<AssetThumbnail> {
   Widget _tile(ColorScheme scheme, {required bool broken}) => ColoredBox(
     color: scheme.surfaceContainerHighest,
     child: broken
-        ? Center(
-            child: Icon(
-              Icons.broken_image_outlined,
-              color: scheme.onSurfaceVariant,
-            ),
-          )
+        ? Center(child: AppIcon(AppIcons.image, color: scheme.onSurfaceVariant))
         : null,
   );
 }

@@ -122,9 +122,9 @@ void main() {
         item('u', null),
       ], {}),
     );
-    expect(dayHeader(days[0], now), 'Today · 2 to review');
-    expect(dayHeader(days[1], now), 'Fri 11 Dec · 1 to review');
-    expect(dayHeader(days[2], now), 'Undated · 1 to review');
+    expect(dayLabel(days[0], now), 'Today');
+    expect(dayLabel(days[1], now), 'Fri 11 Dec');
+    expect(dayLabel(days[2], now), 'Undated');
   });
 
   test('similarTo: same session only, never itself or other sessions', () {

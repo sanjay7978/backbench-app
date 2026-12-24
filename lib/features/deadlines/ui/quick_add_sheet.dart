@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_field.dart';
+import '../../../app/widgets/app_sheet.dart';
 import '../../../core/db/enums.dart';
 import '../../../core/time/ist.dart';
 import '../../ingestion/ingestion_providers.dart' show appKvProvider;
@@ -14,7 +17,6 @@ import '../domain/nl_deadline_parser.dart';
 import '../domain/reminder_plan.dart';
 import '../reminders/background_hint.dart';
 import '../reminders/reminder_service.dart';
-import 'deadline_ui.dart';
 
 const kBackgroundHintPromptedKey = 'background_hint_prompted';
 
@@ -34,11 +36,8 @@ Future<int?> showQuickAddSheet(
   // Load the reminder setting first so the sheet can build synchronously.
   final settings = await loadReminderSettings(ref.read(appKvProvider));
   if (!context.mounted) return null;
-  return showModalBottomSheet<int>(
-    context: context,
-    // isScrollControlled lets the sheet grow when the keyboard opens.
-    isScrollControlled: true,
-    showDragHandle: true,
+  return showAppSheet<int>(
+    context,
     builder: (_) => QuickAddSheet(
       courseCode: courseCode,
       initial: initial,
@@ -166,26 +165,31 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
 
   // ---- pickers -----------------------------------------------------------
 
-  Future<void> _pickKind() async {
-    final k = await showDialog<DeadlineKind>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Type'),
-        children: [
-          for (final k in DeadlineKind.values)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, k),
-              child: Row(
-                children: [
-                  Icon(deadlineKindIcon(k)),
-                  const SizedBox(width: 12),
-                  Text(deadlineKindLabel(k)),
-                ],
+  /// Dialog with one row per choice; null if dismissed.
+  Future<T?> _choose<T>(String title, List<(T, String)> choices) =>
+      showDialog<T>(
+        context: context,
+        builder: (ctx) => SimpleDialog(
+          title: Text(title),
+          contentPadding: const EdgeInsets.fromLTRB(0, 8, 0, 14),
+          children: [
+            for (final (value, label) in choices)
+              SimpleDialogOption(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 24,
+                  vertical: 14,
+                ),
+                onPressed: () => Navigator.pop(ctx, value),
+                child: Text(label, style: Theme.of(ctx).textTheme.titleSmall),
               ),
-            ),
-        ],
-      ),
-    );
+          ],
+        ),
+      );
+
+  Future<void> _pickKind() async {
+    final k = await _choose('Type', [
+      for (final k in DeadlineKind.values) (k, deadlineKindLabel(k)),
+    ]);
     if (k != null) setState(() => _kindOv = k);
   }
 
@@ -203,22 +207,10 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
 
   Future<void> _pickTime(int? current) async {
     // showTimePicker cannot return "nothing", so "All day" is its own option.
-    final choice = await showDialog<String>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Time'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'pick'),
-            child: const Text('Pick a time'),
-          ),
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, 'clear'),
-            child: const Text('All day (no time)'),
-          ),
-        ],
-      ),
-    );
+    final choice = await _choose('Time', [
+      ('pick', 'Pick a time'),
+      ('clear', 'All day (no time)'),
+    ]);
     if (choice == 'clear') {
       setState(() {
         _timeTouched = true;
@@ -241,23 +233,11 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
 
   Future<void> _pickSubject() async {
     final groups = ref.read(subjectGroupsProvider);
-    final r = await showDialog<({String? key})>(
-      context: context,
-      builder: (ctx) => SimpleDialog(
-        title: const Text('Subject'),
-        children: [
-          SimpleDialogOption(
-            onPressed: () => Navigator.pop(ctx, (key: null)),
-            child: const Text('No subject'),
-          ),
-          for (final g in groups)
-            SimpleDialogOption(
-              onPressed: () => Navigator.pop(ctx, (key: g.key)),
-              child: Text(g.title),
-            ),
-        ],
-      ),
-    );
+    // Wrapped in a record: "No subject" is null, and so is a dismissed dialog.
+    final r = await _choose<({String? key})>('Subject', [
+      ((key: null), 'No subject'),
+      for (final g in groups) ((key: g.key), g.title),
+    ]);
     if (r != null) {
       setState(() {
         _subjectTouched = true;
@@ -328,7 +308,7 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
           '$kBackgroundHintBody\n\n${backgroundSettingSteps(brand)}',
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Later'),
           ),
@@ -364,93 +344,97 @@ class _QuickAddSheetState extends ConsumerState<QuickAddSheet> {
               ?.title;
     final unresolved = _useInitialText ? const <String>[] : p.unresolved;
 
-    return Padding(
-      // Keep the content above the keyboard.
-      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
+    final small = theme.textTheme.bodySmall;
+
+    Widget chip(String label, Color color, VoidCallback onPressed) =>
+        ActionChip(
+          label: Text(label),
+          labelStyle: theme.textTheme.labelMedium!.copyWith(color: Accents.ink),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+          backgroundColor: color,
+          onPressed: onPressed,
+        );
+    Widget toggle(String label, bool value, ValueChanged<bool> onChanged) =>
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(label),
+          value: value,
+          onChanged: onChanged,
+        );
+
+    return AppSheetBody(
+      title: widget.editId == null ? 'Add deadline' : 'Edit deadline',
+      children: [
+        AppField(
+          'Type it your way',
+          top: 14,
+          child: TextField(
+            controller: _text,
+            autofocus: true,
+            textInputAction: TextInputAction.done,
+            decoration: const InputDecoration(hintText: 'quiz monday module 3'),
+          ),
+        ),
+        const SizedBox(height: 14),
+        Text('Understood as', style: theme.textTheme.labelMedium),
+        const SizedBox(height: 2),
+        Wrap(
+          spacing: 6,
           children: [
-            TextField(
-              controller: _text,
-              autofocus: true,
-              textInputAction: TextInputAction.done,
-              decoration: const InputDecoration(
-                hintText: 'quiz monday module 3',
-                border: OutlineInputBorder(),
+            chip(deadlineKindLabel(kind), Accents.coral, _pickKind),
+            chip(
+              date == null ? 'Pick a date' : formatDay(date),
+              Accents.yellow,
+              () => _pickDate(date),
+            ),
+            chip(
+              minutes == null ? 'All day' : formatClock(minutes),
+              Accents.lilac,
+              () => _pickTime(minutes),
+            ),
+            chip(groupTitle ?? 'No subject', Accents.sky, _pickSubject),
+          ],
+        ),
+        const SizedBox(height: 2),
+        Text('Tap a chip to change it.', style: small),
+        if (unresolved.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              'Not understood: ${unresolved.join(', ')}',
+              style: small,
+            ),
+          ),
+        const SizedBox(height: 6),
+        toggle('Remind me', _remind, (v) => setState(() => _remind = v)),
+        toggle(
+          'Add to calendar',
+          _calendar,
+          (v) => setState(() => _calendar = v),
+        ),
+        const SizedBox(height: 10),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cancel'),
               ),
             ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                ActionChip(
-                  avatar: Icon(deadlineKindIcon(kind), size: 18),
-                  label: Text(deadlineKindLabel(kind)),
-                  onPressed: _pickKind,
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.calendar_today_outlined, size: 18),
-                  label: Text(date == null ? 'Pick a date' : formatDay(date)),
-                  onPressed: () => _pickDate(date),
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.schedule, size: 18),
-                  label: Text(
-                    minutes == null ? 'All day' : formatClock(minutes),
-                  ),
-                  onPressed: () => _pickTime(minutes),
-                ),
-                ActionChip(
-                  avatar: const Icon(Icons.menu_book_outlined, size: 18),
-                  label: Text(groupTitle ?? 'No subject'),
-                  onPressed: _pickSubject,
-                ),
-              ],
-            ),
-            if (unresolved.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  'Not understood: ${unresolved.join(', ')}',
-                  style: theme.textTheme.bodySmall,
-                ),
+            Expanded(
+              flex: 2,
+              child: FilledButton(
+                // No date, no deadline.
+                onPressed: date == null || _saving
+                    ? null
+                    : () => _save(p, date, minutes),
+                child: const Text('Save'),
               ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Remind me'),
-              value: _remind,
-              onChanged: (v) => setState(() => _remind = v),
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Add to calendar'),
-              value: _calendar,
-              onChanged: (v) => setState(() => _calendar = v),
-            ),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                TextButton(
-                  onPressed: () => Navigator.pop(context),
-                  child: const Text('Cancel'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  // No date, no deadline.
-                  onPressed: date == null || _saving
-                      ? null
-                      : () => _save(p, date, minutes),
-                  child: const Text('Save'),
-                ),
-              ],
             ),
           ],
         ),
-      ),
+      ],
     );
   }
 }

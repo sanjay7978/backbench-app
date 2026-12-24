@@ -1,24 +1,26 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_field.dart';
+import '../../../app/widgets/app_sheet.dart';
 import '../parser/models.dart';
 
 /// Modal bottom sheet to fix a course. Returns the edited course, or null if
 /// dismissed.
 Future<ParsedCourse?> showEditCourseSheet(
   BuildContext context,
-  ParsedCourse course,
-) {
-  return showModalBottomSheet<ParsedCourse>(
-    context: context,
-    // isScrollControlled lets the sheet grow above the keyboard.
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => _EditCourseForm(course: course),
+  ParsedCourse course, {
+  required VoidCallback onDelete,
+}) {
+  return showAppSheet<ParsedCourse>(
+    context,
+    builder: (_) => _EditCourseForm(course: course, onDelete: onDelete),
   );
 }
 
 class _EditCourseForm extends StatefulWidget {
-  const _EditCourseForm({required this.course});
+  const _EditCourseForm({required this.course, required this.onDelete});
+  final VoidCallback onDelete;
   final ParsedCourse course;
 
   @override
@@ -69,55 +71,56 @@ class _EditCourseFormState extends State<_EditCourseForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      // viewInsets.bottom = keyboard height.
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Form(
-          key: _formKey,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Form(
+      key: _formKey,
+      child: AppSheetBody(
+        title: 'Edit course',
+        children: [
+          Text(
+            widget.course.code,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          AppField(
+            'Title',
+            child: TextFormField(
+              controller: _title,
+              validator: (v) =>
+                  (v == null || v.trim().isEmpty) ? 'Enter a title' : null,
+            ),
+          ),
+          AppField('Venue', child: TextFormField(controller: _venue)),
+          AppField('Faculty', child: TextFormField(controller: _faculty)),
+          AppField(
+            'Slots, separated by commas',
+            child: TextFormField(
+              controller: _slots,
+              decoration: const InputDecoration(hintText: 'F1, TF1'),
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            spacing: 8,
             children: [
-              Text(
-                widget.course.code,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _title,
-                decoration: const InputDecoration(labelText: 'Title'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Enter a title' : null,
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _venue,
-                decoration: const InputDecoration(labelText: 'Venue'),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _faculty,
-                decoration: const InputDecoration(labelText: 'Faculty'),
-              ),
-              const SizedBox(height: 8),
-              TextFormField(
-                controller: _slots,
-                decoration: const InputDecoration(
-                  labelText: 'Slots (comma separated)',
-                  hintText: 'F1, TF1',
+              Expanded(
+                child: OutlinedButton(
+                  style: dangerOutlinedStyle(context),
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                    widget.onDelete(); // asks before deleting
+                  },
+                  child: const Text('Delete'),
                 ),
               ),
-              const SizedBox(height: 16),
-              FilledButton(onPressed: _save, child: const Text('Done')),
+              Expanded(
+                flex: 2,
+                child: FilledButton(
+                  onPressed: _save,
+                  child: const Text('Done'),
+                ),
+              ),
             ],
           ),
-        ),
+        ],
       ),
     );
   }

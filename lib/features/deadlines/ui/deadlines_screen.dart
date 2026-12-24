@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_loading.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_header.dart';
 import '../deadlines_providers.dart';
 import 'deadline_list.dart';
 import 'quick_add_sheet.dart';
@@ -13,21 +18,33 @@ class DeadlinesScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final all = ref.watch(allDeadlinesProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Deadlines')),
-      floatingActionButton: FloatingActionButton(
-        tooltip: 'Add deadline',
-        onPressed: () => showQuickAddSheet(context, ref),
-        child: const Icon(Icons.add),
+      appBar: AppHeader(
+        title: 'Deadlines',
+        actions: [
+          RoundIconButton(
+            tooltip: 'Add deadline',
+            icon: AppIcons.plus,
+            color: Accents.yellow,
+            onPressed: () => showQuickAddSheet(context, ref),
+          ),
+        ],
       ),
       body: all.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Could not load deadlines.')),
+        loading: () => const AppLoading(),
+        error: (_, _) => const EmptyPage(
+          EmptyState.error(title: 'Could not load deadlines'),
+        ),
         data: (rows) => DeadlineGroupsView(
           deadlines: rows,
           showSubject: true,
           showPast: false, // this page is about what is coming up
-          emptyText:
-              'No upcoming deadlines. Tap + to add a quiz, DA or review.',
+          emptyTitle: 'No upcoming deadlines',
+          emptyText: 'Add one in your own words.',
+          emptyAction: FilledButton(
+            onPressed: () => showQuickAddSheet(context, ref),
+            child: const Text('Add deadline'),
+          ),
+          hint: 'Swipe right to mark done, left to delete.',
         ),
       ),
     );

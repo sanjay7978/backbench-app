@@ -123,16 +123,14 @@ const _mon = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', //
 ];
 
-/// "Today · 6 to review", "Mon 14 Dec · 3 to review", "Undated · 2 to review".
-String dayHeader(ReviewDay d, tz.TZDateTime now) {
-  final n = '${d.entries.length} to review';
+/// "Today", "Mon 14 Dec", "Undated".
+String dayLabel(ReviewDay d, tz.TZDateTime now) {
   final day = d.day;
-  if (day == null) return 'Undated · $n';
+  if (day == null) return 'Undated';
   final today = tz.TZDateTime(ist, now.year, now.month, now.day);
-  final label = day == today
+  return day == today
       ? 'Today'
       : '${_wd[day.weekday - 1]} ${day.day} ${_mon[day.month - 1]}';
-  return '$label · $n';
 }
 
 /// Photos taken together: one card, one answer. Never empty.

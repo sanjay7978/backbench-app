@@ -296,8 +296,8 @@ void main() {
 
     testWidgets('enabled shows state and button', (t) async {
       await open(t, FakeFeed([]));
-      expect(find.text('None yet'), findsWidgets);
-      expect(find.text('Never'), findsOneWidget);
+      expect(find.text('No calendar yet'), findsOneWidget);
+      expect(find.text('Last checked: never'), findsOneWidget);
       expect(find.text('Check for updates'), findsOneWidget);
     });
   });

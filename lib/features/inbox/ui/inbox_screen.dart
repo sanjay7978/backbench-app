@@ -2,13 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_loading.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/theme.dart';
 import '../../../app/app_info.dart';
 import '../../media/ui/asset_thumbnail.dart';
+import '../../media/ui/photo_tile.dart';
 import '../../media/ui/move_followups.dart';
 import '../../media/ui/subject_picker.dart';
 import '../../media/ui/undo_snackbar.dart';
 import '../../ingestion/ingestion_repository.dart';
 import '../../subjects/subjects_providers.dart';
+import '../../subjects/ui/subject_color.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
 import '../../../core/time/ist.dart';
 import '../domain/review_inbox.dart';
@@ -79,7 +86,7 @@ class InboxScreen extends ConsumerWidget {
             'their suggested subjects?',
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancel'),
             ),
@@ -186,73 +193,103 @@ class InboxScreen extends ConsumerWidget {
       },
       child: Scaffold(
         appBar: selecting
-            ? AppBar(
-                leading: IconButton(
+            ? AppHeader(
+                oneLine: true,
+                leading: RoundIconButton(
                   tooltip: 'Cancel',
-                  icon: const Icon(Icons.close),
+                  icon: AppIcons.close,
                   onPressed: selection.clear,
                 ),
-                title: Text('${selected.length} selected'),
+                title: '${selected.length} selected',
                 actions: [
-                  IconButton(
-                    tooltip: 'Select all',
-                    icon: const Icon(Icons.select_all),
+                  TextButton(
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      textStyle: Theme.of(context).textTheme.titleMedium,
+                    ),
                     onPressed: () =>
                         selection.selectAll(list.map((m) => m.assetId)),
-                  ),
-                  IconButton(
-                    tooltip: 'Assign to subject',
-                    icon: const Icon(Icons.drive_file_move_outlined),
-                    onPressed: () => assign(selected),
-                  ),
-                  IconButton(
-                    tooltip: 'Ignore',
-                    icon: const Icon(Icons.visibility_off_outlined),
-                    onPressed: () => hide(
-                      selected,
-                      selected.length == 1
-                          ? 'Ignored 1 photo'
-                          : 'Ignored ${selected.length} photos',
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: 'Remove from $kAppName',
-                    icon: const Icon(Icons.delete_outline),
-                    onPressed: () => hide(
-                      selected,
-                      'Removed from $kAppName (still in your gallery)',
-                    ),
+                    child: const Text('Select all'),
                   ),
                 ],
               )
-            : AppBar(
-                title: Text(older ? 'Older photos' : 'Inbox'),
+            : AppHeader(
+                title: older ? 'Older photos' : 'Inbox',
+                large: !older,
+                eyebrow: older || split == null
+                    ? null
+                    : '${split.cards.length} to review',
+                subtitle: older ? '${entries.length} waiting' : null,
                 actions: [
                   if (suggested.isNotEmpty)
-                    TextButton.icon(
+                    HeaderButton(
                       onPressed: () => acceptAll(suggested),
-                      icon: const Icon(Icons.done_all),
-                      label: Text('Accept all (${suggested.length})'),
+                      label: 'Accept all (${suggested.length})',
                     ),
                 ],
               ),
+        bottomNavigationBar: !selecting
+            ? null
+            : Padding(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 4),
+                child: Row(
+                  spacing: 6,
+                  children: [
+                    Expanded(
+                      child: FilledButton(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          textStyle: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        onPressed: () => assign(selected),
+                        child: const Text('Assign to subject'),
+                      ),
+                    ),
+                    Expanded(
+                      child: OutlinedButton(
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                          textStyle: Theme.of(context).textTheme.labelMedium,
+                        ),
+                        onPressed: () => hide(
+                          selected,
+                          selected.length == 1
+                              ? 'Ignored 1 photo'
+                              : 'Ignored ${selected.length} photos',
+                        ),
+                        child: const Text('Ignore'),
+                      ),
+                    ),
+                    RoundIconButton(
+                      tooltip: 'Remove from $kAppName',
+                      icon: AppIcons.trash,
+                      onPressed: () => hide(
+                        selected,
+                        'Removed from $kAppName (still in your gallery)',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
         body: items.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (e, _) => const Center(
-            child: Text('Could not load the Inbox. Please reopen the app.'),
+          loading: () => const AppLoading(),
+          error: (e, _) => const EmptyPage(
+            EmptyState.error(
+              title: 'Could not load the Inbox',
+              body: 'Please reopen the app.',
+            ),
           ),
           data: (all) => all.isNotEmpty && split == null
-              ? const Center(child: CircularProgressIndicator())
+              ? const AppLoading()
               : entries.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(32),
-                    child: Text(
-                      older
-                          ? 'No older photos are waiting.'
-                          : 'Nothing to sort. Photos $kAppName is not sure about land here.',
-                      textAlign: TextAlign.center,
-                    ),
+              ? EmptyPage(
+                  EmptyState(
+                    icon: AppIcons.check,
+                    color: Accents.mint,
+                    title: older ? 'No older photos' : 'Nothing to sort',
+                    body: older
+                        ? 'No older photos are waiting.'
+                        : 'Photos $kAppName is not sure about land here.',
                   ),
                 )
               : _ReviewList(
@@ -325,54 +362,75 @@ class _ReviewListState extends ConsumerState<_ReviewList> {
     final now = nowIst(clock: ref.watch(clockProvider));
     final selection = ref.read(inboxSelectionProvider.notifier);
     final selecting = selected.isNotEmpty;
+    if (selecting) {
+      final all = [for (final c in cards) ...c];
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(18, 8, 18, 18),
+        gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          maxCrossAxisExtent: 130,
+          mainAxisExtent: 104,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+        ),
+        itemCount: all.length,
+        itemBuilder: (context, i) => _SelectTile(
+          key: ValueKey(all[i].cover.assetId),
+          group: all[i],
+          selected: all[i].assetIds.every(selected.contains),
+          onToggle: () => selection.toggleAll(all[i].assetIds),
+        ),
+      );
+    }
     // CustomScrollView + SliverList.builder builds only the visible cards,
     // which keeps a long Inbox fast.
     return CustomScrollView(
       slivers: [
         for (final (di, d) in days.indexed) ...[
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 16, 16, 4),
-              child: Text(
-                dayHeader(d, now),
-                style: Theme.of(context).textTheme.titleSmall,
-              ),
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            sliver: SliverToBoxAdapter(
+              child: SectionTitle(dayLabel(d, now), top: di == 0 ? 8 : 14),
             ),
           ),
-          SliverList.builder(
-            itemCount: cards[di].length,
-            itemBuilder: (context, i) {
-              final g = cards[di][i];
-              final ids = g.assetIds;
-              return _ReviewCard(
-                // Key by asset so a card keeps its "kept" state when the
-                // list reorders.
-                key: ValueKey(g.cover.assetId),
-                group: g,
-                selected: ids.every(selected.contains),
-                selecting: selecting,
-                onToggle: () => selection.toggleAll(ids),
-                onOpen: () =>
-                    context.push('/photo/${g.cover.assetId}', extra: order),
-                onSplit: () => setState(() => _split.addAll(ids)),
-                onFile: (c) => widget.onFile(g.entries, c),
-                onNotClassMaterial: () => widget.onNotClassMaterial(g.entries),
-                onOther: () => widget.onOther(g.entries),
-              );
-            },
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            sliver: SliverList.builder(
+              itemCount: cards[di].length,
+              itemBuilder: (context, i) {
+                final g = cards[di][i];
+                final ids = g.assetIds;
+                return _ReviewCard(
+                  // Key by asset so a card keeps its "kept" state when the
+                  // list reorders.
+                  key: ValueKey(g.cover.assetId),
+                  group: g,
+                  onSelect: () => selection.toggleAll(ids),
+                  onOpen: () =>
+                      context.push('/photo/${g.cover.assetId}', extra: order),
+                  onSplit: () => setState(() => _split.addAll(ids)),
+                  onFile: (c) => widget.onFile(g.entries, c),
+                  onNotClassMaterial: () =>
+                      widget.onNotClassMaterial(g.entries),
+                  onOther: () => widget.onOther(g.entries),
+                );
+              },
+            ),
           ),
         ],
-        if (widget.olderCount > 0 && !selecting)
-          SliverToBoxAdapter(
-            child: ListTile(
-              leading: const Icon(Icons.history),
-              title: Text(
-                '${widget.olderCount} older '
-                '${widget.olderCount == 1 ? 'photo' : 'photos'} waiting',
-              ),
-              subtitle: const Text('They move up as you answer'),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => context.push('/inbox/older'),
+        if (widget.olderCount > 0)
+          SliverPadding(
+            padding: const EdgeInsets.symmetric(horizontal: 18),
+            sliver: SliverList.list(
+              children: [
+                const SectionTitle('Also waiting', top: 14),
+                AppRow(
+                  title:
+                      '${widget.olderCount} older '
+                      '${widget.olderCount == 1 ? 'photo' : 'photos'}',
+                  subtitle: 'They move up as you answer',
+                  onTap: () => context.push('/inbox/older'),
+                ),
+              ],
             ),
           ),
         const SliverToBoxAdapter(child: SizedBox(height: 16)),
@@ -381,13 +439,79 @@ class _ReviewListState extends ConsumerState<_ReviewList> {
   }
 }
 
+/// One photo (or group) in selection mode: yellow ring and tick when chosen.
+class _SelectTile extends StatelessWidget {
+  const _SelectTile({
+    super.key,
+    required this.group,
+    required this.selected,
+    required this.onToggle,
+  });
+  final ReviewGroup group;
+  final bool selected;
+  final VoidCallback onToggle;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    selected: selected,
+    label: group.length == 1 ? 'Photo' : '${group.length} photos',
+    child: GestureDetector(
+      onTap: onToggle,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            if (selected)
+              const BoxShadow(color: Accents.yellow, spreadRadius: 4),
+          ],
+        ),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: AssetThumbnail(group.cover.assetId),
+            ),
+            if (group.length > 1)
+              Positioned(
+                right: 6,
+                bottom: 6,
+                child: PhotoBadge('${group.length}'),
+              ),
+            Positioned(
+              top: 6,
+              right: 6,
+              child: Container(
+                width: 24,
+                height: 24,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: selected ? Accents.yellow : const Color(0x66000000),
+                  shape: BoxShape.circle,
+                  border: Border.all(color: Colors.white, width: 2),
+                ),
+                child: selected
+                    ? const AppIcon(
+                        AppIcons.check,
+                        size: 14,
+                        color: Accents.ink,
+                      )
+                    : null,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
+}
+
 class _ReviewCard extends ConsumerStatefulWidget {
   const _ReviewCard({
     super.key,
     required this.group,
-    required this.selected,
-    required this.selecting,
-    required this.onToggle,
+    required this.onSelect,
     required this.onOpen,
     required this.onSplit,
     required this.onFile,
@@ -395,9 +519,9 @@ class _ReviewCard extends ConsumerStatefulWidget {
     required this.onOther,
   });
   final ReviewGroup group;
-  final bool selected;
-  final bool selecting;
-  final VoidCallback onToggle;
+
+  /// Long-press: starts selecting several photos.
+  final VoidCallback onSelect;
   final VoidCallback onOpen;
   final VoidCallback onSplit;
   final void Function(String classId) onFile;
@@ -418,163 +542,205 @@ class _ReviewCardState extends ConsumerState<_ReviewCard> {
     final g = widget.group;
     final many = g.length > 1;
     final infos = ref.watch(classInfosProvider);
-    final scheme = Theme.of(context).colorScheme;
+    final c = AppColors.of(context);
+    final text = Theme.of(context).textTheme;
     final chips = [
       for (final id in g.chips)
         if (infos[id] != null) infos[id]!,
     ];
     final asking = g.kind == ReviewKind.keep && !_kept;
-    return Card(
-      margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
-      color: widget.selected ? scheme.primaryContainer : null,
-      child: Padding(
-        padding: const EdgeInsets.all(8),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Tap opens the photo (or toggles in selection mode); long-press
-            // starts multi-select, as in the old grid.
-            GestureDetector(
-              onTap: widget.selecting ? widget.onToggle : widget.onOpen,
-              onLongPress: widget.onToggle,
-              child: SizedBox(
-                width: 96,
-                height: 96,
-                child: Stack(
-                  fit: StackFit.expand,
+    final clock = photoClock(g.cover.item);
+    return Column(
+      children: [
+        Card(
+          margin: const EdgeInsets.only(bottom: 10),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(24),
+          ),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Column(
+              children: [
+                Row(
+                  spacing: 12,
                   children: [
-                    ClipRRect(
-                      borderRadius: BorderRadius.circular(8),
-                      child: AssetThumbnail(g.cover.assetId),
+                    // Tap opens the photo; long-press starts multi-select.
+                    GestureDetector(
+                      onTap: widget.onOpen,
+                      onLongPress: widget.onSelect,
+                      child: SizedBox(
+                        width: 96,
+                        height: 86,
+                        child: Stack(
+                          fit: StackFit.expand,
+                          children: [
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(16),
+                              child: AssetThumbnail(g.cover.assetId),
+                            ),
+                            if (many)
+                              Positioned(
+                                right: 6,
+                                bottom: 6,
+                                child: PhotoBadge('${g.length}'),
+                              ),
+                          ],
+                        ),
+                      ),
                     ),
-                    if (many)
-                      Positioned(
-                        left: 4,
-                        bottom: 4,
-                        child: DecoratedBox(
-                          decoration: BoxDecoration(
-                            color: Colors.black54,
-                            borderRadius: BorderRadius.circular(8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            asking
+                                ? (many
+                                      ? 'Are these class material?'
+                                      : 'Is this class material?')
+                                : (many
+                                      ? 'Which subject are these?'
+                                      : 'Which subject is this?'),
+                            style: text.titleMedium,
                           ),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 2,
-                            ),
-                            child: Text(
-                              '${g.length}',
-                              style: const TextStyle(color: Colors.white),
-                            ),
+                          Text(
+                            [
+                              many
+                                  ? '${g.length} photos taken together'
+                                  : photoSourceLabel(g.cover.item.source),
+                              ?clock,
+                            ].join(', '),
+                            style: text.bodySmall,
                           ),
-                        ),
+                        ],
                       ),
-                    if (widget.selecting)
-                      Positioned(
-                        top: 4,
-                        right: 4,
-                        child: Icon(
-                          widget.selected
-                              ? Icons.check_circle
-                              : Icons.circle_outlined,
-                          color: Colors.white,
-                          shadows: const [Shadow(blurRadius: 4)],
-                        ),
-                      ),
+                    ),
                   ],
                 ),
-              ),
+                const SizedBox(height: 12),
+                // IntrinsicHeight: all buttons as tall as the tallest one.
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 6,
+                    children: asking
+                        ? [
+                            _AnswerButton(
+                              color: c.ink,
+                              textColor: c.background,
+                              onPressed: () => setState(() => _kept = true),
+                              child: const Text('Keep'),
+                            ),
+                            _AnswerButton(
+                              onPressed: widget.onNotClassMaterial,
+                              child: const Text(
+                                'Not class material',
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ]
+                        : [
+                            // The best guess comes first.
+                            for (final info in chips)
+                              _AnswerButton(
+                                flex: 4,
+                                color: ref.watch(
+                                  classColorProvider(info.classId),
+                                ),
+                                textColor: Accents.ink,
+                                onPressed: () => widget.onFile(info.classId),
+                                child: _ClassName(info),
+                              ),
+                            _AnswerButton(
+                              flex: chips.isEmpty ? 1 : 2,
+                              onPressed: widget.onOther,
+                              // One line, smaller with a large text size.
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(
+                                  chips.isEmpty ? 'Choose subject' : 'Other',
+                                ),
+                              ),
+                            ),
+                          ],
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: widget.selecting
-                  ? const SizedBox(height: 96)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          asking
-                              ? (many
-                                    ? 'Are these class material?'
-                                    : 'Is this class material?')
-                              : (many
-                                    ? 'Which course are these?'
-                                    : 'Which course is this?'),
-                          style: Theme.of(context).textTheme.titleSmall,
-                        ),
-                        if (many)
-                          Text(
-                            '${g.length} photos taken together',
-                            style: Theme.of(context).textTheme.bodySmall,
-                          ),
-                        const SizedBox(height: 8),
-                        // Wrap flows the chips onto a second line on narrow
-                        // screens instead of overflowing.
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 4,
-                          children: asking
-                              ? [
-                                  FilledButton(
-                                    onPressed: () =>
-                                        setState(() => _kept = true),
-                                    child: const Text('Keep'),
-                                  ),
-                                  OutlinedButton(
-                                    onPressed: widget.onNotClassMaterial,
-                                    child: const Text('Not class material'),
-                                  ),
-                                ]
-                              : [
-                                  for (final (i, c) in chips.indexed)
-                                    ActionChip(
-                                      // The best guess is filled.
-                                      backgroundColor: i == 0
-                                          ? scheme.primaryContainer
-                                          : null,
-                                      label: _ChipLabel(c),
-                                      onPressed: () => widget.onFile(c.classId),
-                                    ),
-                                  ActionChip(
-                                    label: const Text('Other…'),
-                                    onPressed: widget.onOther,
-                                  ),
-                                ],
-                        ),
-                        if (many)
-                          TextButton(
-                            onPressed: widget.onSplit,
-                            child: const Text('Show separately'),
-                          ),
-                      ],
-                    ),
-            ),
-          ],
+          ),
         ),
+        if (many)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: TextButton(
+              onPressed: widget.onSplit,
+              style: TextButton.styleFrom(
+                textStyle: text.labelMedium!.copyWith(
+                  decoration: TextDecoration.underline,
+                ),
+              ),
+              child: Text('Show these ${g.length} separately'),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// One answer on a review card; the answers share the card's width.
+class _AnswerButton extends StatelessWidget {
+  const _AnswerButton({
+    this.flex = 1,
+    this.color,
+    this.textColor,
+    required this.onPressed,
+    required this.child,
+  });
+  final int flex;
+  final Color? color, textColor; // default: soft with normal text
+  final VoidCallback onPressed;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = AppColors.of(context);
+    return Expanded(
+      flex: flex,
+      child: FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: color ?? c.soft,
+          foregroundColor: textColor ?? c.ink,
+          minimumSize: const Size(0, 46),
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+          textStyle: Theme.of(context).textTheme.labelMedium,
+        ),
+        onPressed: onPressed,
+        child: child,
       ),
     );
   }
 }
 
 /// Two lines: short course title over "CODE · Theory".
-class _ChipLabel extends StatelessWidget {
-  const _ChipLabel(this.info);
+class _ClassName extends StatelessWidget {
+  const _ClassName(this.info);
   final ClassInfo info;
 
   @override
-  Widget build(BuildContext context) {
-    final text = Theme.of(context).textTheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          info.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis, // long titles are cut, not wrapped
-          style: text.labelSmall,
+  Widget build(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Text(
+        info.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis, // long titles are cut, not wrapped
+      ),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          info.label,
+          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w500),
         ),
-        Text(info.label, style: text.labelLarge),
-      ],
-    );
-  }
+      ),
+    ],
+  );
 }

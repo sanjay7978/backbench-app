@@ -162,6 +162,8 @@ void main() {
     await tester.pump();
     expect(find.text('Your phone may block reminders'), findsOneWidget);
     expect(find.textContaining('Background power control'), findsOneWidget);
+    await tester.ensureVisible(find.text("I've done this"));
+    await tester.pump();
     await tester.tap(find.text("I've done this"));
     // Two rounds: the key/value write, then the provider re-reading it.
     for (var i = 0; i < 2; i++) {

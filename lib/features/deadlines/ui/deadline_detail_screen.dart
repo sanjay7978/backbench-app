@@ -2,14 +2,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_loading.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_icon.dart';
 import '../../../core/db/app_database.dart';
-import '../../media/ui/asset_thumbnail.dart';
+import '../../media/media_providers.dart';
+import '../../media/ui/photo_tile.dart';
 import '../../subjects/subjects_providers.dart';
+import '../../subjects/ui/subject_color.dart';
 import '../data/deadlines_repository.dart';
 import '../deadlines_providers.dart';
 import '../domain/deadline_labels.dart';
 import '../domain/reminder_plan.dart' show reminderTimes;
-import 'deadline_ui.dart';
 import 'quick_add_sheet.dart';
 
 /// Full-screen detail of one deadline (route `/deadline/:id`).
@@ -21,12 +27,23 @@ class DeadlineDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final d = ref.watch(deadlineProvider(id));
     return Scaffold(
-      appBar: AppBar(title: const Text('Deadline')),
+      appBar: const AppHeader(title: 'Deadline'),
       body: d.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (_, _) => const Center(child: Text('Could not load this.')),
+        loading: () => const AppLoading(),
+        error: (_, _) =>
+            const EmptyPage(EmptyState.error(title: 'Could not load this')),
         data: (row) => row == null
-            ? const Center(child: Text('This deadline no longer exists.'))
+            ? EmptyPage(
+                EmptyState(
+                  icon: AppIcons.calendar,
+                  color: Accents.coral,
+                  title: 'That deadline no longer exists',
+                  action: OutlinedButton(
+                    onPressed: () => context.pushReplacement('/deadlines'),
+                    child: const Text('All deadlines'),
+                  ),
+                ),
+              )
             : _Body(row: row),
       ),
     );
@@ -89,111 +106,166 @@ class _Body extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final now = ref.watch(coarseNowProvider) ?? DateTime.now();
     final info = ref.watch(classInfosProvider)[row.classId];
     final media = ref.watch(deadlineMediaProvider(row.id)).value ?? const [];
     final note = (row.note ?? '').trim();
-
-    Widget line(IconData icon, String label, String value) => ListTile(
-      leading: Icon(icon),
-      title: Text(label, style: theme.textTheme.labelMedium),
-      subtitle: Text(value, style: theme.textTheme.bodyLarge),
-    );
+    final sent = row.calendarEventId == 'intent';
 
     return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 10, 18, 24),
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(
-            row.title,
-            style: theme.textTheme.headlineSmall?.copyWith(
-              decoration: row.isDone ? TextDecoration.lineThrough : null,
+        OnAccent(
+          child: _TopCard(
+            row: row,
+            now: now,
+            subject: info == null
+                ? 'No subject'
+                : '${info.title} · ${info.kind}',
+            color: ref.watch(classColorProvider(row.classId)),
+          ),
+        ),
+        const SizedBox(height: 14),
+        if (note.isNotEmpty)
+          AppRow(icon: AppIcons.note, title: 'Note', subtitle: note),
+        AppRow(
+          icon: AppIcons.bell,
+          title: 'Reminders',
+          subtitle: _reminderText(),
+        ),
+        AppRow(
+          icon: AppIcons.calendar,
+          title: 'Phone calendar',
+          subtitle: sent ? 'Sent to your calendar app' : 'Not added yet',
+          trailing: TextButton(
+            style: TextButton.styleFrom(
+              backgroundColor: AppColors.of(context).soft,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+            ),
+            onPressed: () => _calendar(context, ref),
+            child: Text(
+              sent ? 'Add again' : 'Add',
+              semanticsLabel: 'Add to calendar',
             ),
           ),
         ),
-        line(deadlineKindIcon(row.kind), 'Type', deadlineKindLabel(row.kind)),
-        line(
-          Icons.calendar_today_outlined,
-          'Due',
-          '${formatDue(row.dueAt, row.allDay)} · '
-              '${countdownLabel(row.dueAt, row.allDay, now)}'
-              '${row.isDone ? ' · Done' : ''}',
-        ),
-        line(
-          Icons.menu_book_outlined,
-          'Subject',
-          info == null ? 'No subject' : '${info.title} · ${info.kind}',
-        ),
-        if (note.isNotEmpty) line(Icons.notes, 'Note', note),
-        line(Icons.notifications_outlined, 'Reminders', _reminderText()),
-        line(
-          Icons.event_available_outlined,
-          'Calendar',
-          row.calendarEventId == 'intent'
-              ? 'Sent to your calendar app'
-              : 'Not added',
-        ),
         if (media.isNotEmpty) ...[
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-            child: Text('Source photos', style: theme.textTheme.labelMedium),
-          ),
-          SizedBox(
-            height: 96,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              children: [
-                for (final a in media)
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: GestureDetector(
-                      onTap: () => context.push('/photo/$a', extra: media),
-                      child: AspectRatio(
-                        aspectRatio: 1,
-                        child: AssetThumbnail(a),
-                      ),
-                    ),
-                  ),
-              ],
+          SectionTitle(media.length == 1 ? 'Source photo' : 'Source photos'),
+          GridView.builder(
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            gridDelegate: photoGrid(context),
+            itemCount: media.length,
+            itemBuilder: (context, i) => _SourcePhoto(
+              media[i],
+              onTap: () => context.push('/photo/${media[i]}', extra: media),
             ),
           ),
         ],
         const SizedBox(height: 16),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              FilledButton.icon(
-                onPressed: () => ref
-                    .read(deadlineActionsProvider)
-                    .setDone(row.id, !row.isDone),
-                icon: Icon(row.isDone ? Icons.undo : Icons.check),
-                label: Text(row.isDone ? 'Mark undone' : 'Mark done'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _edit(context, ref),
-                icon: const Icon(Icons.edit_outlined),
-                label: const Text('Edit'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _calendar(context, ref),
-                icon: const Icon(Icons.event_outlined),
-                label: const Text('Add to calendar'),
-              ),
-              OutlinedButton.icon(
-                onPressed: () => _delete(context, ref),
-                icon: const Icon(Icons.delete_outline),
-                label: const Text('Delete'),
-              ),
-            ],
-          ),
+        FilledButton(
+          onPressed: () =>
+              ref.read(deadlineActionsProvider).setDone(row.id, !row.isDone),
+          child: Text(row.isDone ? 'Mark undone' : 'Mark done'),
         ),
-        const SizedBox(height: 24),
+        const SizedBox(height: 8),
+        Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => _edit(context, ref),
+                child: const Text('Edit'),
+              ),
+            ),
+            Expanded(
+              child: OutlinedButton(
+                style: dangerOutlinedStyle(context),
+                onPressed: () => _delete(context, ref),
+                child: const Text('Delete'),
+              ),
+            ),
+          ],
+        ),
       ],
+    );
+  }
+}
+
+/// Kind, title, subject and a large countdown, in the subject's colour.
+class _TopCard extends StatelessWidget {
+  const _TopCard({
+    required this.row,
+    required this.now,
+    required this.subject,
+    required this.color,
+  });
+  final Deadline row;
+  final DateTime now;
+  final String subject;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final ink = text.bodyMedium!.copyWith(color: Accents.ink);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: color,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 22),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppTag(
+              deadlineKindLabel(row.kind),
+              color: Accents.ink,
+              textColor: Colors.white,
+            ),
+            const SizedBox(height: 12),
+            Text(
+              row.title,
+              style: headingStyle(34, color: Accents.ink, height: 1.05)
+                  .copyWith(
+                    decoration: row.isDone ? TextDecoration.lineThrough : null,
+                  ),
+            ),
+            const SizedBox(height: 4),
+            Text(subject, style: text.titleSmall),
+            const SizedBox(height: 20),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                row.isDone
+                    ? 'Done'
+                    : countdownLabel(row.dueAt, row.allDay, now),
+                style: headingStyle(54, color: Accents.ink, height: 1),
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(formatDue(row.dueAt, row.allDay), style: ink),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A photo the deadline came from, with where it came from below.
+class _SourcePhoto extends ConsumerWidget {
+  const _SourcePhoto(this.assetId, {required this.onTap});
+  final String assetId;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final item = ref.watch(mediaItemProvider(assetId)).value;
+    return PhotoTile(
+      assetId: assetId,
+      caption: item == null ? '' : photoSourceLabel(item.source),
+      onTap: onTap,
     );
   }
 }

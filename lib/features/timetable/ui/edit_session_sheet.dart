@@ -1,5 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_field.dart';
+import '../../../app/widgets/app_sheet.dart';
 import '../../../core/time/ist.dart';
 import '../domain/labels.dart';
 import '../parser/models.dart';
@@ -19,10 +22,8 @@ Future<SessionSheetResult?> showEditSessionSheet(
   required List<ParsedCourse> courses,
   int initialWeekday = 1,
 }) {
-  return showModalBottomSheet<SessionSheetResult>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
+  return showAppSheet<SessionSheetResult>(
+    context,
     builder: (_) => _EditSessionForm(
       session: session,
       courses: courses,
@@ -114,108 +115,97 @@ class _EditSessionFormState extends State<_EditSessionForm> {
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(
-        16,
-        0,
-        16,
-        16 + MediaQuery.of(context).viewInsets.bottom,
-      ),
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+    return AppSheetBody(
+      title: widget.session == null ? 'Add class' : 'Edit class',
+      children: [
+        const SizedBox(height: 14),
+        AppChoicePills<int>(
+          options: {for (var d = 1; d <= 7; d++) d: weekdayShort(d)},
+          selected: _weekday,
+          onChanged: (d) => setState(() => _weekday = d),
+        ),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 8,
           children: [
-            Text(
-              widget.session == null ? 'Add class' : 'Edit class',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 12),
-            DropdownButtonFormField<int>(
-              initialValue: _weekday,
-              decoration: const InputDecoration(labelText: 'Day'),
-              items: [
-                for (var d = 1; d <= 7; d++)
-                  DropdownMenuItem(value: d, child: Text(weekdayName(d))),
-              ],
-              onChanged: (v) => setState(() => _weekday = v ?? _weekday),
-            ),
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickTime(start: true),
-                    child: Text('Start ${formatMinutes(_start)}'),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: () => _pickTime(start: false),
-                    child: Text('End ${formatMinutes(_end)}'),
-                  ),
-                ),
-              ],
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(
-                  _error!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+            Expanded(
+              child: AppField(
+                'Starts',
+                child: AppPickerField(
+                  value: formatMinutes(_start),
+                  onTap: () => _pickTime(start: true),
                 ),
               ),
-            const SizedBox(height: 8),
-            DropdownButtonFormField<String>(
-              initialValue: _code,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Course'),
-              items: [
-                for (final c in widget.courses)
-                  DropdownMenuItem(
-                    value: c.code,
-                    child: Text(
-                      '${c.code} · ${c.title}',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-              onChanged: (v) => setState(() {
-                _code = v ?? _code;
-                // Convenience: prefill the venue if it is still empty.
-                if (_venue.text.trim().isEmpty) {
-                  _venue.text = _course.venue ?? '';
-                }
-              }),
             ),
-            const SizedBox(height: 8),
-            TextField(
-              controller: _venue,
-              decoration: const InputDecoration(labelText: 'Venue'),
-            ),
-            const SizedBox(height: 16),
-            Row(
-              children: [
-                if (widget.session != null)
-                  TextButton(
-                    onPressed: () =>
-                        Navigator.of(context)
-                            .pop(const SessionSheetResult.delete()),
-                    child: Text(
-                      'Delete',
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                    ),
-                  ),
-                const Spacer(),
-                FilledButton(onPressed: _save, child: const Text('Done')),
-              ],
+            Expanded(
+              child: AppField(
+                'Ends',
+                child: AppPickerField(
+                  value: formatMinutes(_end),
+                  onTap: () => _pickTime(start: false),
+                ),
+              ),
             ),
           ],
         ),
-      ),
+        if (_error != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Text(
+              _error!,
+              style: Theme.of(context).textTheme.labelMedium!
+                  .copyWith(color: AppColors.of(context).bad),
+            ),
+          ),
+        AppField(
+          'Course',
+          child: DropdownButtonFormField<String>(
+            initialValue: _code,
+            isExpanded: true,
+            dropdownColor: AppColors.of(context).card,
+            borderRadius: BorderRadius.circular(18),
+            style: Theme.of(context).textTheme.bodyLarge,
+            items: [
+              for (final c in widget.courses)
+                DropdownMenuItem(
+                  value: c.code,
+                  child: Text(
+                    '${c.code} · ${c.title}',
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+            ],
+            onChanged: (v) => setState(() {
+              _code = v ?? _code;
+              // Convenience: prefill the venue if it is still empty.
+              if (_venue.text.trim().isEmpty) {
+                _venue.text = _course.venue ?? '';
+              }
+            }),
+          ),
+        ),
+        AppField('Venue', child: TextField(controller: _venue)),
+        const SizedBox(height: 16),
+        Row(
+          spacing: 8,
+          children: [
+            if (widget.session != null)
+              Expanded(
+                child: OutlinedButton(
+                  style: dangerOutlinedStyle(context),
+                  onPressed: () =>
+                      Navigator.of(context)
+                          .pop(const SessionSheetResult.delete()),
+                  child: const Text('Delete'),
+                ),
+              ),
+            Expanded(
+              flex: 2,
+              child: FilledButton(onPressed: _save, child: const Text('Done')),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -116,8 +116,10 @@ void main() {
     expect(find.textContaining('In 2 days'), findsOneWidget);
     expect(find.textContaining('Data Privacy'), findsOneWidget);
     expect(find.text('module 3'), findsOneWidget);
-    expect(find.text('Not added'), findsOneWidget);
+    expect(find.text('Not added yet'), findsOneWidget);
 
+    await tester.ensureVisible(find.text('Mark done'));
+    await tester.pump();
     await tester.tap(find.text('Mark done'));
     await settle(tester);
     expect((await rows(tester, h)).single.isDone, isTrue);

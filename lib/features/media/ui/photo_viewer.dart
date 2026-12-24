@@ -4,12 +4,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
 import '../../../app/app_info.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_icon.dart';
 import '../../../core/db/app_database.dart';
 import '../../../core/db/enums.dart';
 import '../../deadlines/ui/suggestion_card.dart';
 import '../../subjects/domain/photo_grouping.dart';
 import '../../subjects/subjects_providers.dart';
+import '../../subjects/ui/subject_color.dart';
 import '../media_providers.dart';
 import 'asset_thumbnail.dart';
 import 'move_followups.dart';
@@ -83,11 +88,12 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
           'The photo stays in your gallery. It just stops showing up here.',
         ),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Remove'),
           ),
@@ -119,106 +125,189 @@ class _PhotoViewerState extends ConsumerState<PhotoViewer> {
   Widget build(BuildContext context) {
     final item = ref.watch(mediaItemProvider(_currentId)).value;
     final infos = ref.watch(classInfosProvider);
-    final theme = Theme.of(context);
 
     String subject = 'Not in a subject';
+    var filed = false;
     if (item != null) {
       if ((item.status == MediaStatus.auto ||
               item.status == MediaStatus.user) &&
           item.classId != null) {
         final info = infos[item.classId];
         subject = info == null ? 'Subject' : '${info.title} · ${info.kind}';
+        filed = true;
       } else if (item.status == MediaStatus.inbox) {
         subject = 'In Inbox';
       }
     }
 
-    return Scaffold(
-      backgroundColor: Colors.black,
-      appBar: AppBar(
+    // Photos are shown on black in both modes, so everything here uses the
+    // dark theme. Dialogs and sheets still follow the phone: they are opened
+    // with this State's context, which is outside the Theme below.
+    final text = darkTheme.textTheme;
+    return Theme(
+      data: darkTheme,
+      child: Scaffold(
         backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
-        title: Text(
-          _ids.length > 1 ? '${_index + 1} / ${_ids.length}' : '',
-          style: theme.textTheme.titleMedium?.copyWith(color: Colors.white),
+        appBar: AppBar(
+          backgroundColor: Colors.black,
+          automaticallyImplyLeading: false,
+          toolbarHeight: 72,
+          titleSpacing: 18,
+          title: Row(
+            spacing: 12,
+            children: [
+              RoundIconButton(
+                color: _button,
+                iconColor: Colors.white,
+                tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                icon: AppIcons.back,
+                onPressed: () => Navigator.maybePop(context),
+              ),
+              Expanded(
+                child: Text(
+                  _ids.length > 1 ? '${_index + 1} / ${_ids.length}' : '',
+                  textAlign: TextAlign.center,
+                  style: text.titleMedium,
+                ),
+              ),
+              RoundIconButton(
+                color: _button,
+                iconColor: Colors.white,
+                tooltip: 'Why is this here?',
+                icon: AppIcons.info,
+                onPressed: item == null
+                    ? null
+                    : () => showWhySheet(this.context, item),
+              ),
+            ],
+          ),
         ),
-        actions: [
-          IconButton(
-            tooltip: 'Note',
-            icon: Icon(
-              item?.note == null ? Icons.edit_note : Icons.sticky_note_2,
+        body: PageView.builder(
+          controller: _pages,
+          itemCount: _ids.length,
+          // While zoomed in, one-finger drags pan the image instead of paging.
+          physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
+          onPageChanged: (i) => setState(() {
+            _index = i;
+            _zoomed = false;
+          }),
+          itemBuilder: (_, i) => _ZoomPage(
+            key: ValueKey(_ids[i]),
+            assetId: _ids[i],
+            onZoomChanged: (z) {
+              if (z != _zoomed) setState(() => _zoomed = z);
+            },
+          ),
+        ),
+        bottomNavigationBar: Material(
+          color: Colors.black,
+          child: SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (item != null)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        AppTag(
+                          subject,
+                          color: filed
+                              ? ref.watch(classColorProvider(item.classId))
+                              : Colors.white,
+                          textColor: Accents.ink,
+                        ),
+                        if (item.takenAt != null)
+                          Text(
+                            formatPhotoTime(item.takenAt!),
+                            style: text.bodySmall!.copyWith(
+                              color: const Color(0xFFCFD2DA),
+                            ),
+                          ),
+                      ],
+                    ),
+                  // A date found in this screenshot: "Add 'Quiz 2' ...?"
+                  // (R-L6).
+                  PhotoSuggestions(assetId: _currentId),
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      _Action(
+                        icon: AppIcons.note,
+                        label: 'Note',
+                        // Yellow: there is a note already.
+                        color: item?.note == null ? null : Accents.yellow,
+                        onTap: item == null
+                            ? null
+                            : () => showNoteSheet(this.context, item),
+                      ),
+                      _Action(
+                        icon: AppIcons.move,
+                        label: 'Move',
+                        tooltip: 'Move to subject',
+                        onTap: item == null ? null : () => _move(item),
+                      ),
+                      _Action(
+                        icon: AppIcons.trash,
+                        label: 'Remove',
+                        tooltip: 'Remove from $kAppName',
+                        onTap: item == null ? null : () => _remove(item),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
-            onPressed: item == null ? null : () => showNoteSheet(context, item),
           ),
-          IconButton(
-            tooltip: 'Why is this here?',
-            icon: const Icon(Icons.info_outline),
-            onPressed: item == null ? null : () => showWhySheet(context, item),
-          ),
-        ],
-      ),
-      body: PageView.builder(
-        controller: _pages,
-        itemCount: _ids.length,
-        // While zoomed in, one-finger drags pan the image instead of paging.
-        physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
-        onPageChanged: (i) => setState(() {
-          _index = i;
-          _zoomed = false;
-        }),
-        itemBuilder: (_, i) => _ZoomPage(
-          key: ValueKey(_ids[i]),
-          assetId: _ids[i],
-          onZoomChanged: (z) {
-            if (z != _zoomed) setState(() => _zoomed = z);
-          },
         ),
       ),
-      bottomNavigationBar: Material(
-        color: Colors.black,
-        child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+    );
+  }
+}
+
+const _button = Color(0xFF1F1F1F);
+
+/// Icon above a short label, for the bottom of the viewer.
+class _Action extends StatelessWidget {
+  const _Action({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.tooltip,
+    this.color,
+  });
+  final AppIcons icon;
+  final String label;
+  final String? tooltip; // when the label alone is too short to be clear
+  final Color? color;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = this.color ?? Colors.white;
+    return Expanded(
+      child: Tooltip(
+        message: tooltip ?? label,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 56),
+            alignment: Alignment.center,
             child: Column(
               mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
+              spacing: 3,
               children: [
-                if (item != null) ...[
-                  Text(
-                    subject,
-                    style: theme.textTheme.titleSmall?.copyWith(
-                      color: Colors.white,
-                    ),
-                  ),
-                  if (item.takenAt != null)
-                    Text(
-                      formatPhotoTime(item.takenAt!),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: Colors.white70,
-                      ),
-                    ),
-                ],
-                // A date found in this screenshot: "Add 'Quiz 2' ...?" (R-L6).
-                PhotoSuggestions(assetId: _currentId),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: item == null ? null : () => _move(item),
-                        icon: const Icon(Icons.drive_file_move_outlined),
-                        label: const Text('Move to subject'),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: item == null ? null : () => _remove(item),
-                        icon: const Icon(Icons.visibility_off_outlined),
-                        label: const Text('Remove from $kAppName'),
-                      ),
-                    ),
-                  ],
+                AppIcon(icon, color: color),
+                Text(
+                  label,
+                  maxLines: 1,
+                  style: Theme.of(context).textTheme.labelSmall!
+                      .copyWith(color: color),
                 ),
               ],
             ),
@@ -264,11 +353,18 @@ class _ZoomPageState extends ConsumerState<_ZoomPage> {
           widget.onZoomChanged(_controller.value.getMaxScaleOnAxis() > 1.05),
       child: SizedBox.expand(
         child: bytes != null
-            ? Image.memory(
-                bytes,
-                fit: BoxFit.contain,
-                gaplessPlayback: true,
-                errorBuilder: (_, _, _) => const _Gone(),
+            // Center lets the image take its own shape, so that the rounded
+            // corners are the photo's and not the page's.
+            ? Center(
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(16),
+                  child: Image.memory(
+                    bytes,
+                    fit: BoxFit.contain,
+                    gaplessPlayback: true,
+                    errorBuilder: (_, _, _) => const _Gone(),
+                  ),
+                ),
               )
             : full.hasError || (!full.isLoading && bytes == null)
             ? const _Gone()
@@ -282,13 +378,11 @@ class _Gone extends StatelessWidget {
   const _Gone();
   @override
   Widget build(BuildContext context) => const Center(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.broken_image_outlined, color: Colors.white54, size: 48),
-        SizedBox(height: 8),
-        Text('Photo not available', style: TextStyle(color: Colors.white70)),
-      ],
+    child: EmptyPage(
+      EmptyState.error(
+        title: 'Photo not available',
+        body: 'It may have been deleted from your gallery.',
+      ),
     ),
   );
 }

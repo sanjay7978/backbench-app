@@ -1,6 +1,11 @@
 import 'package:flutter/foundation.dart' show kReleaseMode;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+
+import '../../app/theme.dart';
+import '../../app/widgets/app_cards.dart';
+import '../../app/widgets/app_icon.dart';
+
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../app/app_info.dart';
@@ -55,9 +60,11 @@ class UpdateCard extends ConsumerWidget {
     final version = ref.watch(updateNoticeProvider).value;
     if (version == null) return const SizedBox.shrink();
     final text = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
     return Card(
+      margin: const EdgeInsets.only(bottom: 10),
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -66,6 +73,7 @@ class UpdateCard extends ConsumerWidget {
             Text(
               '$kAppName $version is out. Download it and install it over this '
               'one. Don’t uninstall first, or you’ll lose your data.',
+              style: text.bodySmall,
             ),
             Row(
               mainAxisAlignment: MainAxisAlignment.end,
@@ -79,6 +87,10 @@ class UpdateCard extends ConsumerWidget {
                 ),
                 const SizedBox(width: 8),
                 FilledButton(
+                  style: FilledButton.styleFrom(
+                    backgroundColor: c.ink,
+                    foregroundColor: c.background,
+                  ),
                   onPressed: () => openUpdateDownload(context),
                   child: const Text('Download'),
                 ),
@@ -98,10 +110,10 @@ class VersionTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final canCheck = ref.watch(releaseFeedProvider) != null;
-    return ListTile(
-      leading: const Icon(Icons.system_update_outlined),
-      title: const Text('Version $kAppVersion'),
-      subtitle: canCheck ? const Text('Check for a new version') : null,
+    return AppRow(
+      icon: AppIcons.info,
+      title: 'Version $kAppVersion',
+      subtitle: canCheck ? 'Check for a new version' : null,
       onTap: !canCheck
           ? null
           : () async {

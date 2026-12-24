@@ -4,9 +4,16 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_segmented.dart';
+import '../../../app/theme.dart';
 import '../../../core/result.dart';
 import '../../../core/time/ist.dart' show formatMinutes;
 import '../../ingestion/scan_controller.dart';
+import '../../subjects/subjects_providers.dart' show courseKeyOf;
+import '../../subjects/ui/subject_color.dart';
 import '../data/timetable_providers.dart';
 import '../domain/labels.dart';
 import '../parser/models.dart';
@@ -25,18 +32,11 @@ class ReviewScreen extends ConsumerStatefulWidget {
   ConsumerState<ReviewScreen> createState() => _ReviewScreenState();
 }
 
-// SingleTickerProviderStateMixin is needed to own a TabController, which we
-// want so the "Add class" button can show only on the Weekly tab.
+// SingleTickerProviderStateMixin is needed to own a TabController.
 class _ReviewScreenState extends ConsumerState<ReviewScreen>
     with SingleTickerProviderStateMixin {
   late final _tabs = TabController(length: 2, vsync: this);
   bool _saving = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _tabs.addListener(() => setState(() {}));
-  }
 
   @override
   void dispose() {
@@ -68,11 +68,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
             'what you see here. Your photos stay sorted.',
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Cancel'),
             ),
             FilledButton(
+              style: dangerButtonStyle,
               onPressed: () => Navigator.pop(ctx, true),
               child: const Text('Replace'),
             ),
@@ -101,7 +102,11 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 
   Future<void> _editCourse(ParsedCourse c) async {
-    final updated = await showEditCourseSheet(context, c);
+    final updated = await showEditCourseSheet(
+      context,
+      c,
+      onDelete: () => _confirmDeleteCourse(c),
+    );
     if (updated != null) {
       ref.read(reviewControllerProvider.notifier).updateCourse(c.code, updated);
     }
@@ -114,11 +119,12 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         title: Text('Remove ${c.code}?'),
         content: const Text('Its weekly classes are removed too.'),
         actions: [
-          TextButton(
+          OutlinedButton(
             onPressed: () => Navigator.pop(ctx, false),
             child: const Text('Cancel'),
           ),
           FilledButton(
+            style: dangerButtonStyle,
             onPressed: () => Navigator.pop(ctx, true),
             child: const Text('Remove'),
           ),
@@ -170,53 +176,74 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(reviewControllerProvider);
-    final theme = Theme.of(context);
 
     if (state.isEmpty) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Review timetable')),
-        body: Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Text('Nothing to review yet.'),
-              const SizedBox(height: 12),
-              FilledButton(
-                onPressed: () => context.go('/import'),
-                child: const Text('Paste timetable'),
-              ),
-            ],
+        appBar: const AppHeader(title: 'Review timetable'),
+        body: EmptyPage(
+          EmptyState(
+            icon: AppIcons.checklist,
+            color: Accents.yellow,
+            title: 'Nothing to review yet',
+            action: FilledButton(
+              onPressed: () => context.go('/import'),
+              child: const Text('Paste timetable'),
+            ),
           ),
         ),
       );
     }
 
     final replacing = _semesterExists(state);
+    final n = state.warnings.length;
+    const side = EdgeInsets.symmetric(horizontal: 18);
     return Scaffold(
-      appBar: AppBar(
-        title: Text(state.draft.semesterName ?? _fallbackSemesterName),
-        bottom: TabBar(
-          controller: _tabs,
-          tabs: const [
-            Tab(text: 'Courses'),
-            Tab(text: 'Weekly'),
-          ],
-        ),
+      appBar: AppHeader(
+        title: state.draft.semesterName ?? _fallbackSemesterName,
+        subtitle: 'Check this before saving',
       ),
       body: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          if (state.warnings.isNotEmpty)
-            MaterialBanner(
-              content: Text(state.warnings.join('\n')),
-              leading: Icon(
-                Icons.warning_amber,
-                color: theme.colorScheme.error,
+          if (n > 0)
+            Padding(
+              padding: side.copyWith(top: 8, bottom: 8),
+              // A long list scrolls, so the timetable stays visible.
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: MediaQuery.sizeOf(context).height * 0.25,
+                ),
+                child: Card(
+                  margin: EdgeInsets.zero,
+                  color: Accents.yellow,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    child: Text(
+                      '$n thing${n == 1 ? '' : 's'} to fix:\n'
+                      '${state.warnings.join('\n')}',
+                      style: Theme.of(context).textTheme.labelLarge!
+                          .copyWith(color: Accents.ink),
+                    ),
+                  ),
+                ),
               ),
-              actions: const [SizedBox.shrink()], // banner needs >= 1 action
             ),
           _SemesterStartRow(
             start: state.draft.semesterStart,
             onPick: _pickSemesterStart,
+          ),
+          Padding(
+            padding: side,
+            child: AppTabBar(
+              controller: _tabs,
+              labels: const ['Courses', 'Weekly'],
+            ),
           ),
           Expanded(
             child: TabBarView(
@@ -224,32 +251,28 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
               children: [
                 _CoursesTab(
                   courses: state.draft.courses,
+                  colors: _colors(state.draft.courses),
                   onEdit: _editCourse,
                   onDelete: _confirmDeleteCourse,
                 ),
                 _WeeklyTab(
                   sessions: state.draft.sessions,
                   courses: state.draft.courses,
+                  colors: _colors(state.draft.courses),
                   onEdit: (i) => _editSession(i),
+                  onAdd: () => _editSession(null),
                 ),
               ],
             ),
           ),
         ],
       ),
-      floatingActionButton: _tabs.index == 1
-          ? FloatingActionButton.extended(
-              onPressed: () => _editSession(null),
-              icon: const Icon(Icons.add),
-              label: const Text('Add class'),
-            )
-          : null,
       bottomNavigationBar: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+          padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
           child: FilledButton(
             onPressed: _saving ? null : _save,
-            child: Text(replacing ? 'Replace semester' : 'Save'),
+            child: Text(replacing ? 'Replace semester' : 'Save timetable'),
           ),
         ),
       ),
@@ -257,22 +280,26 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   }
 }
 
-const _monthNames = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
+/// Course code -> the colour its subject will have once saved (subjects are
+/// coloured in title order, theory and lab together).
+Map<String, Color> _colors(List<ParsedCourse> courses) {
+  final titles = <String, String>{}; // subject key -> title
+  final sorted = [...courses]..sort((a, b) => a.code.compareTo(b.code));
+  for (final c in sorted) {
+    final key = courseKeyOf(c.code);
+    if (!titles.containsKey(key) || c.code.endsWith('L')) titles[key] = c.title;
+  }
+  final keys = titles.keys.toList()
+    ..sort(
+      (a, b) => titles[a]!.toLowerCase().compareTo(titles[b]!.toLowerCase()),
+    );
+  return {
+    for (final c in courses)
+      c.code: subjectColorAt(keys.indexOf(courseKeyOf(c.code))),
+  };
+}
 
-/// "Semester started: 2 Nov 2026", or a warning when the paste had no date.
+/// When the semester starts, or a warning when the paste had no date.
 /// The scanner ignores photos before this date, so it matters.
 class _SemesterStartRow extends StatelessWidget {
   const _SemesterStartRow({required this.start, required this.onPick});
@@ -281,23 +308,30 @@ class _SemesterStartRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final bad = AppColors.of(context).bad;
     final s = start;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 4, 8, 0),
+      padding: const EdgeInsets.fromLTRB(18, 4, 8, 8),
       child: Row(
         children: [
-          if (s == null)
-            Icon(Icons.warning_amber, size: 18, color: theme.colorScheme.error),
-          if (s == null) const SizedBox(width: 6),
           Expanded(
-            child: Text(
-              s == null
-                  ? 'Semester start date not found. Set it so old photos are skipped.'
-                  : 'Semester started: ${s.day} ${_monthNames[s.month - 1]} ${s.year}',
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: s == null ? theme.colorScheme.error : null,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s == null ? 'Semester start not found' : 'Semester starts',
+                  style: text.titleSmall!.copyWith(
+                    color: s == null ? bad : null,
+                  ),
+                ),
+                Text(
+                  s == null
+                      ? 'Set it so older photos are skipped.'
+                      : '${longDay(s)} ${s.year}',
+                  style: text.bodySmall,
+                ),
+              ],
             ),
           ),
           TextButton(
@@ -318,10 +352,12 @@ bool _missing(String? v) {
 class _CoursesTab extends StatelessWidget {
   const _CoursesTab({
     required this.courses,
+    required this.colors,
     required this.onEdit,
     required this.onDelete,
   });
   final List<ParsedCourse> courses;
+  final Map<String, Color> colors;
   final void Function(ParsedCourse) onEdit;
   final Future<bool> Function(ParsedCourse) onDelete;
 
@@ -329,10 +365,16 @@ class _CoursesTab extends StatelessWidget {
   Widget build(BuildContext context) {
     final sorted = [...courses]..sort((a, b) => a.code.compareTo(b.code));
     if (sorted.isEmpty) {
-      return const Center(child: Text('No courses found.'));
+      return const EmptyPage(
+        EmptyState(
+          icon: AppIcons.folder,
+          color: Accents.yellow,
+          title: 'No courses found',
+        ),
+      );
     }
     return ListView.builder(
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
       itemCount: sorted.length,
       itemBuilder: (context, i) {
         final c = sorted[i];
@@ -342,13 +384,18 @@ class _CoursesTab extends StatelessWidget {
           direction: DismissDirection.endToStart,
           confirmDismiss: (_) => onDelete(c),
           background: Container(
-            color: Theme.of(context).colorScheme.errorContainer,
+            margin: const EdgeInsets.only(bottom: 8),
+            decoration: BoxDecoration(
+              color: Accents.coral,
+              borderRadius: BorderRadius.circular(20),
+            ),
             alignment: Alignment.centerRight,
             padding: const EdgeInsets.only(right: 20),
-            child: const Icon(Icons.delete_outline),
+            child: const AppIcon(AppIcons.trash, color: Accents.ink),
           ),
           child: _CourseCard(
             course: c,
+            color: colors[c.code]!,
             onTap: () => onEdit(c),
             onDelete: () => onDelete(c),
           ),
@@ -361,83 +408,82 @@ class _CoursesTab extends StatelessWidget {
 class _CourseCard extends StatelessWidget {
   const _CourseCard({
     required this.course,
+    required this.color,
     required this.onTap,
     required this.onDelete,
   });
   final ParsedCourse course;
+  final Color color;
   final VoidCallback onTap;
   final VoidCallback onDelete;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final err = theme.colorScheme.error;
-    Widget line(
-      IconData icon,
-      String label,
-      String? value, {
-      bool bad = false,
-    }) {
-      final missing = bad || _missing(value);
-      return Padding(
-        padding: const EdgeInsets.only(top: 4),
-        child: Row(
-          children: [
-            Icon(icon, size: 16, color: missing ? err : null),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                missing ? '$label missing' : value!,
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  color: missing ? err : null,
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-
+    final text = Theme.of(context).textTheme;
+    final bad = AppColors.of(context).bad;
+    final c = course;
+    final noTitle = _missing(c.title);
+    final details = [
+      if (c.slots.isNotEmpty) c.slots.join(' + '),
+      if (!_missing(c.venue)) c.venue!,
+      if (!_missing(c.faculty)) c.faculty!,
+    ];
+    final missing = [
+      if (c.slots.isEmpty) 'Slots missing',
+      if (_missing(c.venue)) 'Venue missing',
+      if (_missing(c.faculty)) 'Faculty missing',
+    ];
     return Card(
+      margin: const EdgeInsets.only(bottom: 8),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(course.code, style: theme.textTheme.labelLarge),
-                    Text(
-                      _missing(course.title) ? 'Title missing' : course.title,
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        color: _missing(course.title) ? err : null,
+          padding: const EdgeInsets.fromLTRB(14, 14, 4, 14),
+          child: IntrinsicHeight(
+            child: Row(
+              children: [
+                Container(
+                  width: 6,
+                  height: double.infinity,
+                  decoration: BoxDecoration(
+                    color: color,
+                    borderRadius: BorderRadius.circular(3),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        noTitle ? 'Title missing' : c.title,
+                        style: text.titleMedium!.copyWith(
+                          color: noTitle ? bad : null,
+                        ),
                       ),
-                    ),
-                    if (course.type != null)
-                      Text(course.type!, style: theme.textTheme.bodySmall),
-                    line(
-                      Icons.schedule,
-                      'Slots',
-                      course.slots.join(' + '),
-                      bad: course.slots.isEmpty,
-                    ),
-                    line(Icons.place_outlined, 'Venue', course.venue),
-                    line(Icons.person_outline, 'Faculty', course.faculty),
+                      Text(
+                        [c.code, ?c.type].join(' · '),
+                        style: text.bodySmall,
+                      ),
+                      if (details.isNotEmpty)
+                        Text(details.join(' · '), style: text.bodySmall),
+                      for (final m in missing)
+                        Text(m, style: text.labelMedium!.copyWith(color: bad)),
+                    ],
+                  ),
+                ),
+                PopupMenuButton<String>(
+                  icon: const AppIcon(AppIcons.more),
+                  onSelected: (v) => v == 'edit' ? onTap() : onDelete(),
+                  itemBuilder: (_) => const [
+                    PopupMenuItem(value: 'edit', child: Text('Edit')),
+                    PopupMenuItem(value: 'delete', child: Text('Delete')),
                   ],
                 ),
-              ),
-              PopupMenuButton<String>(
-                onSelected: (v) => v == 'edit' ? onTap() : onDelete(),
-                itemBuilder: (_) => const [
-                  PopupMenuItem(value: 'edit', child: Text('Edit')),
-                  PopupMenuItem(value: 'delete', child: Text('Delete')),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
@@ -449,32 +495,36 @@ class _WeeklyTab extends StatelessWidget {
   const _WeeklyTab({
     required this.sessions,
     required this.courses,
+    required this.colors,
     required this.onEdit,
+    required this.onAdd,
   });
   final List<ParsedSession> sessions;
   final List<ParsedCourse> courses;
+  final Map<String, Color> colors;
   final void Function(int index) onEdit;
+  final VoidCallback onAdd;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
     final titles = {for (final c in courses) c.code: c.title};
     return ListView(
-      // Extra bottom padding so the FAB never covers the last row.
-      padding: const EdgeInsets.fromLTRB(12, 12, 12, 88),
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 12),
       children: [
         for (var day = 1; day <= 7; day++) ...[
           Padding(
-            padding: const EdgeInsets.only(top: 8, bottom: 4, left: 4),
-            child: Text(
-              weekdayName(day),
-              style: theme.textTheme.titleSmall?.copyWith(
-                color: theme.colorScheme.primary,
-              ),
-            ),
+            padding: const EdgeInsets.only(top: 10, bottom: 8),
+            child: Text(weekdayName(day), style: text.titleSmall),
           ),
           ..._dayRows(context, day, titles),
         ],
+        const SizedBox(height: 8),
+        OutlinedButton.icon(
+          onPressed: onAdd,
+          icon: const AppIcon(AppIcons.plus),
+          label: const Text('Add class'),
+        ),
       ],
     );
   }
@@ -488,45 +538,35 @@ class _WeeklyTab extends StatelessWidget {
       sessions.where((s) => s.weekday == day).toList(),
     );
     if (merged.isEmpty) {
-      return [
-        Padding(
-          padding: const EdgeInsets.only(left: 4, bottom: 4),
-          child: Text(
-            'No classes',
-            style: Theme.of(context).textTheme.bodySmall,
-          ),
-        ),
-      ];
+      return [Text('No classes', style: Theme.of(context).textTheme.bodySmall)];
     }
     return [
       for (final m in merged)
-        Card(
-          child: ListTile(
-            title: Text('${_range(m)} · ${m.courseCode} ${kindLabel(m.kind)}'),
-            subtitle: Text(
-              [
-                if (titles[m.courseCode] != null) titles[m.courseCode]!,
-                if (m.venue.isNotEmpty) m.venue,
-                if (m.slot.isNotEmpty) m.slot,
-              ].join(' · '),
-            ),
-            // A merged row stands for several grid cells; editing it edits the
-            // FIRST underlying session (found by day + start + course + kind).
-            onTap: () {
-              final i = sessions.indexWhere(
-                (s) =>
-                    s.weekday == m.weekday &&
-                    s.startMin == m.startMin &&
-                    s.courseCode == m.courseCode &&
-                    s.kind == m.kind,
-              );
-              if (i >= 0) onEdit(i);
-            },
-          ),
+        AppRow(
+          stripe: colors[m.courseCode] ?? Accents.yellow,
+          title: titles[m.courseCode] ?? m.courseCode,
+          subtitle: [
+            _range(m),
+            '${m.courseCode} ${kindLabel(m.kind)}',
+            if (m.venue.isNotEmpty) m.venue,
+            if (m.slot.isNotEmpty) m.slot,
+          ].join(' · '),
+          // A merged row stands for several grid cells; editing it edits the
+          // FIRST underlying session (found by day + start + course + kind).
+          onTap: () {
+            final i = sessions.indexWhere(
+              (s) =>
+                  s.weekday == m.weekday &&
+                  s.startMin == m.startMin &&
+                  s.courseCode == m.courseCode &&
+                  s.kind == m.kind,
+            );
+            if (i >= 0) onEdit(i);
+          },
         ),
     ];
   }
 
   String _range(ParsedSession s) =>
-      '${formatMinutes(s.startMin)}–${formatMinutes(s.endMin)}';
+      '${formatMinutes(s.startMin)} to ${formatMinutes(s.endMin)}';
 }

@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/inbox/ui/inbox_controller.dart';
+import 'widgets/app_bottom_bar.dart';
+import 'widgets/app_icon.dart';
 
 /// Bottom navigation around the Home / Subjects / Calendar / Inbox branches.
 class AppShell extends ConsumerWidget {
@@ -14,42 +16,18 @@ class AppShell extends ConsumerWidget {
     final inbox = ref.watch(inboxBadgeProvider);
     return Scaffold(
       body: navigationShell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: navigationShell.currentIndex,
+      bottomNavigationBar: AppBottomBar(
+        selected: navigationShell.currentIndex,
         // Tapping the current tab again returns to that branch's root.
-        onDestinationSelected: (i) => navigationShell.goBranch(
+        onSelected: (i) => navigationShell.goBranch(
           i,
           initialLocation: i == navigationShell.currentIndex,
         ),
-        destinations: [
-          const NavigationDestination(
-            icon: Icon(Icons.home_outlined),
-            selectedIcon: Icon(Icons.home),
-            label: 'Home',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.collections_bookmark_outlined),
-            selectedIcon: Icon(Icons.collections_bookmark),
-            label: 'Subjects',
-          ),
-          const NavigationDestination(
-            icon: Icon(Icons.calendar_month_outlined),
-            selectedIcon: Icon(Icons.calendar_month),
-            label: 'Calendar',
-          ),
-          NavigationDestination(
-            icon: Badge(
-              isLabelVisible: inbox > 0,
-              label: Text('$inbox'),
-              child: const Icon(Icons.inbox_outlined),
-            ),
-            selectedIcon: Badge(
-              isLabelVisible: inbox > 0,
-              label: Text('$inbox'),
-              child: const Icon(Icons.inbox),
-            ),
-            label: 'Inbox',
-          ),
+        items: [
+          (icon: AppIcons.home, label: 'Home', badge: 0),
+          (icon: AppIcons.folder, label: 'Subjects', badge: 0),
+          (icon: AppIcons.calendar, label: 'Calendar', badge: 0),
+          (icon: AppIcons.inbox, label: 'Inbox', badge: inbox),
         ],
       ),
     );

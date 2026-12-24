@@ -48,7 +48,7 @@ Future<void> afterUserMove(
             'They were taken within 20 minutes. They go to $label.',
           ),
           actions: [
-            TextButton(
+            OutlinedButton(
               onPressed: () => Navigator.pop(ctx, false),
               child: const Text('Not now'),
             ),

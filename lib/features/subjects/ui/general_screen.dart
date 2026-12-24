@@ -1,6 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/widgets/app_loading.dart';
+import '../../../app/widgets/app_cards.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_header.dart';
 import '../domain/important_grouping.dart';
 import '../subjects_providers.dart';
 import 'important_groups_view.dart';
@@ -13,20 +18,27 @@ class GeneralScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final general = ref.watch(generalItemsProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('General')),
+      appBar: const AppHeader(
+        title: 'General',
+        subtitle: 'Shared by several subjects',
+      ),
       body: general.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) =>
-            const Center(child: Text('Could not load this. Please reopen.')),
+        loading: () => const AppLoading(),
+        error: (e, _) => const EmptyPage(
+          EmptyState.error(
+            title: 'Could not load this',
+            body: 'Please reopen.',
+          ),
+        ),
         data: (list) => list.isEmpty
-            ? const Center(
-                child: Padding(
-                  padding: EdgeInsets.all(32),
-                  child: Text(
-                    'Nothing here. Photos that mention several of your '
-                    'subjects, like an exam schedule, show up here.',
-                    textAlign: TextAlign.center,
-                  ),
+            ? const EmptyPage(
+                EmptyState(
+                  icon: AppIcons.image,
+                  color: Accents.sky,
+                  title: 'Nothing here',
+                  body:
+                      'Photos that mention several of your subjects, like an '
+                      'exam schedule, show up here.',
                 ),
               )
             : ImportantGroupsView(

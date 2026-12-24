@@ -3,6 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/app_info.dart';
+import '../../../app/theme.dart';
+import '../../../app/widgets/app_header.dart';
+import '../../../app/widgets/app_icon.dart';
+import '../../../app/widgets/dashed_border.dart';
 import '../../feedback/report_problem.dart';
 import 'review_controller.dart';
 
@@ -65,37 +70,45 @@ class _PasteScreenState extends ConsumerState<PasteScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
+    final text = Theme.of(context).textTheme;
+    final c = AppColors.of(context);
+    final mute = text.bodyMedium!.copyWith(color: c.mute, height: 1.45);
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Import timetable'),
+      appBar: AppHeader(
+        title: kAppName,
         actions: [
           // Settings cannot be reached before a timetable is saved, and a
           // failing paste is the problem we most need to hear about.
-          IconButton(
+          RoundIconButton(
             tooltip: 'Report a problem',
-            icon: const Icon(Icons.feedback_outlined),
+            icon: AppIcons.warning,
             onPressed: () =>
                 showReportProblem(context, ref, where: 'Import timetable'),
           ),
         ],
       ),
       // SafeArea keeps content clear of system bars; the Scaffold already
-      // resizes for the keyboard.
+      // resizes for the keyboard, and the list scrolls what no longer fits.
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Text('1. Open VTOP → Academics → Time Table'),
-              const SizedBox(height: 4),
-              Text('2. Select all (long-press → Select all) and copy'),
-              const SizedBox(height: 4),
-              Text('3. Paste below'),
-              const SizedBox(height: 12),
-              // Expanded + expands:true makes the field fill the free space.
-              Expanded(
+        child: ListView(
+          clipBehavior: Clip.none, // keeps the shadow above the first bar
+          padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
+          children: [
+            const _Bars(),
+            const SizedBox(height: 22),
+            Text('Paste your\ntimetable once', style: text.displaySmall),
+            const SizedBox(height: 10),
+            Text(
+              'Open VTOP, go to Academics, Time Table, select the whole page '
+              'and copy it. $kAppName sorts your photos using your class times.',
+              style: mute,
+            ),
+            const SizedBox(height: 16),
+            CustomPaint(
+              foregroundPainter: DashedBorder(c.line, radius: 22),
+              child: SizedBox(
+                height: 170,
+                // expands:true makes the field fill the box.
                 child: TextField(
                   controller: _text,
                   expands: true,
@@ -104,42 +117,115 @@ class _PasteScreenState extends ConsumerState<PasteScreen> {
                   textAlignVertical: TextAlignVertical.top,
                   keyboardType: TextInputType.multiline,
                   decoration: InputDecoration(
-                    hintText: 'Paste the Time Table page text here',
-                    border: const OutlineInputBorder(),
-                    errorText: _error,
-                    errorMaxLines: 4,
+                    hintText: 'Paste the copied VTOP text here',
+                    fillColor: c.card,
+                    contentPadding: const EdgeInsets.all(16),
+                    border: _box,
+                    enabledBorder: _box,
+                    focusedBorder: _box,
                   ),
                   onChanged: (_) {
                     if (_error != null) setState(() => _error = null);
                   },
                 ),
               ),
-              const SizedBox(height: 8),
-              Text(
-                'We never ask for your VTOP password.',
-                style: theme.textTheme.bodySmall,
+            ),
+            if (_error != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  _error!,
+                  style: text.labelMedium!.copyWith(color: c.bad),
+                ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  OutlinedButton.icon(
+            const SizedBox(height: 12),
+            Row(
+              spacing: 8,
+              children: [
+                Expanded(
+                  child: OutlinedButton(
                     onPressed: _pasteFromClipboard,
-                    icon: const Icon(Icons.content_paste),
-                    label: const Text('Paste from clipboard'),
+                    child: const Text('Paste'),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: _read,
-                      child: const Text('Read timetable'),
+                ),
+                Expanded(
+                  child: FilledButton(
+                    style: FilledButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
                     ),
+                    onPressed: _read,
+                    child: const Text('Read timetable'),
                   ),
-                ],
-              ),
-            ],
-          ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 8,
+              children: [
+                AppIcon(AppIcons.lock, size: 18, color: c.mute),
+                Flexible(
+                  child: Text(
+                    'We never ask for your VTOP password.',
+                    style: text.bodySmall,
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
   }
+}
+
+const _box = OutlineInputBorder(
+  borderRadius: BorderRadius.all(Radius.circular(22)),
+  borderSide: BorderSide.none,
+);
+
+/// Decoration: five coloured bars lying over each other.
+class _Bars extends StatelessWidget {
+  const _Bars();
+
+  // Distance from the left, right and top edge, and the colour.
+  static const _bars = [
+    (0.0, 56.0, 0.0, Accents.sky),
+    (14.0, 42.0, 18.0, Accents.lilac),
+    (28.0, 28.0, 36.0, Accents.mint),
+    (42.0, 14.0, 54.0, Accents.coral),
+    (56.0, 0.0, 72.0, Accents.yellow),
+  ];
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      height: 118,
+      child: Stack(
+        children: [
+          for (final (left, right, top, color) in _bars)
+            Positioned(
+              left: left,
+              right: right,
+              top: top,
+              height: 46,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(20),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x33000000),
+                      offset: Offset(0, -6),
+                      blurRadius: 14,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    ),
+  );
 }

@@ -1,25 +1,27 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/theme.dart';
 import '../domain/calendar_day.dart';
 
-/// Background colour of a day, taken from the theme so dark mode works.
-Color dayKindColor(ColorScheme s, DayKind k) => switch (k) {
-  DayKind.instructional => s.surface,
-  DayKind.holiday => s.tertiaryContainer,
-  DayKind.noInstruction => s.secondaryContainer,
-  DayKind.exam => s.errorContainer,
-  DayKind.weekend => s.surfaceContainerHighest,
+/// Background colour of a day.
+Color dayKindColor(AppColors c, DayKind k) => switch (k) {
+  DayKind.instructional => c.card,
+  DayKind.holiday => Accents.lilac,
+  DayKind.noInstruction => Accents.sky,
+  DayKind.exam => Accents.coral,
+  DayKind.weekend => c.soft,
+};
+
+/// Text colour on [dayKindColor].
+Color onDayKindColor(AppColors c, DayKind k) => switch (k) {
+  DayKind.instructional || DayKind.weekend => c.ink,
+  _ => Accents.ink,
 };
 
 String dayKindName(DayKind k) => switch (k) {
-  DayKind.instructional => 'Instructional',
+  DayKind.instructional => 'Class day',
   DayKind.holiday => 'Holiday',
-  DayKind.noInstruction => 'No instruction',
+  DayKind.noInstruction => 'No classes',
   DayKind.exam => 'Exam',
   DayKind.weekend => 'Weekend',
 };
-
-const monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June', //
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
