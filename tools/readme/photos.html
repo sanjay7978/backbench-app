@@ -1,0 +1,39 @@
+<!doctype html><meta charset="utf-8">
+<!-- Drawn stand-ins for gallery photos, used only for the README pictures.
+     Four per row, 640 x 480 each; build.sh turns this into photos.jpg. -->
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:2560px;display:grid;grid-template-columns:repeat(4,640px);grid-auto-rows:480px;font-family:Figtree,Helvetica}
+.p{position:relative;overflow:hidden;background:#cfc8bb}
+.wb{position:absolute;inset:44px 38px 70px;background:linear-gradient(115deg,#fdfdfb,#eceeed);border:10px solid #a9adb0;border-radius:6px;padding:20px 30px;font:30px/1.38 "Bradley Hand","Noteworthy",cursive;color:#1d3a8a;box-shadow:0 10px 24px #0005;transform:perspective(1100px) rotateY(var(--ry,-7deg)) rotate(var(--r,0deg))}
+.wb b,.bb b{font-size:40px;display:block;color:#b3261e}
+.bb{position:absolute;inset:26px 22px 60px;background:radial-gradient(#2f4a41,#1f342d);border:14px solid #7a5434;padding:18px 32px;font:30px/1.4 Chalkduster,"Bradley Hand",cursive;color:#f3f1e4;transform:perspective(1200px) rotateY(var(--ry,6deg))}
+.bb b{color:#ffe08a;font-size:36px}
+.room{background:linear-gradient(#22242b,#33353e 78%,#191a1f)}
+.sl{position:absolute;inset:36px 62px 110px;background:#fbfbff;padding:26px 34px;color:#1c2333;font-size:25px;line-height:1.5;box-shadow:0 0 90px #bcd2ff66;transform:perspective(1100px) rotateY(var(--ry,8deg))}
+.sl b{display:block;font-size:36px;color:#1d4ea8;border-bottom:4px solid #f0a23a;margin-bottom:12px}
+.heads{position:absolute;left:0;right:0;bottom:-46px;height:130px}
+.heads i{position:absolute;bottom:0;width:112px;height:126px;border-radius:56px 56px 20px 20px;background:#0b0c0f}
+.nb{background:#8a6a4c}.pg{position:absolute;inset:22px 70px -30px;background:repeating-linear-gradient(#fffdf4 0 41px,#b9cfe4 41px 43px);padding:6px 30px 0 70px;font:29px/43px "Bradley Hand",cursive;color:#23305e;transform:rotate(-2.5deg);box-shadow:0 8px 24px #0006}
+.pg:before{content:"";position:absolute;left:50px;top:0;bottom:0;width:2px;background:#e58a8a}
+.doc{background:#fff;padding:34px 44px;color:#22252d;font-size:25px;line-height:1.55}.doc b{font-size:34px;display:block;margin-bottom:10px}
+.ch{background:#e9e1d6;padding:36px 34px;font-size:27px;line-height:1.4}.ch div{background:#fff;border-radius:18px;padding:16px 22px;margin-bottom:16px;max-width:500px}.ch .me{background:#d6f5c8;margin-left:auto}
+sup{font-size:.62em;line-height:0}
+svg{position:absolute;inset:0;width:100%;height:100%}
+</style>
+<div class="p room"><div class="sl"><b>8051 Timers</b>TMOD selects mode 0 to 3<br>TH0, TL0 hold the 16-bit count<br>Overflow sets TF0<br>Delay = (65536 − N) × 1.085 µs</div><div class="heads"><i style="left:60px"></i><i style="left:250px;bottom:-22px"></i><i style="left:470px"></i></div></div>
+<div class="p"><div class="wb" style="--ry:9deg"><b>I²C bus</b>SDA + SCL, open drain<br>START → addr (7) → R/W → ACK<br>master drives the clock<br>pull-up ≈ 4.7 kΩ</div></div>
+<div class="p"><div class="wb"><b>Agile vs Waterfall</b>Waterfall: req → design → code → test<br>Agile: sprints, backlog, review<br>user story: As a … I want …<br>velocity = points / sprint</div></div>
+<div class="p"><div class="wb" style="--ry:5deg"><b>RSA key generation</b>choose primes p, q &nbsp; n = p·q<br>φ(n) = (p−1)(q−1)<br>gcd(e, φ(n)) = 1<br>d = e<sup>−1</sup> mod φ(n)</div></div>
+<div class="p"><div class="bb"><b>Diffie–Hellman</b>public: p, g<br>A = g<sup>a</sup> mod p &nbsp; B = g<sup>b</sup> mod p<br>K = B<sup>a</sup> = A<sup>b</sup> mod p<br>man in the middle!</div></div>
+<div class="p room"><div class="sl" style="--ry:-7deg"><b>AES round</b>1. SubBytes<br>2. ShiftRows<br>3. MixColumns<br>4. AddRoundKey</div><div class="heads"><i style="left:150px"></i><i style="left:400px;bottom:-16px"></i></div></div>
+<div class="p nb"><div class="pg">Block cipher modes<br>ECB: same block, same output<br>CBC: XOR with previous<br>CTR: counter, parallel<br>→ never reuse the IV<br>padding: PKCS#7</div></div>
+<div class="p"><div class="bb" style="--ry:-6deg"><b>SHA-256</b>512-bit blocks, 64 rounds<br>pad with 1 0…0 length<br>collision ≈ 2<sup>128</sup><br>HMAC(k, m)</div></div>
+<div class="p doc"><b>Quiz 1: Cryptography</b>Date: 17 December, 10:00<br>Portion: Modules 1 and 2<br>RSA, Diffie–Hellman, AES<br>Ten questions, 20 marks<br><br>Bring your calculator.</div>
+<div class="p doc"><b>Important for CAT-1</b>1. RSA worked example<br>2. AES round, all four steps<br>3. Diffie–Hellman and the attack on it<br>4. CBC and CTR compared<br>5. Hash properties</div>
+<div class="p nb"><div class="pg" style="transform:rotate(2deg)">Risk = probability × impact<br>test plan → cases → report<br>black box / white box<br>coupling low, cohesion high<br>ask about UML!</div></div>
+<div class="p" style="background:#f3b98a"><svg viewBox="0 0 640 480"><circle cx="320" cy="250" r="190" fill="#fffaf2"/><circle cx="320" cy="250" r="150" fill="#f4e6cf"/><path d="M190 235q130-120 260 0q-20 110-130 110T190 235" fill="#e9a63b"/><circle cx="270" cy="235" r="22" fill="#c5452f"/><circle cx="350" cy="215" r="18" fill="#c5452f"/><circle cx="370" cy="275" r="24" fill="#5e9c4a"/><circle cx="295" cy="295" r="16" fill="#5e9c4a"/></svg></div>
+<div class="p" style="background:#8fb8d8"><svg viewBox="0 0 640 480"><circle cx="500" cy="100" r="46" fill="#ffe9a6"/><path d="M0 340L170 160l120 130 110-100 240 200v90H0z" fill="#58758f"/><path d="M0 400q320-90 640 0v80H0z" fill="#3d6b4c"/></svg></div>
+<div class="p" style="background:#e8ddd0"><svg viewBox="0 0 640 480"><path d="M210 480V230l-14-110 74 56h100l74-56-14 110v250z" fill="#4b4540"/><circle cx="278" cy="250" r="17" fill="#ffd54a"/><circle cx="362" cy="250" r="17" fill="#ffd54a"/><circle cx="278" cy="250" r="7"/><circle cx="362" cy="250" r="7"/><path d="M308 288h24l-12 14z" fill="#e8a0a0"/><path d="M190 285l70 10M190 315l70-4M450 285l-70 10M450 315l-70-4" stroke="#cfc7bd" stroke-width="4"/></svg></div>
+<div class="p ch"><div>bro where are you</div><div class="me">canteen, come fast</div><div>ok 5 min 😂</div></div>
+<div class="p" style="background:#222;color:#fff;text-align:center;font:900 46px/1.1 Impact,sans-serif;padding:34px 20px"><div>ME: ONE MORE EPISODE</div><div style="font-size:150px;margin:26px 0">🦉</div><div>THE 8 AM CLASS:</div></div>

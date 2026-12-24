@@ -1,122 +1,186 @@
-# Backbench
+<h1 align="center">
+  <img src="docs/readme/hero.png" alt="Backbench: finds the board photos buried in your gallery and files each one under the right subject, on your phone.">
+</h1>
 
-**Your VIT timetable, with every class photo and screenshot sorted into the
-right subject automatically, ready for CAT and FAT.**
+<p align="center">
+  <b><a href="https://github.com/sanjay7978/backbench-app/releases/latest/download/Backbench.apk">Download for Android</a></b>
+  &nbsp;·&nbsp; <a href="#how-a-photo-gets-sorted">How it sorts</a>
+  &nbsp;·&nbsp; <a href="#does-it-work">Results</a>
+  &nbsp;·&nbsp; <a href="#run-it-yourself">Run it yourself</a>
+</p>
 
-For VIT Vellore students on Android. A student project, not an official VIT app.
+Students photograph the board instead of taking notes. By exam week, those photos are buried under selfies, memes and forwarded messages, and nobody can find the one that matters.
 
-## Download
+Backbench sorts them. You paste your timetable once. The app then goes through the photos **already in your gallery**, works out which ones are class material and which subject each belongs to, and files them. When it isn't sure, it asks you one question.
 
-### [⬇ Download Backbench for Android](https://github.com/sanjay7978/backbench-app/releases/latest/download/Backbench.apk)
+It is built for students at VIT Vellore, where the two mid-term exams are called CAT-1 and CAT-2 and the final is called FAT. All the sorting happens on the phone, with no account and no photo uploads.
 
-About 110 MB. Needs Android 7 or newer and a 64-bit phone (nearly every phone
-since about 2017). There is no iPhone version.
+<table>
+  <tr>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/home-dark.png"><img src="docs/readme/home-light.png" alt="Home screen: the next class with its room, days left to CAT-1, and today's classes"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/subject-dark.png"><img src="docs/readme/subject-light.png" alt="Subject screen: board photos of one course grouped by lecture, with CAT-1, CAT-2 and FAT views"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/inbox-dark.png"><img src="docs/readme/inbox-light.png" alt="Inbox: cards asking which subject a photo belongs to, with two suggestions each"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/search-dark.png"><img src="docs/readme/search-light.png" alt="Search results for the word mod, found inside board photos"></picture></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Today</b><br>Next class, its room, and what is due.</td>
+    <td valign="top"><b>One subject</b><br>Photos by lecture and exam, exported as one PDF.</td>
+    <td valign="top"><b>Inbox</b><br>Only the photos it isn't sure about.</td>
+    <td valign="top"><b>Search</b><br>Finds words written on the board.</td>
+  </tr>
+</table>
 
-1. Open the link on your phone and download `Backbench.apk`.
-2. Tap the file. Android asks you to allow installs from your browser: allow it.
-3. Play Protect may say it doesn't know the app, because it isn't on the Play
-   Store. Choose **More details → Install anyway** if you trust this page.
-4. Open Backbench. On a computer or phone, open VTOP → Academics → Time Table,
-   select all, copy, and paste it into the app.
-5. Allow access to **all** photos, so it can find your class photos.
+<sub>These are the app's real screens, rendered with made-up photos, teachers and dates.</sub>
 
-**Updating:** the app tells you when there is a new version (from 0.9.3 on).
-Download it and install it over the old one. Your data stays. Don't uninstall first, because that deletes it.
+You can also type a deadline the way you'd say it. `quiz monday module 3` becomes a quiz on the right date, with reminders.
 
-This is an early test version. Something wrong or missing? Use **Report a
-problem** in the app's Settings to message the person who gave you Backbench, or
-[open an issue](https://github.com/sanjay7978/backbench-app/issues), and please
-don't attach photos with other people in them.
+## How a photo gets sorted
 
-## What it does
+The obvious approach is to match a photo's time to the timetable. That fails quickly: people photograph their lunch during class, and a friend's board photo arrives on WhatsApp at midnight.
 
-- **Home:** today's classes, the next class with its room, and coming deadlines.
-- **Sorts your gallery:** class photos and screenshots go to the right subject.
-  Anything it isn't sure about waits in the **Inbox** for one tap.
-- **Subjects:** photos by date and exam, important screenshots, and dates.
-- **Search** the text inside your photos.
-- **Deadlines:** type `quiz monday module 3`, get reminders.
-- **Exam mode:** photos for CAT-1, CAT-2 or FAT, exported as one PDF.
+So no single clue decides. Each one adds to or subtracts from a score, and one step at the end makes the call.
 
-## Your privacy
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/example-dark.png">
+  <img src="docs/readme/example-light.png" alt="Three photos taken at 09:20 on Monday, during Software Engineering. A board about RSA scores 99.9% as study material and is filed under Cryptography, because its words match that syllabus. A board that only says x = 3 scores 94% and is filed under Software Engineering, because the timetable decides. A photo of lunch scores 1% and is left out.">
+</picture>
 
-- Sorting happens on your phone. Your photos and the text in them are never
-  uploaded, and there is no account or login.
-- Backbench never asks for your VTOP password.
-- Photos are never copied, moved or deleted. The app only remembers where each
-  one belongs.
-- It goes online to download the VIT academic calendar and the syllabi of your
-  courses (it sends the course codes), and to ask GitHub for the newest version
-  number. Google's on-device text
-  recognition (ML Kit) may send usage statistics to Google, not your photos.
-- To delete everything it stores: phone Settings → Apps → Backbench → Storage →
-  Clear data.
+<sub>The scores come from the app's own sorting code. The photos, their text and what the image model sees in them are made up for the example.</sub>
 
-## How the sorting works
+### From gallery to folder
 
-Each photo collects evidence instead of passing or failing a chain of rules:
+```mermaid
+flowchart TD
+    G["Gallery photo"] --> T["Time and source<br/>camera, screenshot or WhatsApp?<br/>which class was on?"]
+    G --> S["Scene<br/>TinyCLIP, 29 kinds of picture"]
+    G --> B["Board, if there is one<br/>OpenCV finds and straightens it"]
+    B --> O["Text<br/>ML Kit reads it"]
+    O --> M["Course match<br/>code, title, teacher, room,<br/>syllabus topics with BM25"]
+    T --> F{"Two scores<br/>study material?<br/>which course?"}
+    S --> F
+    M --> F
+    F -->|sure of both| A["Filed under a subject"]
+    F -->|unsure| I["Inbox: one question"]
+    F -->|not class material| X["Left out, can be restored"]
 
-1. When and where it came from, checked against the timetable.
-2. What it shows: a TinyCLIP image model on the phone (board, slide, notes, chat,
-   food, ...).
-3. Boards are found, straightened and cleaned with OpenCV, then read with ML Kit
-   text recognition.
-4. The text is compared with each course: code, title, faculty, room and
-   syllabus topics (BM25).
-5. Two scores, "is it study material?" and "which course?", decide between
-   filing it, asking in the Inbox, and leaving it out.
+    classDef yes fill:#8FE3B0,stroke:#101113,color:#101113
+    classDef ask fill:#FFE24B,stroke:#101113,color:#101113
+    classDef no fill:#C9B6FF,stroke:#101113,color:#101113
+    class A yes
+    class I ask
+    class X no
+```
 
-The full design is in [docs/pipeline.md](docs/pipeline.md) and each step's
-results are in [docs/plans](docs/plans).
+The final step uses fixed limits, all kept in [`pipeline_config.dart`](lib/features/ingestion/pipeline_config.dart):
 
-### Results so far
-
-Measured on a real phone with 410 labelled photos from one person. Only 7 of
-them are current study photos, so read these as a direction, not a promise.
-
-| | Result | Goal |
+| Study material? | Which course? | What happens |
 |---|---|---|
-| Study photos kept | 85.7% | 97% |
-| Auto-filed photos that are study material | 100% | 95% |
-| Auto-filed into the right course | 100% | 97% |
-| Photos that need a manual check | 8.8% | 10% |
+| 85% or more | 80% or more | Filed automatically |
+| 85% or more | less than 80% | Inbox: "Which subject is this?" |
+| 35% to 85% | any | Inbox: "Is this class material?" |
+| under 35% | any | Left out |
 
-## For developers
+A few cases have their own rules. A chat screenshot is never filed without asking, for example, and a page naming three or more of your courses goes to a shared General folder.
 
-Flutter, Riverpod, go_router, drift (SQLite with full-text search), ML Kit, ONNX
-Runtime and OpenCV.
+Three design choices shape the rest:
+
+- **Nothing is lost.** The app never copies, moves or deletes a photo. It only remembers where each one belongs.
+- **Every decision can be explained.** The evidence behind each photo is stored, so the app can answer "Why is this here?"
+- **Your answer is final.** A later scan never overrides a photo you filed yourself. If you move photos from the same weekly class three times, the app changes its rule for that class.
+
+## Does it work?
+
+It looks promising, but the test is still small: 410 labelled photos from one person's gallery, run through the full pipeline on a real phone. Only 7 of them were different study photos from the current semester, so the counts matter more than the percentages.
+
+| Question | Count | Result | Goal |
+|---|---:|---:|---:|
+| Were the study photos kept? | 6 of 7 | 86% | 97% |
+| Were automatically filed photos study material? | 4 of 4 | 100% | 95% |
+| Did they go to the right course? | 4 of 4 | 100% | 97% |
+| How many photos needed a manual check? | 36 of 410 | 8.8% | 10% or less |
+
+- **The one it missed** was a screenshot of notes.
+- **94 of the 410 photos** were older than the semester, so the app never opened them. Of the 316 it did look at, 11.4% needed a check.
+- **Speed:** those 316 photos took about 110 seconds in the [last documented timing](docs/plans/P7.md).
+
+The next real step is more people's photos, not more tuning.
+
+### What the numbers taught me
+
+**A resizing bug looked like a weak model.** The image model kept calling laptop screens whiteboards, though it had passed the same test on my Mac. The app was shrinking photos by sampling only a few pixels, which turned small text into scribbles. Averaging every pixel instead, along with nine new everyday scenes, cut manual checks from 17.3% to 8.8%. ([v23 notes](docs/plans/v23-scene-fix.md))
+
+**A good test score hid a broken update.** The test always started with an empty database, so it never noticed that updating the app skipped re-reading most photos. I only found it by comparing a real Inbox before and after. ([v24 notes](docs/plans/v23-scene-fix.md#v24-updates-now-really-re-read-the-photos))
+
+**The learned model lost, so I didn't ship it.** I trained weights to replace the ones I had set by hand. On weeks it hadn't seen, the best version scored 0.823 AUC against 0.861 for mine. There were too few study photos to learn from. ([Phase 8 notes](docs/plans/P8.md))
+
+**The best-known model wasn't an option.** MobileCLIP's weights are for research use only. TinyCLIP is MIT-licensed, takes 9 MB in the app, and still beat ML Kit's image labels at spotting study photos: 0.900 AUC against 0.823, on 270 photos. ([Phase 6a notes](docs/plans/P6a.md))
+
+## Privacy
+
+- **Photos stay on the phone.** So does the text read from them. There is no login, and the app never asks for a VTOP (student portal) password.
+- **The app goes online for three things:** the academic calendar, the syllabi for your course codes, and the latest version number from GitHub.
+- **ML Kit may send Google usage statistics.** It doesn't send your photos.
+- **To delete everything,** open the phone's Settings → Apps → Backbench → Storage → Clear data. Your gallery isn't touched.
+
+## Install it
+
+You need Android 7 or newer and a 64-bit phone, which covers nearly every phone since about 2017. There is no iPhone version.
+
+1. On your phone, [download `Backbench.apk`](https://github.com/sanjay7978/backbench-app/releases/latest/download/Backbench.apk) (about 110 MB) and open it. Android will ask you to allow installs from your browser.
+2. Play Protect may say it doesn't know the app, because it isn't on the Play Store. If you trust this page, choose **More details → Install anyway**.
+3. In VTOP, open Academics → Time Table, select all, copy, and paste it into Backbench.
+4. Allow access to **all** photos, so it can find the class ones.
+
+The app tells you when there is a new version. Install it over the old one: uninstalling first deletes your data.
+
+This is an early test version. If something breaks, use **Report a problem** in Settings or [open an issue](https://github.com/sanjay7978/backbench-app/issues). Please don't attach photos with other people in them.
+
+## Run it yourself
+
+You need Flutter with Dart 3.14 or newer, the Android SDK, and `cmake` (`brew install cmake` on a Mac).
 
 ```bash
-cp config/backend.example.json config/backend.json   # may stay empty
+git clone https://github.com/sanjay7978/backbench-app.git
+cd backbench-app
+cp config/backend.example.json config/backend.json   # can stay as it is
 flutter pub get
 flutter test
 flutter run --dart-define-from-file=config/backend.json
 ```
 
-You need `cmake` (`brew install cmake`). The first build compiles OpenCV and
-takes several minutes. Don't run two `flutter test` commands at once: they
-overwrite each other's native libraries.
+The first build compiles OpenCV, so it takes several minutes. Run only one `flutter test` at a time in a folder, because two overwrite each other's native libraries.
 
-### Adding syllabi
+### Where to start reading
 
-The app downloads the syllabi of a person's courses from Supabase
-(`supabase/course_syllabi.sql`). To add or change some, put one text file per
-course in a folder, named by course code, and run
-`python3 tools/syllabi/publish.py <folder>`, then again with `--publish`.
+The parsers, scoring and date logic are plain Dart with no Flutter in them, so they can be read and tested without a phone.
 
-### Making a release
+| If you're curious about | Start here |
+|---|---|
+| Turning a pasted web page into a timetable | [`vtop_parser.dart`](lib/features/timetable/parser/vtop_parser.dart) |
+| The two scores and the final decision | [`fusion.dart`](lib/features/ingestion/decide/fusion.dart) |
+| Matching board text to a syllabus | [`course_match.dart`](lib/features/ingestion/decide/course_match.dart) |
+| Finding and straightening a board | [`opencv_board_detector.dart`](lib/features/ingestion/board/opencv_board_detector.dart) |
+| Running TinyCLIP on the phone | [`onnx_scene_classifier.dart`](lib/features/ingestion/scene/onnx_scene_classifier.dart) |
+| Understanding "quiz monday module 3" | [`nl_deadline_parser.dart`](lib/features/deadlines/domain/nl_deadline_parser.dart) |
+| Database upgrades that keep user data | [`migration_test.dart`](test/drift/default/migration_test.dart) |
+| How the results are measured | [`eval.py`](tools/eval.py) |
 
-1. Raise `version:` in `pubspec.yaml`, including the number after the `+`, and
-   `kAppVersion` in `lib/app/app_info.dart`.
-2. Merge to `main`.
-3. Run `tools/release.sh` to build and check the APK, or
-   `tools/release.sh --publish` to also put it on GitHub Releases.
+The app uses Flutter, Riverpod, go_router and drift (SQLite with full-text search). The full sorting design, with the 65 situations it has to handle, is in [docs/pipeline.md](docs/pipeline.md). Notes on each phase, including what didn't work, are in [docs/plans](docs/plans).
 
-The signing key is not in this repo. The script expects it in
-`~/.backbench/release/`.
+## Help out
 
-## Third-party
+The most useful things right now:
 
-The scene model is [TinyCLIP](https://github.com/microsoft/Cream/tree/main/TinyCLIP)
-(MIT, see `assets/models/LICENSE-TinyCLIP.txt`). Other licences are listed in the
-app under Settings → Licences.
+- **Try it on your own gallery** and [report what it got wrong](https://github.com/sanjay7978/backbench-app/issues). Describe the photo instead of attaching it.
+- **Send the syllabus of a course it doesn't know.** [Maintaining Backbench](docs/maintaining.md) explains the format.
+- **Build something that's missing:** sharing a photo to Backbench from another app, a home-screen widget, or ZIP export. Please open an issue first so we can agree on the approach.
+
+If you change the sorting, add a test for the case you fixed, and don't tune a limit to make one photo pass.
+
+## Licence and credits
+
+This repository doesn't have a licence yet, so please ask before reusing the code.
+
+The scene model is [TinyCLIP](https://github.com/microsoft/Cream/tree/main/TinyCLIP) by Microsoft ([MIT](assets/models/LICENSE-TinyCLIP.txt)). The fonts are [Bricolage Grotesque](assets/fonts/OFL-BricolageGrotesque.txt) and [Figtree](assets/fonts/OFL-Figtree.txt) (OFL). Other licences are listed in the app under Settings → Licences.
+
+Backbench is a student project and is not an official VIT app.
