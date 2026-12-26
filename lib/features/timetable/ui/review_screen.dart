@@ -593,14 +593,17 @@ class _CourseCard extends StatelessWidget {
     final bad = AppColors.of(context).bad;
     final c = course;
     final noTitle = _missing(c.title);
+    // Internships and online courses have neither slot nor room.
+    final noClasses = c.slots.isEmpty && _missing(c.venue);
     final details = [
+      if (noClasses) 'No weekly classes',
       if (c.slots.isNotEmpty) c.slots.join(' + '),
       if (!_missing(c.venue)) c.venue!,
       if (!_missing(c.faculty)) c.faculty!,
     ];
     final missing = [
-      if (c.slots.isEmpty) 'Slots missing',
-      if (_missing(c.venue)) 'Venue missing',
+      if (c.slots.isEmpty && !noClasses) 'Slots missing',
+      if (_missing(c.venue) && !noClasses) 'Venue missing',
       if (_missing(c.faculty)) 'Faculty missing',
     ];
     return Card(

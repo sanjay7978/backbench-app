@@ -5,8 +5,10 @@ import '../../../core/result.dart';
 import '../data/timetable_providers.dart';
 import '../data/timetable_repository.dart';
 import '../domain/draft_edits.dart' as edits;
+import '../domain/labels.dart';
 import '../domain/timetable_draft.dart';
 import '../parser/models.dart';
+import '../parser/screenshot_parser.dart';
 import '../parser/vtop_parser.dart';
 
 /// Everything the review screen shows and edits.
@@ -19,7 +21,7 @@ class ReviewState {
   });
   final TimetableDraft draft;
 
-  /// The pasted text; null while editing the saved timetable.
+  /// The pasted text, empty for screenshots; null while editing the saved timetable.
   final String? rawPaste;
   final List<String> warnings;
 
@@ -31,6 +33,13 @@ class ReviewState {
   bool get isEmpty =>
       !isEditing && draft.courses.isEmpty && draft.sessions.isEmpty;
 }
+
+/// "29 June 2026".
+String _date(DateTime d) => '${d.day} ${monthNames[d.month - 1]} ${d.year}';
+
+/// Start dates this close can belong to one semester: attendance begins later
+/// for courses added late.
+const _sameSemester = Duration(days: 60);
 
 /// Not auto-disposed on purpose: the paste screen fills it, then the review
 /// screen (a different route) reads it.
@@ -51,16 +60,41 @@ class ReviewController extends Notifier<ReviewState> {
       debugPrint('Timetable parse failed: $e\n$st');
       return false;
     }
+    return _show(r, raw);
+  }
+
+  /// The same for the words read from screenshots, one list per reading.
+  bool loadFromScreenshots(List<List<OcrWord>> readings) =>
+      _show(parseVtopScreenshots(readings), '');
+
+  bool _show(ParseResult r, String raw) {
     if (r.courses.isEmpty && r.sessions.isEmpty) return false;
-    // An incomplete paste gets what the saved timetable already knows.
-    final saved = ref.read(activeTimetableProvider).value?.parsedCourses;
+    // An incomplete import gets what the saved timetable already knows.
+    final active = ref.read(activeTimetableProvider).value;
+    final draft = edits.fillFromSaved(
+      TimetableDraft.fromParseResult(r),
+      active?.parsedCourses ?? const [],
+    );
+    final current = active?.semester.startDate;
+    final unnamed = draft.courses.where((c) => c.title == unknownTitle).length;
     state = ReviewState(
-      draft: edits.fillFromSaved(
-        TimetableDraft.fromParseResult(r),
-        saved ?? const [],
-      ),
+      draft: draft,
       rawPaste: raw,
-      warnings: r.warnings,
+      warnings: [
+        // Old screenshots are easy to pick, and photos would then be sorted by
+        // last semester's classes.
+        if (current != null &&
+            (r.semesterStart?.isBefore(current.subtract(_sameSemester)) ??
+                false))
+          'This looks like an older semester. It started on '
+              '${_date(r.semesterStart!)}, your current one on '
+              '${_date(current)}.',
+        ...r.warnings,
+        // Only the weekly grid was picked, and it has no names.
+        if (raw.isEmpty && unnamed == draft.courses.length && unnamed > 0)
+          'The weekly grid has no course names. Add them here, or go back and '
+              'pick the course list too.',
+      ],
     );
     return true;
   }
