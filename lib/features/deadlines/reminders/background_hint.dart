@@ -45,6 +45,11 @@ abstract class DeviceInfo {
   /// every brand). We avoid REQUEST_IGNORE_BATTERY_OPTIMIZATIONS: Play
   /// restricts it, and it does not cover vivo's freezer anyway.
   Future<void> openAppSettings();
+
+  /// Deletes everything the app has stored, like "Clear data" in Android's
+  /// settings. On success Android also closes the app, so this normally never
+  /// returns; false means Android refused.
+  Future<bool> deleteAllData();
 }
 
 class ChannelDeviceInfo implements DeviceInfo {
@@ -60,6 +65,10 @@ class ChannelDeviceInfo implements DeviceInfo {
 
   @override
   Future<void> openAppSettings() => _channel.invokeMethod('openAppSettings');
+
+  @override
+  Future<bool> deleteAllData() async =>
+      await _channel.invokeMethod<bool>('deleteAllData') ?? false;
 }
 
 final deviceInfoProvider = Provider<DeviceInfo>((ref) => ChannelDeviceInfo());

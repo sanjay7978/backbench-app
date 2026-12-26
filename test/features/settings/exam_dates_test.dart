@@ -14,18 +14,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../deadlines/reminders/fake_reminder_scheduler.dart';
-
-class _FakeDeviceInfo implements DeviceInfo {
-  _FakeDeviceInfo(this.brand);
-  final String brand;
-  int opened = 0;
-  @override
-  Future<String> manufacturer() async => brand;
-  @override
-  Future<String> describe() async => '$brand Model, Android 16';
-  @override
-  Future<void> openAppSettings() async => opened++;
-}
+import '../deadlines/ui/ui_harness.dart' show FakeDeviceInfo;
 
 void main() {
   late AppDatabase db;
@@ -109,7 +98,7 @@ void main() {
         overrides: [
           dbProvider.overrideWithValue(db),
           reminderSchedulerProvider.overrideWithValue(FakeReminderScheduler()),
-          deviceInfoProvider.overrideWithValue(_FakeDeviceInfo(brand)),
+          deviceInfoProvider.overrideWithValue(FakeDeviceInfo(brand)),
         ],
         child: MaterialApp(home: screen),
       ),

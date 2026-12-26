@@ -212,6 +212,7 @@ void main() {
         };
       }))!;
 
+      rootBundle.clear(); // a text cached by the other theme's run never loads
       final db = AppDatabase(NativeDatabase.memory());
       await tester.runAsync(() => _seed(db));
 
@@ -280,6 +281,13 @@ void main() {
       await tester.enterText(find.byType(TextField).first, 'mod');
       await tester.pump(const Duration(milliseconds: 400));
       await shoot('search');
+
+      // Other screens, to look at a change: SHOTS="/settings,/settings/privacy".
+      for (final path in (Platform.environment['SHOTS'] ?? '').split(',')) {
+        if (path.isEmpty) continue;
+        router.go(path);
+        await shoot(path.substring(1).replaceAll('/', '-'));
+      }
 
       await tester.pumpWidget(const SizedBox());
       container.dispose();

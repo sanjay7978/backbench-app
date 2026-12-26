@@ -16,6 +16,7 @@ import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/scan_controller.dart';
 import '../../updates/update_card.dart';
 import 'appearance_sheet.dart';
+import 'delete_all_data.dart';
 
 String _fmt(DateTime t) {
   final l = t.toLocal();
@@ -115,6 +116,19 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Re-import timetable',
             subtitle: 'Replaces this semester',
             onTap: () => context.push('/import'),
+          ),
+          const SectionTitle('Privacy'),
+          AppRow(
+            icon: AppIcons.lock,
+            title: 'Privacy policy',
+            subtitle: 'What is read, and what goes online',
+            onTap: () => context.push('/settings/privacy'),
+          ),
+          AppRow(
+            icon: AppIcons.trash,
+            title: 'Delete all data',
+            subtitle: 'Start again. Your gallery is not touched',
+            onTap: () => confirmDeleteAllData(context, ref),
           ),
           const SectionTitle('App'),
           AppRow(

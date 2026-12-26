@@ -39,6 +39,10 @@ void main() {
     routes: [
       GoRoute(path: '/', builder: (_, _) => const Text('HOME')),
       GoRoute(path: '/scanning', builder: (_, _) => const Text('SCANNING')),
+      GoRoute(
+        path: '/settings/privacy',
+        builder: (_, _) => const Text('POLICY'),
+      ),
       GoRoute(path: '/consent', builder: (_, _) => const ConsentScreen()),
     ],
   );
@@ -78,6 +82,14 @@ void main() {
     },
     timeout: const Timeout(Duration(seconds: 30)),
   );
+
+  testWidgets('the privacy policy can be read before deciding', (tester) async {
+    final (db, _) = await pump(tester, makeRouter());
+    await tester.tap(find.text('Privacy policy'));
+    await tester.pumpAndSettle();
+    expect(find.text('POLICY'), findsOneWidget);
+    await teardown(tester, db);
+  });
 
   testWidgets('Not now goes home without asking or storing consent', (
     tester,

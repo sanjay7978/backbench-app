@@ -21,6 +21,7 @@ import '../features/deadlines/ui/reminders_screen.dart';
 import '../features/settings/ui/exam_dates_screen.dart';
 import '../features/settings/ui/holidays_screen.dart';
 import '../features/settings/ui/ignored_photos_screen.dart';
+import '../features/settings/ui/privacy_screen.dart';
 import '../features/settings/ui/settings_screen.dart';
 import '../features/timetable/data/timetable_providers.dart';
 import '../features/timetable/ui/paste_screen.dart';
@@ -160,6 +161,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: 'calendar',
             builder: (_, _) => const CalendarUpdatesScreen(),
           ),
+          GoRoute(path: 'privacy', builder: (_, _) => const PrivacyScreen()),
           GoRoute(path: 'exams', builder: (_, _) => const ExamDatesScreen()),
           GoRoute(
             path: 'reminders',
