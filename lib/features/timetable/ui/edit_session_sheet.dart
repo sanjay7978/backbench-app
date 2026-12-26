@@ -5,6 +5,7 @@ import '../../../app/widgets/app_field.dart';
 import '../../../app/widgets/app_sheet.dart';
 import '../../../core/time/ist.dart';
 import '../domain/labels.dart';
+import '../domain/vit_slots.dart' show kindOfCourse;
 import '../parser/models.dart';
 
 /// What the session sheet gives back: a saved session, or a delete request.
@@ -82,14 +83,6 @@ class _EditSessionFormState extends State<_EditSessionForm> {
     });
   }
 
-  /// Rough kind from the course type, used only for brand-new sessions.
-  String _kindFor(ParsedCourse c) {
-    final t = (c.type ?? '').toLowerCase();
-    if (t.contains('lab')) return 'LO';
-    if (t.contains('soft')) return 'SS';
-    return 'TH';
-  }
-
   void _save() {
     if (_end <= _start) {
       setState(() => _error = 'End time must be after the start time');
@@ -105,7 +98,7 @@ class _EditSessionFormState extends State<_EditSessionForm> {
           endMin: _end,
           slot: old?.slot ?? '',
           courseCode: _code,
-          kind: old?.kind ?? _kindFor(c),
+          kind: old?.kind ?? kindOfCourse(c),
           venue: _venue.text.trim(),
           classId: c.classId,
         ),

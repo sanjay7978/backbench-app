@@ -9,12 +9,15 @@ import '../../../app/widgets/app_icon.dart';
 import '../../../app/widgets/app_header.dart';
 import '../../../app/widgets/app_segmented.dart';
 import '../../../app/theme.dart';
+import '../../../core/db/app_database.dart' show ClassSection;
 import '../../../core/result.dart';
 import '../../../core/time/ist.dart' show formatMinutes;
 import '../../ingestion/scan_controller.dart';
 import '../../subjects/subjects_providers.dart' show courseKeyOf;
 import '../../subjects/ui/subject_color.dart';
 import '../data/timetable_providers.dart';
+import '../data/timetable_repository.dart';
+import '../domain/draft_edits.dart' show overlaps;
 import '../domain/labels.dart';
 import '../parser/models.dart';
 import '../parser/session_merge.dart';
@@ -22,9 +25,30 @@ import 'edit_course_sheet.dart';
 import 'edit_session_sheet.dart';
 import 'review_controller.dart';
 
-const _fallbackSemesterName =
-    'Current semester'; // same default as the repository
+const _fallbackSemesterName = TimetableRepository.fallbackName;
 
+/// Opens the saved timetable in the review screen, for editing.
+Future<void> openTimetableEditor(BuildContext context, WidgetRef ref) async {
+  // Straight from the database: the provider can lag behind while the screens
+  // that watch it are covered, and editing old data would undo the last edit.
+  final active = await ref.read(timetableRepositoryProvider).loadActive();
+  if (active == null || !context.mounted) return;
+  ref.read(reviewControllerProvider.notifier).loadSaved(active);
+  context.push('/timetable/edit');
+}
+
+/// "12 photos and 1 deadline"; null when nothing is filed there.
+String? _filedText(({int photos, int deadlines}) filed) {
+  String count(int n, String what) => '$n $what${n == 1 ? '' : 's'}';
+  final parts = [
+    if (filed.photos > 0) count(filed.photos, 'photo'),
+    if (filed.deadlines > 0) count(filed.deadlines, 'deadline'),
+  ];
+  return parts.isEmpty ? null : parts.join(' and ');
+}
+
+/// Checks the timetable before it is saved: after an import, or while editing
+/// the saved one.
 class ReviewScreen extends ConsumerStatefulWidget {
   const ReviewScreen({super.key});
 
@@ -37,6 +61,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     with SingleTickerProviderStateMixin {
   late final _tabs = TabController(length: 2, vsync: this);
   bool _saving = false;
+  bool _leaving = false;
 
   @override
   void dispose() {
@@ -55,35 +80,89 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         active.semester.name == (s.draft.semesterName ?? _fallbackSemesterName);
   }
 
-  Future<void> _save() async {
-    final state = ref.read(reviewControllerProvider);
-    final replacing = _semesterExists(state);
-    if (replacing) {
-      final ok = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: const Text('Replace this semester?'),
-          content: const Text(
-            'The saved timetable for this semester will be replaced with '
-            'what you see here. Your photos stay sorted.',
-          ),
-          actions: [
+  /// What the photos and deadlines of [codes] lose when those courses go;
+  /// null when nothing is filed under them.
+  Future<String?> _lossOf(Iterable<String> codes) async {
+    final saved = ref.read(activeTimetableProvider).value;
+    final ids = [
+      for (final c in saved?.classSections ?? const <ClassSection>[])
+        if (codes.contains(c.courseCode)) c.classId,
+    ];
+    if (ids.isEmpty) return null;
+    final filed = _filedText(
+      await ref.read(timetableRepositoryProvider).filedUnder(ids),
+    );
+    return filed == null
+        ? null
+        : '$filed will no longer have a subject. Nothing is deleted.';
+  }
+
+  /// Asks before an import replaces the saved semester. Null = cancelled.
+  Future<ImportTarget?> _askTarget(ReviewState state) async {
+    final active = ref.read(activeTimetableProvider).value;
+    if (active == null) return ImportTarget.byName;
+    final unnamed = state.draft.semesterName == null;
+    if (!unnamed && !_semesterExists(state)) return ImportTarget.byName;
+
+    final kept = {for (final c in state.draft.courses) c.code};
+    final gone = [
+      for (final c in active.courses)
+        if (!kept.contains(c.code)) c.code,
+    ];
+    final loss = await _lossOf(gone);
+    if (!mounted) return null;
+    final note = gone.isEmpty
+        ? 'Your photos stay sorted.'
+        : '${gone.join(', ')} ${gone.length == 1 ? 'is' : 'are'} not in the '
+              'new timetable. ${loss ?? 'Your photos stay sorted.'}';
+    final name = active.semester.name;
+    return showDialog<ImportTarget>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(
+          unnamed ? 'Which semester is this?' : 'Replace this semester?',
+        ),
+        content: Text(
+          unnamed
+              ? 'The timetable has no semester name. Is it an update of '
+                    '$name, or a new semester?\n\nIf you update: $note'
+              : 'The saved timetable for this semester will be replaced with '
+                    'what you see here. $note',
+        ),
+        actions: [
+          if (unnamed)
             OutlinedButton(
-              onPressed: () => Navigator.pop(ctx, false),
+              onPressed: () => Navigator.pop(ctx, ImportTarget.newSemester),
+              child: const Text('New semester'),
+            )
+          else
+            OutlinedButton(
+              onPressed: () => Navigator.pop(ctx),
               child: const Text('Cancel'),
             ),
-            FilledButton(
-              style: dangerButtonStyle,
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Replace'),
-            ),
-          ],
-        ),
-      );
-      if (ok != true) return;
+          FilledButton(
+            style: unnamed ? null : dangerButtonStyle,
+            onPressed: () => Navigator.pop(ctx, ImportTarget.activeSemester),
+            child: Text(unnamed ? 'Update' : 'Replace'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _save() async {
+    final state = ref.read(reviewControllerProvider);
+    final editing = state.isEditing;
+    var target = ImportTarget.activeSemester;
+    if (!editing) {
+      final answer = await _askTarget(state);
+      if (answer == null || !mounted) return;
+      target = answer;
     }
     setState(() => _saving = true);
-    final result = await ref.read(reviewControllerProvider.notifier).save();
+    final result = await ref
+        .read(reviewControllerProvider.notifier)
+        .save(target: target);
     if (!mounted) return;
     setState(() => _saving = false);
     switch (result) {
@@ -95,7 +174,17 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         // New timetable: re-file the gallery (no-op until consent is given).
         // Not awaited: the scan runs on while Home is shown.
         unawaited(ref.read(scanControllerProvider.notifier).startFull());
-        if (mounted) context.go('/');
+        if (!mounted) return;
+        if (editing) {
+          _snack('Timetable saved');
+          // pop() would ask about unsaved changes: _leaving says it is fine.
+          setState(() => _leaving = true);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) context.pop();
+          });
+        } else {
+          context.go('/');
+        }
       case Err(:final message):
         _snack(message);
     }
@@ -104,20 +193,61 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   Future<void> _editCourse(ParsedCourse c) async {
     final updated = await showEditCourseSheet(
       context,
-      c,
+      course: c,
       onDelete: () => _confirmDeleteCourse(c),
     );
     if (updated != null) {
-      ref.read(reviewControllerProvider.notifier).updateCourse(c.code, updated);
+      ref.read(reviewControllerProvider.notifier).updateCourse(updated);
     }
   }
 
+  Future<void> _addCourse() async {
+    final added = await showEditCourseSheet(
+      context,
+      takenCodes: {
+        for (final c in ref.read(reviewControllerProvider).draft.courses)
+          c.code,
+      },
+    );
+    if (added != null) {
+      ref.read(reviewControllerProvider.notifier).addCourse(added);
+    }
+  }
+
+  Future<void> _confirmDiscard() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Discard your changes?'),
+        content: const Text('Your timetable stays as it was.'),
+        actions: [
+          OutlinedButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep editing'),
+          ),
+          FilledButton(
+            style: dangerButtonStyle,
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    setState(() => _leaving = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.pop();
+    });
+  }
+
   Future<bool> _confirmDeleteCourse(ParsedCourse c) async {
+    final loss = await _lossOf([c.code]);
+    if (!mounted) return false;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('Remove ${c.code}?'),
-        content: const Text('Its weekly classes are removed too.'),
+        content: Text(['Its weekly classes are removed too.', ?loss].join(' ')),
         actions: [
           OutlinedButton(
             onPressed: () => Navigator.pop(ctx, false),
@@ -137,7 +267,9 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     return false; // the list rebuilds from state; never let Dismissible animate-remove
   }
 
-  Future<void> _editSession(int? index, {int weekday = 1}) async {
+  /// Edits one row of the weekly list, which can be several joined periods;
+  /// null adds a class.
+  Future<void> _editBlock(ParsedSession? block) async {
     final state = ref.read(reviewControllerProvider);
     if (state.draft.courses.isEmpty) {
       _snack('Add a course first: the timetable has no courses.');
@@ -146,15 +278,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     final ctrl = ref.read(reviewControllerProvider.notifier);
     final result = await showEditSessionSheet(
       context,
-      session: index == null ? null : state.draft.sessions[index],
+      session: block,
       courses: state.draft.courses,
-      initialWeekday: weekday,
     );
     if (result == null) return;
-    if (result.delete) {
-      ctrl.removeSession(index!);
+    if (block == null) {
+      ctrl.addSession(result.session!);
     } else {
-      ctrl.upsertSession(index, result.session!);
+      ctrl.replaceBlock(block, result.delete ? null : result.session);
     }
   }
 
@@ -176,6 +307,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(reviewControllerProvider);
+    ref.watch(activeTimetableProvider); // kept current for the checks above
 
     if (state.isEmpty) {
       return Scaffold(
@@ -195,12 +327,21 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
     }
 
     final replacing = _semesterExists(state);
-    final n = state.warnings.length;
+    final editing = state.isEditing;
+    final titles = {for (final c in state.draft.courses) c.code: c.title};
+    final warnings = [
+      ...state.warnings,
+      for (final (a, b) in overlaps(state.draft.sessions))
+        '${weekdayName(b.weekday)} ${formatMinutes(b.startMin)}: '
+            '${titles[a.courseCode] ?? a.courseCode} and '
+            '${titles[b.courseCode] ?? b.courseCode} overlap',
+    ];
+    final n = warnings.length;
     const side = EdgeInsets.symmetric(horizontal: 18);
-    return Scaffold(
+    final page = Scaffold(
       appBar: AppHeader(
         title: state.draft.semesterName ?? _fallbackSemesterName,
-        subtitle: 'Check this before saving',
+        subtitle: editing ? 'Edit timetable' : 'Check this before saving',
       ),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -226,7 +367,7 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
                     ),
                     child: Text(
                       '$n thing${n == 1 ? '' : 's'} to fix:\n'
-                      '${state.warnings.join('\n')}',
+                      '${warnings.join('\n')}',
                       style: Theme.of(context).textTheme.labelLarge!
                           .copyWith(color: Accents.ink),
                     ),
@@ -254,13 +395,14 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
                   colors: _colors(state.draft.courses),
                   onEdit: _editCourse,
                   onDelete: _confirmDeleteCourse,
+                  onAdd: _addCourse,
                 ),
                 _WeeklyTab(
                   sessions: state.draft.sessions,
                   courses: state.draft.courses,
                   colors: _colors(state.draft.courses),
-                  onEdit: (i) => _editSession(i),
-                  onAdd: () => _editSession(null),
+                  onEdit: _editBlock,
+                  onAdd: () => _editBlock(null),
                 ),
               ],
             ),
@@ -271,11 +413,30 @@ class _ReviewScreenState extends ConsumerState<ReviewScreen>
         child: Padding(
           padding: const EdgeInsets.fromLTRB(18, 8, 18, 14),
           child: FilledButton(
-            onPressed: _saving ? null : _save,
-            child: Text(replacing ? 'Replace semester' : 'Save timetable'),
+            onPressed:
+                _saving ||
+                    editing &&
+                        (!state.hasChanges || state.draft.courses.isEmpty)
+                ? null
+                : _save,
+            child: Text(
+              editing
+                  ? 'Save changes'
+                  : replacing
+                  ? 'Replace semester'
+                  : 'Save timetable',
+            ),
           ),
         ),
       ),
+    );
+    // Asks before the back button throws edits away.
+    return PopScope(
+      canPop: _leaving || !state.hasChanges,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _confirmDiscard();
+      },
+      child: page,
     );
   }
 }
@@ -355,7 +516,9 @@ class _CoursesTab extends StatelessWidget {
     required this.colors,
     required this.onEdit,
     required this.onDelete,
+    required this.onAdd,
   });
+  final VoidCallback onAdd;
   final List<ParsedCourse> courses;
   final Map<String, Color> colors;
   final void Function(ParsedCourse) onEdit;
@@ -364,19 +527,26 @@ class _CoursesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final sorted = [...courses]..sort((a, b) => a.code.compareTo(b.code));
+    final add = OutlinedButton.icon(
+      onPressed: onAdd,
+      icon: const AppIcon(AppIcons.plus),
+      label: const Text('Add course'),
+    );
     if (sorted.isEmpty) {
-      return const EmptyPage(
+      return EmptyPage(
         EmptyState(
           icon: AppIcons.folder,
           color: Accents.yellow,
-          title: 'No courses found',
+          title: 'No courses yet',
+          action: add,
         ),
       );
     }
     return ListView.builder(
       padding: const EdgeInsets.fromLTRB(18, 12, 18, 12),
-      itemCount: sorted.length,
+      itemCount: sorted.length + 1,
       itemBuilder: (context, i) {
+        if (i == sorted.length) return add;
         final c = sorted[i];
         // Dismissible = swipe to delete. onDelete asks for confirmation.
         return Dismissible(
@@ -502,7 +672,7 @@ class _WeeklyTab extends StatelessWidget {
   final List<ParsedSession> sessions;
   final List<ParsedCourse> courses;
   final Map<String, Color> colors;
-  final void Function(int index) onEdit;
+  final void Function(ParsedSession block) onEdit;
   final VoidCallback onAdd;
 
   @override
@@ -551,18 +721,7 @@ class _WeeklyTab extends StatelessWidget {
             if (m.venue.isNotEmpty) m.venue,
             if (m.slot.isNotEmpty) m.slot,
           ].join(' · '),
-          // A merged row stands for several grid cells; editing it edits the
-          // FIRST underlying session (found by day + start + course + kind).
-          onTap: () {
-            final i = sessions.indexWhere(
-              (s) =>
-                  s.weekday == m.weekday &&
-                  s.startMin == m.startMin &&
-                  s.courseCode == m.courseCode &&
-                  s.kind == m.kind,
-            );
-            if (i >= 0) onEdit(i);
-          },
+          onTap: () => onEdit(m),
         ),
     ];
   }

@@ -24,6 +24,21 @@ class TimetableDraft {
   final List<ParsedCourse> courses;
   final List<ParsedSession> sessions;
 
+  /// Same content (order counts), to tell whether anything was edited.
+  bool sameAs(TimetableDraft o) =>
+      ParseResult(
+        semesterName: semesterName,
+        semesterStart: semesterStart,
+        courses: courses,
+        sessions: sessions,
+      ) ==
+      ParseResult(
+        semesterName: o.semesterName,
+        semesterStart: o.semesterStart,
+        courses: o.courses,
+        sessions: o.sessions,
+      );
+
   TimetableDraft copyWith({
     String? semesterName,
     DateTime? semesterStart,
