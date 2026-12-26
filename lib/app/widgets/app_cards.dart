@@ -36,6 +36,7 @@ class AppRow extends StatelessWidget {
     this.titleStyle,
     this.subtitle,
     this.trailing,
+    this.footer,
     this.onTap,
     this.color,
     this.margin = const EdgeInsets.only(bottom: 8),
@@ -60,6 +61,9 @@ class AppRow extends StatelessWidget {
 
   /// Default: a chevron when [onTap] is set.
   final Widget? trailing;
+
+  /// Along the bottom edge of the card, e.g. a progress line.
+  final Widget? footer;
   final VoidCallback? onTap;
 
   @override
@@ -75,40 +79,49 @@ class AppRow extends StatelessWidget {
       clipBehavior: Clip.antiAlias, // keeps the tap ripple inside
       child: InkWell(
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 44),
-          padding: padding,
-          // IntrinsicHeight lets the stripe stretch to the text's height.
-          child: IntrinsicHeight(
-            child: Row(
-              spacing: 12,
-              children: [
-                if (icon != null) AppIcon(icon!, color: ink),
-                if (stripe != null)
-                  Container(
-                    width: 6,
-                    height: double.infinity,
-                    decoration: BoxDecoration(
-                      color: stripe,
-                      borderRadius: BorderRadius.circular(3),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              constraints: const BoxConstraints(minHeight: 44),
+              padding: padding,
+              // IntrinsicHeight lets the stripe stretch to the text's height.
+              child: IntrinsicHeight(
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    if (icon != null) AppIcon(icon!, color: ink),
+                    if (stripe != null)
+                      Container(
+                        width: 6,
+                        height: double.infinity,
+                        decoration: BoxDecoration(
+                          color: stripe,
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                      ),
+                    ?leading,
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            style: text.titleSmall!.merge(titleStyle),
+                          ),
+                          if (subtitle != null)
+                            Text(subtitle!, style: text.bodySmall),
+                        ],
+                      ),
                     ),
-                  ),
-                ?leading,
-                Expanded(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(title, style: text.titleSmall!.merge(titleStyle)),
-                      if (subtitle != null)
-                        Text(subtitle!, style: text.bodySmall),
-                    ],
-                  ),
+                    ?end,
+                  ],
                 ),
-                ?end,
-              ],
+              ),
             ),
-          ),
+            ?footer,
+          ],
         ),
       ),
     );

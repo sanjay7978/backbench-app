@@ -17,14 +17,14 @@ import '../../deadlines/ui/quick_add_sheet.dart';
 import '../../timetable/domain/schedule.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/ui/timetable_view_providers.dart';
-import '../../ingestion/scan_controller.dart';
 import '../../settings/data/settings_providers.dart';
 import '../../subjects/domain/exam_portion.dart';
 import '../../subjects/domain/view_items.dart';
 import '../../subjects/subjects_providers.dart';
 import '../../updates/update_card.dart';
 import 'gallery_status_card.dart';
-import 'session_tile.dart';
+import 'session_tile.dart' show openVenueInMaps;
+import 'week_section.dart';
 
 class HomeScreen extends ConsumerWidget {
   const HomeScreen({super.key});
@@ -82,8 +82,6 @@ class _HomeBody extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final cancelledToday = ref.watch(cancelledTodayProvider).value ?? const {};
-    final changes = ref.read(scheduleChangesRepositoryProvider);
-    final scan = ref.read(scanControllerProvider.notifier);
     final days = ref.watch(dayResolverProvider);
     final todayInfo = days.infoOn(now);
     final next = schedule.nextSlot(
@@ -92,10 +90,7 @@ class _HomeBody extends ConsumerWidget {
       // Holidays, exam days and weekends have no classes.
       isInstructional: (d) => days.kindOn(d) == DayKind.instructional,
     );
-    final today = todayInfo.kind == DayKind.instructional
-        ? schedule.todaySlots(now)
-        : const <ClassSlot>[];
-    // The next class today (if any) gets an outline in the Today list.
+    // The next class today (if any) gets the "Next" tag in the list below.
     final nextToday = (next != null && next.daysAhead == 0) ? next.slot : null;
 
     final dayOff = todayInfo.kind != DayKind.instructional;
@@ -110,29 +105,7 @@ class _HomeBody extends ConsumerWidget {
         else
           _NextClassCard(next: next, now: now),
         _ExamBanner(today: DateTime(now.year, now.month, now.day)),
-        if (!dayOff) const SectionTitle('Today'),
-        if (!dayOff && today.isEmpty)
-          const AppRow(title: 'No classes today. Enjoy the free day!'),
-        for (final slot in today)
-          SessionTile(
-            slot: slot,
-            status: schedule.status(slot, now),
-            isNext: identical(slot, nextToday),
-            cancelled: cancelledToday.contains(slot.classId),
-            // R-D2.6: photos at that time are no longer matched to it.
-            onCancel: slot.classId == null
-                ? null
-                : () async {
-                    await changes.cancel(now, slot.classId!);
-                    await scan.rescanSoon();
-                  },
-            onUndoCancel: slot.classId == null
-                ? null
-                : () async {
-                    await changes.undoCancel(now, slot.classId!);
-                    await scan.rescanSoon();
-                  },
-          ),
+        WeekSection(schedule: schedule, now: now, nextToday: nextToday),
         const _ComingUp(),
         const SizedBox(height: 72), // keeps the last card clear of the FAB
       ],

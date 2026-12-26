@@ -5,12 +5,13 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/theme.dart';
 import '../../../app/widgets/app_cards.dart';
 import '../../../app/widgets/app_icon.dart';
-import '../../../core/time/ist.dart' show formatMinutes;
+import '../../../core/time/ist.dart' show formatMinutes, minutesOfDay;
 import '../../subjects/subjects_providers.dart' show courseKeyOf;
 import '../../subjects/ui/subject_color.dart';
 import '../../timetable/domain/labels.dart';
 import '../../timetable/domain/schedule.dart';
 import '../../timetable/domain/venue.dart';
+import '../../timetable/domain/week.dart' show slotProgress;
 
 /// Opens Google Maps for the venue's block. Shows a SnackBar if it fails.
 Future<void> openVenueInMaps(BuildContext context, String venue) async {
@@ -29,21 +30,27 @@ Future<void> openVenueInMaps(BuildContext context, String venue) async {
   }
 }
 
-/// One class of today: time, subject, room and whether it is done, on now,
-/// next, later or cancelled. The menu (also on long-press) opens Maps and
+/// One class: time, subject and room. For today also whether it is done, on
+/// now, next, later or cancelled. The menu (also on long-press) opens Maps and
 /// marks the class as cancelled.
 class SessionTile extends ConsumerStatefulWidget {
   const SessionTile({
     super.key,
     required this.slot,
-    required this.status,
+    this.status,
+    this.now,
     this.isNext = false,
     this.cancelled = false,
     this.onCancel,
     this.onUndoCancel,
   });
   final ClassSlot slot;
-  final SlotStatus status;
+
+  /// Null for a class of another day.
+  final SlotStatus? status;
+
+  /// The time now, for the progress of the class that is on.
+  final DateTime? now;
   final bool isNext;
 
   /// R-D2.6: marked "Cancelled today" (shown struck through).
@@ -87,10 +94,26 @@ class _SessionTileState extends ConsumerState<SessionTile> {
               textColor: Accents.onMint,
             ),
             SlotStatus.upcoming => const AppTag('Later'),
+            null => null,
           };
 
+    final color = ref.watch(subjectColorProvider(courseKeyOf(slot.courseCode)));
+    final now = widget.now;
+    final minute = now == null || cancelled || widget.status != SlotStatus.now
+        ? null
+        : minutesOfDay(now);
+
     final row = AppRow(
-      stripe: ref.watch(subjectColorProvider(courseKeyOf(slot.courseCode))),
+      stripe: color,
+      footer: minute == null
+          ? null
+          : LinearProgressIndicator(
+              value: slotProgress(slot, minute),
+              minHeight: 5,
+              color: color,
+              backgroundColor: AppColors.of(context).soft,
+              semanticsLabel: 'Class progress',
+            ),
       padding: EdgeInsets.fromLTRB(12, 11, hasMenu ? 0 : 12, 11),
       title: slot.title,
       titleStyle: cancelled
@@ -99,10 +122,11 @@ class _SessionTileState extends ConsumerState<SessionTile> {
       subtitle: [
         ?slot.venue,
         cancelled ? 'cancelled today' : kindLabel(slot.kind),
+        if (minute != null) '${slot.endMin - minute} min left',
       ].join(cancelled ? ', ' : ' · '),
       trailing: Row(
         children: [
-          tag,
+          ?tag,
           if (hasMenu)
             // The row is lower than a 48 px button; let the button overlap
             // the row's padding instead of making every row taller.

@@ -26,6 +26,7 @@ import '../features/settings/ui/settings_screen.dart';
 import '../features/timetable/data/timetable_providers.dart';
 import '../features/timetable/ui/paste_screen.dart';
 import '../features/timetable/ui/review_screen.dart';
+import '../features/timetable/ui/timetable_screen.dart';
 import 'app_shell.dart';
 
 final _rootKey = GlobalKey<NavigatorState>();
@@ -127,6 +128,11 @@ final routerProvider = Provider<GoRouter>((ref) {
         parentNavigatorKey: _rootKey,
         builder: (_, state) =>
             DeadlineDetailScreen(id: int.parse(state.pathParameters['id']!)),
+      ),
+      GoRoute(
+        path: '/timetable',
+        parentNavigatorKey: _rootKey,
+        builder: (_, _) => const TimetableScreen(),
       ),
       GoRoute(
         path: '/search',

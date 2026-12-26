@@ -51,7 +51,7 @@ void main() {
     expect(find.text('No classes today. Enjoy the free day!'), findsNothing);
     // Next class is on Fri 18 Dec: "Fri 08:00" style, not "Tomorrow".
     expect(find.textContaining('Tomorrow'), findsNothing);
-    expect(find.textContaining('Fri'), findsOneWidget);
+    expect(find.textContaining('Fri 08:00'), findsOneWidget);
     await h.dispose(tester);
   });
 
