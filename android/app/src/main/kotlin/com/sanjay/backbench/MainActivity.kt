@@ -5,13 +5,39 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.Settings
+import com.sanjay.backbench.widgets.EXTRA_ROUTE
+import com.sanjay.backbench.widgets.HomeWidgets
+import com.sanjay.backbench.widgets.WidgetStore
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.IOException
 
 class MainActivity : FlutterActivity() {
+    private var widgets: MethodChannel? = null
+
+    /** The page of a tapped widget, until the app is ready to open it. */
+    private var waitingRoute: String? = null
+    private var appListens = false
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // Opened again from the recent apps, the old intent comes back: that
+        // is not a new tap.
+        val replayed = savedInstanceState != null ||
+            intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
+        if (!replayed) waitingRoute = intent.getStringExtra(EXTRA_ROUTE)
+        super.onCreate(savedInstanceState)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        val route = intent.getStringExtra(EXTRA_ROUTE) ?: return
+        if (appListens) widgets?.invokeMethod("open", route) else waitingRoute = route
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // Reminder hint: phone brand, and a shortcut to Backbench's App info
@@ -37,12 +63,44 @@ class MainActivity : FlutterActivity() {
                     // Same as "Clear data" in Android's settings: files,
                     // database, reminders and permissions. Android then
                     // closes the app.
-                    "deleteAllData" -> result.success(
-                        getSystemService(ActivityManager::class.java).clearApplicationUserData(),
-                    )
+                    "deleteAllData" -> {
+                        // Widgets stay on the home screen: empty them first.
+                        val shown = WidgetStore(this).readText()
+                        HomeWidgets.save(this, null)
+                        val cleared =
+                            getSystemService(ActivityManager::class.java).clearApplicationUserData()
+                        if (!cleared) HomeWidgets.save(this, shown)
+                        result.success(cleared)
+                    }
                     else -> result.notImplemented()
                 }
             }
+        // Home-screen widgets, see lib/features/widgets/home_widgets.dart.
+        appListens = false
+        widgets = MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "com.sanjay.backbench/widgets",
+        ).apply {
+            setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "save" -> try {
+                        HomeWidgets.save(this@MainActivity, call.arguments<String>())
+                        result.success(null)
+                    } catch (e: IOException) {
+                        result.error("io", e.message, null)
+                    }
+                    "add" -> result.success(
+                        HomeWidgets.requestPin(this@MainActivity, call.arguments<String>().orEmpty()),
+                    )
+                    "takeRoute" -> {
+                        appListens = true
+                        result.success(waitingRoute)
+                        waitingRoute = null
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+        }
         // "Add to calendar": opens the user's calendar app with a pre-filled
         // new event. No calendar permission is needed because the user
         // confirms (and saves) the event inside their calendar app.
