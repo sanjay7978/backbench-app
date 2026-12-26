@@ -1,0 +1,31 @@
+name: Something else is broken
+description: A crash, a wrong date, a reminder that didn't arrive, a timetable that didn't import.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What went wrong?
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: input
+    id: phone
+    attributes:
+      label: Phone and Android version
+      placeholder: vivo V30 Pro, Android 15
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Backbench version
+      description: Settings → Version
+      placeholder: 0.9.12
+    validations:
+      required: true
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else?
+      description: Issues are public. Hide names, register numbers and faces in any screenshot. For an import problem, don't paste your timetable; say which course or row was wrong.

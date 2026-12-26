@@ -1,0 +1,52 @@
+<!doctype html><meta charset="utf-8">
+<!-- The README's moving picture. build.sh opens it as
+     demo.html?out=<folder>&page=<n> and gets 20 frames per page, which it
+     joins into docs/readme/demo.gif. The photos are drawn; the phone shows the
+     app's real screens. -->
+<style>
+@font-face{font-family:B;src:url(../../assets/fonts/BricolageGrotesque.ttf);font-weight:200 800}
+@font-face{font-family:F;src:url(../../assets/fonts/Figtree.ttf);font-weight:300 900}
+*{box-sizing:border-box;margin:0}
+body{width:3600px;height:2800px;display:grid;grid-template-columns:repeat(4,900px);grid-auto-rows:560px;color:#101113}
+.f{position:relative;overflow:hidden;background:#ffe24b;width:900px;height:560px}
+.f h2{position:absolute;left:44px;top:52px;width:520px;font:800 47px/1.04 B;letter-spacing:-.03em;font-variant-ligatures:none;text-wrap:balance}
+.ph{position:absolute;width:120px;height:90px;border-radius:9px;background:url(photos.jpg) calc(var(--x)*-120px) calc(var(--y)*-90px)/480px 360px}
+.phone{position:absolute;left:604px;top:31px;width:248px;height:498px;border:8px solid #101113;border-radius:36px;overflow:hidden;background:#101113}
+.phone img{position:absolute;left:0;top:0;width:232px;height:482px;border-radius:28px}
+</style>
+<body><script>
+const q=new URLSearchParams(location.search),out=q.get('out'),page=+q.get('page');
+const FPS=20,LENGTH=9.6,PER_PAGE=20;
+// Column and row in photos.jpg, and where the photo goes on the phone.
+const crypto=[728,250],embedded=[728,376],infosec=[728,436],inbox=[806,482];
+const photos=[[3,3],[3,0,crypto],[3,2],[0,0,embedded],
+              [0,1,crypto],[1,3],[1,1,crypto],[0,2,inbox],
+              [1,0,embedded],[2,1,crypto],[2,3],[3,1,infosec]];
+const captions=[[0,'Your gallery, a week before CAT-1'],[1.5,'Backbench finds the class photos'],
+                [2.7,'and files each one by subject'],[5,'Not sure? It asks you'],[7,'Everything for CAT-1, in one place']];
+const screens=[[0,'home'],[1.9,'subjects'],[5.8,'inbox'],[7,'subject']];
+const clamp=v=>Math.max(0,Math.min(1,v));
+const ease=v=>{v=clamp(v);return v<.5?4*v**3:1-(2-2*v)**3/2};
+const mix=(a,b,k)=>a+(b-a)*k;
+function frame(t){
+  const cap=captions.filter(c=>c[0]<=t).pop(),capIn=cap[0]?ease((t-cap[0])/.3):1;
+  let order=0;
+  const pics=photos.map(([x,y,to],i)=>{
+    const left=44+(i%4)*132,top=196+Math.floor(i/4)*102,found=ease((t-1.5)/.5);
+    if(!to)return `<div class="ph" style="--x:${x};--y:${y};left:${left}px;top:${top}px;opacity:${mix(1,.22,found)}"></div>`;
+    const start=to===inbox?5.1:2.8+.2*order++,k=ease((t-start)/.65);
+    if(k>=1)return '';
+    const cx=mix(left+60,to[0],k),cy=mix(top+45,to[1],k)-60*Math.sin(Math.PI*k),s=mix(1,to===inbox?.14:.3,k);
+    return `<div class="ph" style="--x:${x};--y:${y};left:${cx-60}px;top:${cy-45}px;transform:scale(${s*(1+.05*found*(1-k))});opacity:${1-clamp((k-.85)/.15)};box-shadow:0 0 0 ${4*found}px #101113;z-index:2"></div>`;
+  }).join('');
+  const phone=screens.map(([at,n],i)=>{
+    const inn=i?ease((t-at)/.45):1,gone=screens[i+1]?ease((t-screens[i+1][0])/.45):0;
+    return inn<=0||gone>=1?'':`<img src="${out}/${n}-light.png" style="transform:translateX(${232*(1-inn)-70*gone}px)">`;
+  }).join('');
+  // The last moment fades to the first frame's background, so it loops softly.
+  const end=clamp((t-LENGTH+.3)/.3);
+  return `<div class="f"><h2 style="opacity:${capIn};transform:translateY(${10*(1-capIn)}px)">${cap[1]}</h2>${pics}<div class="phone">${phone}</div>
+  <div style="position:absolute;inset:0;background:#ffe24b;z-index:3;opacity:${end}"></div></div>`;
+}
+document.body.innerHTML=Array.from({length:PER_PAGE},(_,i)=>frame((page*PER_PAGE+i)/FPS)).join('');
+</script>
