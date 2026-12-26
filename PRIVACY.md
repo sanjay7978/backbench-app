@@ -9,7 +9,7 @@ So does the text read from them. There is no account and no login, and there are
 ## What the app reads
 
 - **Photos you allow.** For each one: its date, folder and size, the text in it, and whether it shows a board, a slide or people. It looks for faces only to tell selfies from class photos. It doesn't recognise who anyone is.
-- **The timetable you paste.** It includes your courses, rooms and teachers.
+- **The timetable you paste or pick as screenshots.** It includes your courses, rooms and teachers. Screenshots are read on your phone, and the app removes its copies right after.
 - **What you add yourself.** Deadlines, notes, and the corrections you make when a photo is in the wrong subject.
 
 All of this is kept in the app's private storage. Your photos are never copied or moved.

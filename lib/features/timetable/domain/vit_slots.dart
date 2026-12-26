@@ -88,6 +88,14 @@ final Map<String, List<SlotTime>> vitSlots = () {
   return out;
 }();
 
+/// Column of VTOP's grid a class starting at [startMin] is in; null if none.
+int? gridColumn(int startMin, {required bool lab}) {
+  final i = (lab ? _labTimes : _theoryTimes).indexWhere(
+    (t) => t?.$1 == startMin,
+  );
+  return i < 0 ? null : i;
+}
+
 bool isLabSlot(String slot) => RegExp(r'^L\d+$').hasMatch(slot);
 
 /// "f1+tf1", "F1, TF1" or "F1 TF1" -> [F1, TF1]. "NIL" means no slot.

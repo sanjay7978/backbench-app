@@ -11,6 +11,7 @@ import '../../../app/widgets/dashed_border.dart';
 import '../../feedback/report_problem.dart';
 import '../data/timetable_providers.dart';
 import 'review_controller.dart';
+import 'screenshot_card.dart';
 
 class PasteScreen extends ConsumerStatefulWidget {
   const PasteScreen({super.key});
@@ -92,90 +93,103 @@ class _PasteScreenState extends ConsumerState<PasteScreen> {
       // SafeArea keeps content clear of system bars; the Scaffold already
       // resizes for the keyboard, and the list scrolls what no longer fits.
       body: SafeArea(
-        child: ListView(
+        child: SingleChildScrollView(
           clipBehavior: Clip.none, // keeps the shadow above the first bar
           padding: const EdgeInsets.fromLTRB(18, 14, 18, 18),
-          children: [
-            const _Bars(),
-            const SizedBox(height: 22),
-            Text('Paste your\ntimetable once', style: text.displaySmall),
-            const SizedBox(height: 10),
-            Text(
-              'Open VTOP, go to Academics, Time Table, select the whole page '
-              'and copy it. $kAppName sorts your photos using your class times.',
-              style: mute,
-            ),
-            const SizedBox(height: 16),
-            CustomPaint(
-              foregroundPainter: DashedBorder(c.line, radius: 22),
-              child: SizedBox(
-                height: 170,
-                // expands:true makes the field fill the box.
-                child: TextField(
-                  controller: _text,
-                  expands: true,
-                  maxLines: null,
-                  minLines: null,
-                  textAlignVertical: TextAlignVertical.top,
-                  keyboardType: TextInputType.multiline,
-                  decoration: InputDecoration(
-                    hintText: 'Paste the copied VTOP text here',
-                    fillColor: c.card,
-                    contentPadding: const EdgeInsets.all(16),
-                    border: _box,
-                    enabledBorder: _box,
-                    focusedBorder: _box,
-                  ),
-                  onChanged: (_) {
-                    if (_error != null) setState(() => _error = null);
-                  },
-                ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Bars(),
+              const SizedBox(height: 22),
+              Text('Add your\ntimetable once', style: text.displaySmall),
+              const SizedBox(height: 10),
+              Text(
+                '$kAppName sorts your photos using your class times. You can '
+                'check everything before it is saved.',
+                style: mute,
               ),
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(
-                  _error!,
-                  style: text.labelMedium!.copyWith(color: c.bad),
-                ),
+              const SizedBox(height: 16),
+              const ScreenshotCard(),
+              const SizedBox(height: 10),
+              Text('Or paste the text', style: text.titleMedium),
+              const SizedBox(height: 4),
+              Text(
+                'In VTOP, go to Academics, Time Table, select the whole page and '
+                'copy it.',
+                style: mute,
               ),
-            const SizedBox(height: 12),
-            Row(
-              spacing: 8,
-              children: [
-                Expanded(
-                  child: OutlinedButton(
-                    onPressed: _pasteFromClipboard,
-                    child: const Text('Paste'),
-                  ),
-                ),
-                Expanded(
-                  child: FilledButton(
-                    style: FilledButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
+              const SizedBox(height: 12),
+              CustomPaint(
+                foregroundPainter: DashedBorder(c.line, radius: 22),
+                child: SizedBox(
+                  height: 140,
+                  // expands:true makes the field fill the box.
+                  child: TextField(
+                    controller: _text,
+                    expands: true,
+                    maxLines: null,
+                    minLines: null,
+                    textAlignVertical: TextAlignVertical.top,
+                    keyboardType: TextInputType.multiline,
+                    decoration: InputDecoration(
+                      hintText: 'Paste the copied VTOP text here',
+                      fillColor: c.card,
+                      contentPadding: const EdgeInsets.all(16),
+                      border: _box,
+                      enabledBorder: _box,
+                      focusedBorder: _box,
                     ),
-                    onPressed: _read,
-                    child: const Text('Read timetable'),
+                    onChanged: (_) {
+                      if (_error != null) setState(() => _error = null);
+                    },
                   ),
                 ),
-              ],
-            ),
-            const SizedBox(height: 16),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              spacing: 8,
-              children: [
-                AppIcon(AppIcons.lock, size: 18, color: c.mute),
-                Flexible(
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                    'We never ask for your VTOP password.',
-                    style: text.bodySmall,
+                    _error!,
+                    style: text.labelMedium!.copyWith(color: c.bad),
                   ),
                 ),
-              ],
-            ),
-          ],
+              const SizedBox(height: 12),
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: _pasteFromClipboard,
+                      child: const Text('Paste'),
+                    ),
+                  ),
+                  Expanded(
+                    child: FilledButton(
+                      style: FilledButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(horizontal: 8),
+                      ),
+                      onPressed: _read,
+                      child: const Text('Read timetable'),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                spacing: 8,
+                children: [
+                  AppIcon(AppIcons.lock, size: 18, color: c.mute),
+                  Flexible(
+                    child: Text(
+                      'We never ask for your VTOP password.',
+                      style: text.bodySmall,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );

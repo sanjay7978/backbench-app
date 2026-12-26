@@ -71,7 +71,7 @@ class SubjectsScreen extends ConsumerWidget {
                 icon: AppIcons.folder,
                 color: Accents.yellow,
                 title: 'No subjects yet',
-                body: 'Paste your VTOP timetable to create them.',
+                body: 'Import your VTOP timetable to create them.',
                 action: FilledButton(
                   onPressed: () => context.push('/import'),
                   child: const Text('Import timetable'),

@@ -100,4 +100,29 @@ void main() {
       expect(r.warnings, isNotEmpty);
     }
   });
+
+  test('NIL slot and room: no classes, nothing missing, fields in place', () {
+    final r = parseVtopTimetable('''
+11
+General (Semester)
+BCSE399J - Summer Industrial Internship
+( Project )
+0 0 0 0 1.0
+Projects and Internship
+Regular
+VL2026270500123
+NIL -
+NIL
+TEACHER ONE -
+ACAD
+01-Nov-2026 12:04
+02-Nov-2026
+''');
+    final c = r.courses.single;
+    expect(c.slots, isEmpty);
+    expect(c.venue, isNull);
+    expect(c.faculty, 'TEACHER ONE');
+    expect(c.school, 'ACAD');
+    expect(r.warnings, ['Timetable grid not found']);
+  });
 }

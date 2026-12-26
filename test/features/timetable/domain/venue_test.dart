@@ -24,4 +24,12 @@ void main() {
     );
     expect(mapsSearchUri('NIL').queryParameters['query'], 'VIT Vellore');
   });
+
+  test('repairs a block name that is one letter off', () {
+    expect(repairRoom('ST422'), 'SJT422');
+    expect(repairRoom('SIT311A'), 'SJT311A');
+    expect(repairRoom('XYZ101'), isNull);
+    expect(isKnownRoom('SJT311A'), isTrue);
+    expect(isKnownRoom('SIT311'), isFalse);
+  });
 }

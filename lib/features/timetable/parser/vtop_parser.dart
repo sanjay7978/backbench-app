@@ -153,7 +153,11 @@ List<ParsedCourse> _parseCourses(List<String> lines, List<String> warnings) {
 
     var slots = <String>[];
     final slotLine = next()?.replaceAll(RegExp(r'\s*-\s*$'), '').trim();
-    if (slotLine != null && slotListRe.hasMatch(slotLine)) {
+    // Internships and online courses have "NIL -" for the slot and "NIL" for
+    // the room: no weekly class, and nothing missing.
+    if (slotLine == 'NIL') {
+      j++;
+    } else if (slotLine != null && slotListRe.hasMatch(slotLine)) {
       slots = slotLine.split('+');
       j++;
     } else {
@@ -162,7 +166,9 @@ List<ParsedCourse> _parseCourses(List<String> lines, List<String> warnings) {
 
     String? venue;
     final v = next();
-    if (v != null && !_isCourseOrClassId(v) && venueRe.hasMatch(v)) {
+    if (v == 'NIL') {
+      j++;
+    } else if (v != null && !_isCourseOrClassId(v) && venueRe.hasMatch(v)) {
       venue = v;
       j++;
     } else {
