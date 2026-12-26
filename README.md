@@ -9,6 +9,13 @@
   &nbsp;·&nbsp; <a href="#run-it-yourself">Run it yourself</a>
 </p>
 
+<p align="center">
+  <a href="https://github.com/sanjay7978/backbench-app/actions/workflows/tests.yml"><img src="https://img.shields.io/github/actions/workflow/status/sanjay7978/backbench-app/tests.yml?branch=main&label=tests&style=flat-square&labelColor=101113" alt="Tests on the main branch"></a>
+  <a href="https://github.com/sanjay7978/backbench-app/releases/latest"><img src="https://img.shields.io/github/v/release/sanjay7978/backbench-app?label=version&color=FFE24B&style=flat-square&labelColor=101113" alt="Latest version"></a>
+  <a href="#install-it"><img src="https://img.shields.io/badge/Android-7%2B-8FE3B0?style=flat-square&labelColor=101113" alt="Android 7 or newer"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/licence-MIT-C9B6FF?style=flat-square&labelColor=101113" alt="MIT licence"></a>
+</p>
+
 Students photograph the board instead of taking notes. By exam week, those photos are buried under selfies, memes and forwarded messages, and nobody can find the one that matters.
 
 Backbench sorts them. You add your timetable once. The app then goes through the photos **already in your gallery**, works out which ones are class material and which subject each belongs to, and files them. When it isn't sure, it asks you one question.
@@ -198,12 +205,14 @@ The most useful things right now:
 - **Send the syllabus of a course it doesn't know.** [Maintaining Backbench](docs/maintaining.md) explains the format.
 - **Build something that's missing:** sharing a photo to Backbench from another app, or ZIP export. Please open an issue first so we can agree on the approach.
 
+Every pull request is formatted, analysed, tested and built by [GitHub Actions](.github/workflows/tests.yml).
+
 If you change the sorting, add a test for the case you fixed, and don't tune a limit to make one photo pass.
 
 ## Licence and credits
 
-This repository doesn't have a licence yet, so please ask before reusing the code.
+Backbench's code is under the [MIT licence](LICENSE): use it, change it and share it, as long as you keep the copyright notice.
 
-The scene model is [TinyCLIP](https://github.com/microsoft/Cream/tree/main/TinyCLIP) by Microsoft ([MIT](assets/models/LICENSE-TinyCLIP.txt)). The fonts are [Bricolage Grotesque](assets/fonts/OFL-BricolageGrotesque.txt) and [Figtree](assets/fonts/OFL-Figtree.txt) (OFL). Other licences are listed in the app under Settings → Licences.
+Some bundled files have their own licences. The scene model is [TinyCLIP](https://github.com/microsoft/Cream/tree/main/TinyCLIP) by Microsoft ([MIT](assets/models/LICENSE-TinyCLIP.txt)). The fonts are [Bricolage Grotesque](assets/fonts/OFL-BricolageGrotesque.txt) and [Figtree](assets/fonts/OFL-Figtree.txt) (OFL). Other licences are listed in the app under Settings → Licences.
 
 Backbench is a student project and is not an official VIT app.
