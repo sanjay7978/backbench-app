@@ -60,7 +60,7 @@ void main() {
     expect(find.text('Today'), findsOneWidget);
     expect(find.text('Wednesday class'), findsOneWidget);
     expect(find.text('Tuesday class'), findsNothing);
-    expect(find.textContaining('40 min left'), findsOneWidget);
+    expect(find.text('SJT603 · A1 · 40 min left'), findsOneWidget);
     final bar = tester.widget<LinearProgressIndicator>(
       find.byType(LinearProgressIndicator),
     );
@@ -232,6 +232,8 @@ void main() {
     await h.pump(tester, const TimetableScreen(), size: const Size(400, 1200));
     final block = find.bySemanticsLabel(RegExp('Theory, Wednesday'));
     expect(block, findsWidgets);
+    expect(find.text('F1'), findsWidgets);
+    expect(find.text('L37+L38'), findsOneWidget);
     await tester.tap(block.first);
     await tester.pumpAndSettle();
     expect(find.text('Open subject'), findsOneWidget);

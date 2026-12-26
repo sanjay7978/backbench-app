@@ -87,7 +87,7 @@ void main() {
 
     // Theory + lab of BCSE301 are one row.
     expect(find.text('Software Engineering'), findsOneWidget);
-    expect(find.text('BCSE301 · theory and lab'), findsOneWidget);
+    expect(find.text('BCSE301 · F1+TF1 · L51+L52'), findsOneWidget);
     Finder count(String label) =>
         find.byWidgetPredicate((w) => w is Text && w.semanticsLabel == label);
     expect(count('1 photo'), findsOneWidget); // Embedded Systems
@@ -97,6 +97,7 @@ void main() {
     await settle(tester);
     expect(find.byType(SubjectScreen), findsOneWidget);
     expect(find.text('Mon, 14 Dec'), findsOneWidget);
+    expect(find.text('Theory · A1+TA1 · SJT617'), findsOneWidget);
     expect(find.text('08:00 Theory'), findsOneWidget);
     expect(find.text('Important'), findsOneWidget);
     await teardown(tester);

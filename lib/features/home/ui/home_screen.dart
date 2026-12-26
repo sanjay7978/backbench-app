@@ -310,6 +310,8 @@ class _NextClassCard extends StatelessWidget {
                         text: s.timeRange.replaceFirst('–', ' to '),
                         style: bold,
                       ),
+                      if (s.slotLabel.isNotEmpty)
+                        TextSpan(text: ' · ${s.slotLabel}', style: bold),
                       if (s.venue != null || s.faculty != null)
                         const TextSpan(text: '\n'),
                       if (s.venue != null) TextSpan(text: s.venue, style: bold),

@@ -95,6 +95,19 @@ class _SubjectScreenState extends ConsumerState<SubjectScreen> {
                       child: _SubjectHeader(
                         title: group?.title ?? courseKey,
                         color: color,
+                        classes: [
+                          if (group != null)
+                            for (final c in classesOf(
+                              group,
+                              ref.watch(classInfosProvider),
+                            ))
+                              if (c.slots.isNotEmpty)
+                                [
+                                  if (c.kind.isNotEmpty) c.kind,
+                                  c.slots.join('+'),
+                                  ?c.venue,
+                                ].join(' · '),
+                        ],
                         count: count,
                         onTopics: () =>
                             context.push('/subjects/$courseKey/topics'),
@@ -156,12 +169,16 @@ class _SubjectHeader extends StatelessWidget {
   const _SubjectHeader({
     required this.title,
     required this.color,
+    required this.classes,
     required this.count,
     required this.onTopics,
     required this.onExport,
   });
   final String title;
   final Color color;
+
+  /// One line per class, e.g. "Theory · F1+TF1 · SJT603".
+  final List<String> classes;
   final int count;
   final VoidCallback onTopics, onExport;
 
@@ -216,11 +233,16 @@ class _SubjectHeader extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 8),
+              for (final line in classes)
+                Text(
+                  line,
+                  style: text.bodyMedium!.copyWith(fontWeight: FontWeight.w600),
+                ),
               Text(
                 count == 1
                     ? '1 item in this view'
                     : '$count items in this view',
-                style: text.bodyMedium!.copyWith(fontWeight: FontWeight.w600),
+                style: text.bodyMedium,
               ),
             ],
           ),

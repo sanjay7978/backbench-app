@@ -33,6 +33,8 @@ class ClassInfo {
     required this.title,
     required this.kind,
     required this.groupKey,
+    this.slots = const [],
+    this.venue,
   });
   final String classId;
   final String courseCode;
@@ -41,6 +43,10 @@ class ClassInfo {
   /// "Theory", "Lab" or "" when unknown.
   final String kind;
   final String groupKey;
+
+  /// All slots of the class, e.g. [F1, TF1]; empty for online courses.
+  final List<String> slots;
+  final String? venue;
 
   /// "BCSE301L · Theory"
   String get label => kind.isEmpty ? courseCode : '$courseCode · $kind';
@@ -81,6 +87,11 @@ List<SubjectGroup> groupSubjects(ActiveTimetable t) {
   return groups;
 }
 
+/// Pure: the classes of [g], theory before lab.
+List<ClassInfo> classesOf(SubjectGroup g, Map<String, ClassInfo> infos) =>
+    [for (final id in g.classIds) ?infos[id]]
+      ..sort((a, b) => a.courseCode.compareTo(b.courseCode));
+
 /// Pure: per-class display info.
 Map<String, ClassInfo> classInfos(ActiveTimetable t) {
   final titles = {for (final c in t.courses) c.code: c.title};
@@ -103,6 +114,8 @@ Map<String, ClassInfo> classInfos(ActiveTimetable t) {
         title: titles[s.courseCode] ?? s.courseCode,
         kind: kindOf(s),
         groupKey: courseKeyOf(s.courseCode),
+        slots: s.slots,
+        venue: s.venue,
       ),
   };
 }
