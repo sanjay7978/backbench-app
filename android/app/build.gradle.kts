@@ -94,6 +94,9 @@ kotlin {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // Scrolling lists in the home-screen widgets, on old and new Android.
+    implementation("androidx.core:core-remoteviews:1.1.0")
+    testImplementation("junit:junit:4.13.2")
 }
 
 flutter {

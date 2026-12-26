@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Same as AppColors.dark in lib/app/theme.dart -->
+    <color name="widget_background">#101113</color>
+    <color name="widget_card">#1C1E23</color>
+    <color name="widget_ink">#FFFFFF</color>
+    <color name="widget_mute">#B4B7C1</color>
+</resources>

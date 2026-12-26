@@ -15,6 +15,7 @@ import '../../ingestion/gallery/gallery_source.dart';
 import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/scan_controller.dart';
 import '../../updates/update_card.dart';
+import '../../widgets/widgets_sheet.dart';
 import 'appearance_sheet.dart';
 import '../../timetable/ui/review_screen.dart' show openTimetableEditor;
 import 'delete_all_data.dart';
@@ -145,6 +146,12 @@ class SettingsScreen extends ConsumerWidget {
               ref.watch(themeModeProvider).value ?? ThemeMode.system,
             ),
             onTap: () => showAppearanceSheet(context),
+          ),
+          AppRow(
+            icon: AppIcons.home,
+            title: 'Home-screen widgets',
+            subtitle: "Today's classes and the next deadline",
+            onTap: () => showWidgetsSheet(context),
           ),
           AppRow(
             icon: AppIcons.bell,
