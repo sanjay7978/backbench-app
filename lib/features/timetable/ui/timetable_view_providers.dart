@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/time/ist.dart';
@@ -9,17 +10,30 @@ import '../domain/schedule.dart';
 /// The clock the UI reads. Tests override it to fix the time.
 final clockProvider = Provider<DateTime Function()>((_) => DateTime.now);
 
-/// "Now" in IST, re-emitted every minute so Home stays current.
+/// "Now" in IST. Re-emitted when the clock's minute changes and when the app
+/// comes back to the screen (timers stand still while it is in the background),
+/// so classes and the date change on time.
 final nowProvider = StreamProvider<DateTime>((ref) {
   final clock = ref.watch(clockProvider);
-  final controller = StreamController<DateTime>()..add(nowIst(clock: clock));
-  final timer = Timer.periodic(
-    const Duration(minutes: 1),
-    (_) => controller.add(nowIst(clock: clock)),
-  );
-  // Cancel the timer when the provider is disposed (also keeps tests clean).
+  final controller = StreamController<DateTime>();
+  Timer? timer;
+  void tick() {
+    final now = nowIst(clock: clock);
+    controller.add(now);
+    timer?.cancel();
+    final intoMinute = Duration(
+      seconds: now.second,
+      milliseconds: now.millisecond,
+    );
+    timer = Timer(const Duration(minutes: 1) - intoMinute, tick);
+  }
+
+  tick();
+  final lifecycle = AppLifecycleListener(onResume: tick);
+  // Also keeps tests clean.
   ref.onDispose(() {
-    timer.cancel();
+    lifecycle.dispose();
+    timer?.cancel();
     controller.close();
   });
   return controller.stream;
