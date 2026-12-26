@@ -26,7 +26,7 @@ if [ "$here/photos.html" -nt "$here/photos.jpg" ]; then
 fi
 
 # 2. The app's real screens, and the scoring example from its real sorter.
-README_OUT="$work" flutter test tools/readme/render.dart
+SHOTS="/timetable,/import" README_OUT="$work" flutter test tools/readme/render.dart
 { printf 'example('; cat "$work/example.json"; printf ')'; } > "$work/example.js"
 
 # 3. The composed pictures.
@@ -34,7 +34,8 @@ art="file://$here/art.html?out=file://$work"
 shot "$art&fig=hero" 1600 820 1.25 "$out/hero.png" &
 for theme in light dark; do
   shot "$art&fig=example&theme=$theme" 1600 1127 1.25 "$out/example-$theme.png" &
-  for s in home subject inbox search; do
+  shot "$art&fig=widgets&theme=$theme" 390 810 1.6667 "$out/widgets-$theme.png" &
+  for s in home subject inbox search timetable import; do
     sips -Z 1350 "$work/$s-$theme.png" --out "$out/$s-$theme.png" >/dev/null
   done
 done

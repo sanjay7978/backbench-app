@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8">
-<!-- The README's two composed pictures. build.sh opens it as
-     art.html?out=<folder>&fig=hero|example&theme=light|dark -->
+<!-- The README's composed pictures. build.sh opens it as
+     art.html?out=<folder>&fig=hero|example|widgets&theme=light|dark -->
 <style>
 @font-face{font-family:B;src:url(../../assets/fonts/BricolageGrotesque.ttf);font-weight:200 800}
 @font-face{font-family:F;src:url(../../assets/fonts/Figtree.ttf);font-weight:300 900}
@@ -15,6 +15,10 @@ h1,h2,h3{font-family:B;font-weight:800;letter-spacing:-.03em;font-variant-ligatu
 #hero .ph{position:absolute;width:228px;height:171px;border:7px solid #fff;border-radius:12px;box-shadow:0 10px 22px #0003;transform:rotate(var(--r))}
 .phone{position:absolute;border:11px solid #101113;border-radius:52px;overflow:hidden;background:#101113;box-shadow:0 26px 60px #0004}
 .phone img{display:block;width:100%;border-radius:41px}
+
+#widgets{width:390px;height:810px;background:#8fd0ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
+#widgets.dark{background:#2c4a61}
+#widgets img{display:block;filter:drop-shadow(0 8px 18px #0003)}
 
 #example{--bg:#f6f5f2;--card:#fff;--ink:#101113;--mute:#565963;--soft:#ecebe6;width:1600px;background:var(--bg);color:var(--ink);border-radius:44px;padding:52px 52px 48px}
 #example.dark{--bg:#17181c;--card:#23252b;--ink:#fff;--mute:#b4b7c1;--soft:#34373f}
@@ -43,6 +47,14 @@ if(q.get('fig')==='hero'){
   <p>Finds the board photos buried in your gallery and files each one under the right subject, on your phone.</p>
   ${pile.map(([x,y,l,t,r])=>ph(x,y,`left:${l}px;top:${t}px;--r:${r}deg`)).join('')}
   ${phone('home','left:880px;top:150px;width:350px')}${phone('subject','left:1170px;top:64px;width:374px')}</div>`;
+}
+// The samples Android shows in its widget picker, drawn by the real widgets.
+// The dark one is a cut-out from an emulator in dark mode.
+if(q.get('fig')==='widgets'){
+  const res='../../android/app/src/main/res/drawable-nodpi/';
+  document.body.innerHTML=`<div id="widgets" class="${theme}">
+  <img width="350" src="${theme==='dark'?'widget-today-dark.png':res+'widget_today_preview.png'}">
+  <img width="168" src="${res}widget_next_preview.png"></div>`;
 }
 function example(d){
   const names={BCSE309L:'Cryptography',BCSE301L:'Software Engineering'};
