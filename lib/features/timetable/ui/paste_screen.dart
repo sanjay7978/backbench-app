@@ -9,6 +9,7 @@ import '../../../app/widgets/app_header.dart';
 import '../../../app/widgets/app_icon.dart';
 import '../../../app/widgets/dashed_border.dart';
 import '../../feedback/report_problem.dart';
+import '../data/timetable_providers.dart';
 import 'review_controller.dart';
 
 class PasteScreen extends ConsumerStatefulWidget {
@@ -70,6 +71,7 @@ class _PasteScreenState extends ConsumerState<PasteScreen> {
 
   @override
   Widget build(BuildContext context) {
+    ref.watch(activeTimetableProvider); // fills the gaps of a short paste
     final text = Theme.of(context).textTheme;
     final c = AppColors.of(context);
     final mute = text.bodyMedium!.copyWith(color: c.mute, height: 1.45);

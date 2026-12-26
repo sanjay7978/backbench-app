@@ -133,6 +133,13 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/timetable',
         parentNavigatorKey: _rootKey,
         builder: (_, _) => const TimetableScreen(),
+        routes: [
+          GoRoute(
+            path: 'edit',
+            parentNavigatorKey: _rootKey,
+            builder: (_, _) => const ReviewScreen(),
+          ),
+        ],
       ),
       GoRoute(
         path: '/search',

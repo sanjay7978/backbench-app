@@ -22,6 +22,7 @@ import '../data/timetable_providers.dart';
 import '../domain/labels.dart';
 import '../domain/schedule.dart';
 import '../domain/week.dart';
+import 'review_screen.dart' show openTimetableEditor;
 import 'timetable_view_providers.dart';
 
 const _hourHeight = 74.0, _axisWidth = 34.0, _gap = 4.0;
@@ -37,7 +38,17 @@ class TimetableScreen extends ConsumerWidget {
       activeTimetableProvider.select((t) => t.value?.semester.name),
     );
     return Scaffold(
-      appBar: AppHeader(title: 'Full week', subtitle: semester),
+      appBar: AppHeader(
+        title: 'Full week',
+        subtitle: semester,
+        actions: [
+          RoundIconButton(
+            icon: AppIcons.note,
+            tooltip: 'Edit timetable',
+            onPressed: () => openTimetableEditor(context, ref),
+          ),
+        ],
+      ),
       body: ref
           .watch(scheduleProvider)
           .when(

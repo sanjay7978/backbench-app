@@ -21,35 +21,60 @@ class ActiveTimetable {
 
   /// Display-ready class blocks (adjacent lab periods merged), used by Home
   /// and by the gallery scanner's time matching.
-  List<ClassSlot> classSlots() {
+  List<ClassSlot> classSlots() =>
+      buildClassSlots(sessions: parsedSessions, courses: parsedCourses);
+
+  /// Everything as the review screen edits it.
+  TimetableDraft toDraft() => TimetableDraft(
+    semesterName: semester.name,
+    semesterStart: semester.startDate,
+    courses: parsedCourses,
+    sessions: parsedSessions,
+  );
+
+  List<ParsedCourse> get parsedCourses {
     // Faculty lives on the class section; the course row has the title.
     final sectionByCode = {for (final c in classSections) c.courseCode: c};
-    final parsedCourses = [
+    return [
       for (final c in courses)
         ParsedCourse(
           code: c.code,
           title: c.title,
           type: c.type,
           classId: sectionByCode[c.code]?.classId,
-          faculty: sectionByCode[c.code]?.faculty,
+          slots: sectionByCode[c.code]?.slots ?? const [],
           venue: sectionByCode[c.code]?.venue,
+          faculty: sectionByCode[c.code]?.faculty,
+          school: sectionByCode[c.code]?.school,
         ),
     ];
-    final parsedSessions = [
-      for (final s in sessions)
-        ParsedSession(
-          weekday: s.weekday,
-          startMin: s.startMin,
-          endMin: s.endMin,
-          slot: s.slot,
-          courseCode: s.courseCode,
-          kind: s.kind,
-          venue: s.venue ?? '',
-          classId: s.classId,
-        ),
-    ];
-    return buildClassSlots(sessions: parsedSessions, courses: parsedCourses);
   }
+
+  List<ParsedSession> get parsedSessions => [
+    for (final s in sessions)
+      ParsedSession(
+        weekday: s.weekday,
+        startMin: s.startMin,
+        endMin: s.endMin,
+        slot: s.slot,
+        courseCode: s.courseCode,
+        kind: s.kind,
+        venue: s.venue ?? '',
+        classId: s.classId,
+      ),
+  ];
+}
+
+/// Where an import goes when its semester name can't decide it.
+enum ImportTarget {
+  /// The semester with the import's name, or a new one of that name.
+  byName,
+
+  /// The active semester, whatever the import calls itself.
+  activeSemester,
+
+  /// A new semester, even if the default name is taken.
+  newSemester,
 }
 
 class TimetableRepository {
@@ -59,24 +84,47 @@ class TimetableRepository {
   final AppDatabase _db;
   final DateTime Function() _now;
 
+  static const fallbackName = 'Current semester';
+
   /// Saves (replaces) a semester from [draft]. Returns the semester id.
-  Future<int> saveSemester(TimetableDraft draft, {required String rawPaste}) {
-    final name = draft.semesterName ?? 'Current semester';
+  ///
+  /// [rawPaste] is the text it was read from; null for an edit, which keeps
+  /// the stored text. Photos and deadlines stay with their course as long as
+  /// the course code is still there, also when its class number changed or is
+  /// missing in the import.
+  Future<int> saveSemester(
+    TimetableDraft draft, {
+    required String? rawPaste,
+    ImportTarget target = ImportTarget.byName,
+  }) {
     // transaction(): all steps commit together or not at all.
     return _db.transaction(() async {
       // 1. Find or create the semester, make it the only active one.
+      final semesters = await _db.select(_db.semesters).get();
+      final active = semesters.where((s) => s.isActive).firstOrNull;
+      var name = draft.semesterName ?? fallbackName;
+      if (target == ImportTarget.newSemester) {
+        final taken = {for (final s in semesters) s.name};
+        final base = name;
+        for (var n = 2; taken.contains(name); n++) {
+          name = '$base $n';
+        }
+      }
+      final existing = target == ImportTarget.activeSemester && active != null
+          ? active
+          : semesters.where((s) => s.name == name).firstOrNull;
       await (_db.update(_db.semesters))
           .write(const SemestersCompanion(isActive: Value(false)));
-      final existing = await (_db.select(
-        _db.semesters,
-      )..where((s) => s.name.equals(name))).getSingleOrNull();
       final int semesterId;
       final companion = SemestersCompanion(
-        name: Value(name),
-        importedAt: Value(_now()),
+        name: Value(existing?.name ?? name),
+        importedAt: rawPaste == null && existing != null
+            ? const Value.absent()
+            : Value(_now()),
         isActive: const Value(true),
-        rawPaste: Value(rawPaste),
-        startDate: Value(draft.semesterStart),
+        rawPaste: rawPaste == null ? const Value.absent() : Value(rawPaste),
+        // An import without dates must not forget the known start.
+        startDate: Value(draft.semesterStart ?? existing?.startDate),
       );
       if (existing == null) {
         semesterId = await _db.into(_db.semesters).insert(companion);
@@ -87,12 +135,22 @@ class TimetableRepository {
         )..where((s) => s.id.equals(semesterId))).write(companion);
       }
 
-      // Courses without a class id get a stable local one. It includes the
+      // The class number each course has now, by course code.
+      final savedIds = {
+        for (final c in await (_db.select(
+          _db.classSections,
+        )..where((c) => c.semesterId.equals(semesterId))).get())
+          c.courseCode: c.classId,
+      };
+
+      // Courses without a class id keep their saved one, else get a stable
+      // local one. It includes the
       // semester id so two semesters can never share (and steal) a class row.
       // De-duplicate by code (the table's primary key is semester + code).
       final byCode = <String, _Resolved>{};
       for (final c in draft.courses) {
-        final id = c.classId ?? 'LOCAL-$semesterId-${c.code}';
+        final id =
+            c.classId ?? savedIds[c.code] ?? 'LOCAL-$semesterId-${c.code}';
         byCode[c.code] = _Resolved(c, id);
       }
       final classIds = {for (final r in byCode.values) r.classId};
@@ -105,14 +163,6 @@ class TimetableRepository {
       await (_db.delete(
         _db.sessions,
       )..where((s) => s.semesterId.equals(semesterId))).go();
-
-      // 3. Drop class sections that are no longer present. Media/deadlines
-      // referencing them fall back to NULL via the schema's FK rules.
-      await (_db.delete(_db.classSections)..where(
-            (c) =>
-                c.semesterId.equals(semesterId) & c.classId.isNotIn(classIds),
-          ))
-          .go();
 
       // 2. Upsert courses and class sections (class id keeps its identity).
       for (final r in byCode.values) {
@@ -141,6 +191,23 @@ class TimetableRepository {
             );
       }
 
+      // A course whose class number changed (e.g. a local one replaced by
+      // VTOP's) takes its photos, deadlines and learned words along.
+      for (final r in byCode.values) {
+        final old = savedIds[r.course.code];
+        if (old != null && old != r.classId && !classIds.contains(old)) {
+          await _moveClass(old, r.classId);
+        }
+      }
+
+      // 3. Drop class sections that are no longer present. Media/deadlines
+      // referencing them fall back to NULL via the schema's FK rules.
+      await (_db.delete(_db.classSections)..where(
+            (c) =>
+                c.semesterId.equals(semesterId) & c.classId.isNotIn(classIds),
+          ))
+          .go();
+
       // 5. Courses with no class section left.
       await (_db.delete(_db.courses)..where(
             (c) =>
@@ -163,7 +230,7 @@ class TimetableRepository {
             .insert(
               SessionsCompanion.insert(
                 semesterId: semesterId,
-                classId: Value(s.classId ?? byCode[s.courseCode]?.classId),
+                classId: Value(byCode[s.courseCode]?.classId ?? s.classId),
                 courseCode: s.courseCode,
                 weekday: s.weekday,
                 startMin: s.startMin,
@@ -176,6 +243,53 @@ class TimetableRepository {
       }
       return semesterId;
     });
+  }
+
+  /// Points everything filed under class [from] to class [to].
+  Future<void> _moveClass(String from, String to) async {
+    Future<void> move(TableInfo table, List<String> columns) async {
+      for (final column in columns) {
+        // OR REPLACE: a link the new class already has is not an error.
+        await _db.customUpdate(
+          'UPDATE OR REPLACE ${table.actualTableName} '
+          'SET $column = ? WHERE $column = ?',
+          variables: [Variable(to), Variable(from)],
+          updates: {table},
+        );
+      }
+    }
+
+    await move(_db.mediaItems, [
+      'class_id',
+      'suggested_class_id',
+      'second_suggested_class_id',
+    ]);
+    await move(_db.photoEvidence, ['top_class_id', 'second_class_id']);
+    await move(_db.mediaLinks, ['class_id']);
+    await move(_db.slotOverrides, ['class_id']);
+    await move(_db.sessionExceptions, ['class_id']);
+    await move(_db.deadlines, ['class_id']);
+    await move(_db.classKeywords, ['class_id']);
+    await move(_db.assignmentEvents, ['from_class_id', 'to_class_id']);
+  }
+
+  /// How many photos and deadlines are filed under [classIds].
+  Future<({int photos, int deadlines})> filedUnder(
+    Iterable<String> classIds,
+  ) async {
+    final photos = _db.mediaItems.assetId.count();
+    final deadlines = _db.deadlines.id.count();
+    final p =
+        await (_db.selectOnly(_db.mediaItems)
+              ..addColumns([photos])
+              ..where(_db.mediaItems.classId.isIn(classIds)))
+            .getSingle();
+    final d =
+        await (_db.selectOnly(_db.deadlines)
+              ..addColumns([deadlines])
+              ..where(_db.deadlines.classId.isIn(classIds)))
+            .getSingle();
+    return (photos: p.read(photos)!, deadlines: d.read(deadlines)!);
   }
 
   /// Emits the active timetable now and again after any change to the

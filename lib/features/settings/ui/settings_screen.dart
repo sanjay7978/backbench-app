@@ -16,6 +16,7 @@ import '../../ingestion/ingestion_providers.dart';
 import '../../ingestion/scan_controller.dart';
 import '../../updates/update_card.dart';
 import 'appearance_sheet.dart';
+import '../../timetable/ui/review_screen.dart' show openTimetableEditor;
 import 'delete_all_data.dart';
 
 String _fmt(DateTime t) {
@@ -110,6 +111,12 @@ class SettingsScreen extends ConsumerWidget {
             title: 'Academic calendar',
             subtitle: 'Holidays and exam weeks from VIT',
             onTap: () => context.push('/settings/calendar'),
+          ),
+          AppRow(
+            icon: AppIcons.note,
+            title: 'Edit timetable',
+            subtitle: 'Add, change or remove courses and classes',
+            onTap: () => openTimetableEditor(context, ref),
           ),
           AppRow(
             icon: AppIcons.checklist,
