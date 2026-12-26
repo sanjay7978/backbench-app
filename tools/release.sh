@@ -4,6 +4,9 @@
 #   tools/release.sh            # build and check only -> dist/Backbench.apk
 #   tools/release.sh --publish  # also create the GitHub release v<version>
 #
+# The release notes are the version's section in CHANGELOG.md, plus
+# tools/release_footer.md.
+#
 # Raise `version:` in pubspec.yaml first: Android only updates an installed app
 # when the number after the + goes up. The signing key must always be the same
 # one, or everybody has to uninstall (and lose their data) to update.
@@ -13,6 +16,11 @@ cd "$(dirname "$0")/.."
 VERSION=$(sed -n 's/^version: *//p' pubspec.yaml | cut -d+ -f1)
 TAG="v$VERSION"
 OUT=dist/Backbench.apk # fixed name: the README links to releases/latest
+
+# The text between this version's heading and the next one.
+NOTES=$(awk -v v="$VERSION" '/^## /{on=($2==v); next} on' CHANGELOG.md)
+[ -n "${NOTES//[[:space:]]/}" ] ||
+  { echo "write what's new under \"## $VERSION (date)\" in CHANGELOG.md"; exit 1; }
 
 if [ "${1:-}" = "--publish" ]; then
   [ -z "$(git status --porcelain)" ] || { echo "commit your changes first"; exit 1; }
@@ -38,5 +46,8 @@ echo "built $TAG ($(du -h "$OUT" | cut -f1 | tr -d ' ')), signed with the releas
 
 if [ "${1:-}" = "--publish" ]; then
   gh release create "$TAG" "$OUT" "$OUT.sha256" --target main \
-    --title "Backbench $VERSION" --generate-notes
+    --title "Backbench $VERSION" \
+    --notes "$NOTES
+
+$(cat tools/release_footer.md)"
 fi

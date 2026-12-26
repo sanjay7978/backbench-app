@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Rebuilds the pictures in docs/readme/ (macOS, needs Google Chrome):
+# Rebuilds the pictures in docs/readme/ (macOS, needs Google Chrome
+# and ffmpeg):
 #   tools/readme/build.sh
 # Run it after a visible change to the app.
 set -euo pipefail
@@ -41,3 +42,13 @@ for theme in light dark; do
   done
 done
 wait
+
+# 4. The moving picture: 192 frames, 20 on each page. Needs ffmpeg.
+for n in 0 1 2 3 4 5 6 7 8 9; do
+  shot "file://$here/demo.html?out=file://$work&page=$n" 3600 2800 1 "$work/demo-$n.png" &
+  [ $((n % 5)) -ne 4 ] || wait # five browsers at a time
+done
+wait
+ffmpeg -v error -y -framerate 1 -i "$work/demo-%d.png" -frames:v 192 \
+  -vf "untile=4x5,setpts=N/20/TB,split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=none:diff_mode=rectangle" \
+  -r 20 "$out/demo.gif"

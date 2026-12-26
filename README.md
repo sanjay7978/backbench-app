@@ -60,6 +60,10 @@ You can type a deadline the way you'd say it. `quiz monday module 3` becomes a q
 
 ## How a photo gets sorted
 
+<p align="center">
+  <img src="docs/readme/demo.gif" width="820" alt="Animation: twelve photos in a gallery. Backbench picks out the eight class photos and files seven of them by subject. It asks about the last one in the Inbox, then shows everything for CAT-1 on one subject's page. The meme, the food, the cat and the chat stay where they were.">
+</p>
+
 The obvious approach is to match a photo's time to the timetable. That fails quickly: people photograph their lunch during class, and a friend's board photo arrives on WhatsApp at midnight.
 
 So no single clue decides. Each one adds to or subtracts from a score, and one step at the end makes the call.
@@ -201,13 +205,11 @@ The app uses Flutter, Riverpod, go_router and drift (SQLite with full-text searc
 
 The most useful things right now:
 
-- **Try it on your own gallery** and [report what it got wrong](https://github.com/sanjay7978/backbench-app/issues). Describe the photo instead of attaching it.
-- **Send the syllabus of a course it doesn't know.** [Maintaining Backbench](docs/maintaining.md) explains the format.
-- **Build something that's missing:** sharing a photo to Backbench from another app, or ZIP export. Please open an issue first so we can agree on the approach.
+- **Try it on your own gallery** and [report what it got wrong](https://github.com/sanjay7978/backbench-app/issues/new?template=1-wrong-sort.yml). Describe the photo instead of attaching it.
+- **Send the syllabus of a course it doesn't know** with the [syllabus form](https://github.com/sanjay7978/backbench-app/issues/new?template=3-syllabus.yml).
+- **Build something that's missing.** The [roadmap](https://github.com/sanjay7978/backbench-app/issues?q=is%3Aissue+is%3Aopen+label%3Aroadmap) lists what's planned. Please comment there first so we can agree on the approach.
 
-Every pull request is formatted, analysed, tested and built by [GitHub Actions](.github/workflows/tests.yml).
-
-If you change the sorting, add a test for the case you fixed, and don't tune a limit to make one photo pass.
+[CONTRIBUTING.md](CONTRIBUTING.md) has the steps and the few rules. Every pull request is formatted, analysed, tested and built by [GitHub Actions](.github/workflows/tests.yml). What changed in each version is in the [changelog](CHANGELOG.md), and security problems go [here](SECURITY.md).
 
 ## Licence and credits
 

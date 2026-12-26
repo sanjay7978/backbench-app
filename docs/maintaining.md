@@ -17,8 +17,11 @@ text in an issue instead.
 
 1. Raise `version:` in `pubspec.yaml`, including the number after the `+`, and
    `kAppVersion` in `lib/app/app_info.dart`.
-2. Merge to `main`.
-3. Run `tools/release.sh` to build and check the APK, or
+2. Write what's new for students in `CHANGELOG.md`, under
+   `## <version> (<date>)`. It becomes the release notes, together with
+   `tools/release_footer.md`.
+3. Merge to `main`.
+4. Run `tools/release.sh` to build and check the APK, or
    `tools/release.sh --publish` to also put it on GitHub Releases.
 
 The signing key is not in this repo. The script expects it in
@@ -27,5 +30,6 @@ The signing key is not in this repo. The script expects it in
 ## Updating the README pictures
 
 Run `tools/readme/build.sh` after a visible change to the app (macOS, needs
-Google Chrome). It renders the app's real screens with made-up data and runs the
-real sorter for the "three different answers" picture.
+Google Chrome and ffmpeg). It renders the app's real screens with made-up data,
+runs the real sorter for the "three different answers" picture, and builds the
+moving picture from `tools/readme/demo.html`.

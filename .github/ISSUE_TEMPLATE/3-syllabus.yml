@@ -1,0 +1,18 @@
+name: A course's syllabus is missing
+description: With the syllabus, the app can recognise a course's topics on the board.
+labels: [syllabus]
+body:
+  - type: input
+    id: course
+    attributes:
+      label: Course code and title
+      placeholder: BCSE301L Software Engineering
+    validations:
+      required: true
+  - type: textarea
+    id: text
+    attributes:
+      label: Syllabus
+      description: Attach the syllabus PDF, or open it, select everything, copy and paste it here. Only the official syllabus, please, not notes or question papers.
+    validations:
+      required: true

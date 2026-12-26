@@ -1,0 +1,52 @@
+name: A photo was sorted wrongly
+description: It went to the wrong subject, was missed, or the Inbox asked about something that isn't class material.
+labels: [sorting]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This is the most useful report you can send. **Please describe the photo instead of attaching it.** Issues are public, and class photos can show people, names and register numbers.
+  - type: dropdown
+    id: what
+    attributes:
+      label: What happened?
+      options:
+        - It went to the wrong subject
+        - A class photo was missed
+        - The Inbox asked about a photo that isn't class material
+        - A photo that isn't class material was filed in a subject
+    validations:
+      required: true
+  - type: dropdown
+    id: source
+    attributes:
+      label: Where did the photo come from?
+      options:
+        - Phone camera
+        - Screenshot
+        - WhatsApp
+        - Another app
+        - Not sure
+    validations:
+      required: true
+  - type: textarea
+    id: photo
+    attributes:
+      label: What is in the photo?
+      description: The kind of picture, roughly what the text says, and whether you took it during a class.
+      placeholder: A whiteboard at an angle with two lines about RSA, taken in the last minutes of the Cryptography class.
+    validations:
+      required: true
+  - type: input
+    id: subjects
+    attributes:
+      label: Which subject did it go to, and which is right?
+      placeholder: Went to BCSE301L, should be BCSE309L
+  - type: input
+    id: version
+    attributes:
+      label: Backbench version
+      description: Settings → Version
+      placeholder: 0.9.12
+    validations:
+      required: true
