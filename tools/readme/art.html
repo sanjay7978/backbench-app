@@ -1,6 +1,6 @@
 <!doctype html><meta charset="utf-8">
 <!-- The README's composed pictures. build.sh opens it as
-     art.html?out=<folder>&fig=hero|example|widgets&theme=light|dark -->
+     art.html?out=<folder>&fig=hero|social|example|widgets&theme=light|dark -->
 <style>
 @font-face{font-family:B;src:url(../../assets/fonts/BricolageGrotesque.ttf);font-weight:200 800}
 @font-face{font-family:F;src:url(../../assets/fonts/Figtree.ttf);font-weight:300 900}
@@ -15,6 +15,11 @@ h1,h2,h3{font-family:B;font-weight:800;letter-spacing:-.03em;font-variant-ligatu
 #hero .ph{position:absolute;width:228px;height:171px;border:7px solid #fff;border-radius:12px;box-shadow:0 10px 22px #0003;transform:rotate(var(--r))}
 .phone{position:absolute;border:11px solid #101113;border-radius:52px;overflow:hidden;background:#101113;box-shadow:0 26px 60px #0004}
 .phone img{display:block;width:100%;border-radius:41px}
+
+#social{width:1280px;height:640px;position:relative;overflow:hidden;background:#ffe24b}
+#social h1{position:absolute;left:64px;top:52px;font-size:132px;line-height:1}
+#social p{position:absolute;left:70px;top:206px;width:600px;font-size:42px;line-height:1.18;font-weight:700;letter-spacing:-.015em;text-wrap:balance}
+#social .ph{position:absolute;width:214px;height:161px;border:7px solid #fff;border-radius:12px;box-shadow:0 10px 22px #0003;transform:rotate(var(--r))}
 
 #widgets{width:390px;height:810px;background:#8fd0ff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px}
 #widgets.dark{background:#2c4a61}
@@ -47,6 +52,15 @@ if(q.get('fig')==='hero'){
   <p>Finds the board photos buried in your gallery and files each one under the right subject, on your phone.</p>
   ${pile.map(([x,y,l,t,r])=>ph(x,y,`left:${l}px;top:${t}px;--r:${r}deg`)).join('')}
   ${phone('home','left:880px;top:150px;width:350px')}${phone('subject','left:1170px;top:64px;width:374px')}</div>`;
+}
+// The picture shown where the repository's link is shared. Upload it by hand:
+// GitHub, Settings, General, Social preview.
+if(q.get('fig')==='social'){
+  const pile=[[3,3,40,440,-8],[3,2,410,462,7],[0,1,556,424,-5],[3,0,212,424,4]];
+  document.body.innerHTML=`<div id="social"><h1>Backbench</h1>
+  <p>Finds the class photos in your gallery and files them by subject.</p>
+  ${pile.map(([x,y,l,t,r])=>ph(x,y,`left:${l}px;top:${t}px;--r:${r}deg`)).join('')}
+  ${phone('subject','left:838px;top:52px;width:366px')}</div>`;
 }
 // The samples Android shows in its widget picker, drawn by the real widgets.
 // The dark one is a cut-out from an emulator in dark mode.

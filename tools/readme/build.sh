@@ -32,6 +32,7 @@ SHOTS="/timetable,/import" README_OUT="$work" flutter test tools/readme/render.d
 # 3. The composed pictures.
 art="file://$here/art.html?out=file://$work"
 shot "$art&fig=hero" 1600 820 1.25 "$out/hero.png" &
+shot "$art&fig=social" 1280 640 1 "$out/social-preview.png" &
 for theme in light dark; do
   shot "$art&fig=example&theme=$theme" 1600 1127 1.25 "$out/example-$theme.png" &
   shot "$art&fig=widgets&theme=$theme" 390 810 1.6667 "$out/widgets-$theme.png" &
