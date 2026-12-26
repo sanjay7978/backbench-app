@@ -11,19 +11,19 @@
 
 Students photograph the board instead of taking notes. By exam week, those photos are buried under selfies, memes and forwarded messages, and nobody can find the one that matters.
 
-Backbench sorts them. You paste your timetable once. The app then goes through the photos **already in your gallery**, works out which ones are class material and which subject each belongs to, and files them. When it isn't sure, it asks you one question.
+Backbench sorts them. You add your timetable once. The app then goes through the photos **already in your gallery**, works out which ones are class material and which subject each belongs to, and files them. When it isn't sure, it asks you one question.
 
 It is built for students at VIT Vellore, where the two mid-term exams are called CAT-1 and CAT-2 and the final is called FAT. All the sorting happens on the phone, with no account and no photo uploads.
 
 <table>
   <tr>
-    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/home-dark.png"><img src="docs/readme/home-light.png" alt="Home screen: the next class with its room, days left to CAT-1, and today's classes"></picture></td>
+    <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/home-dark.png"><img src="docs/readme/home-light.png" alt="Home screen: the next class with its room, days left to CAT-1, a strip of weekdays and today's classes"></picture></td>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/subject-dark.png"><img src="docs/readme/subject-light.png" alt="Subject screen: board photos of one course grouped by lecture, with CAT-1, CAT-2 and FAT views"></picture></td>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/inbox-dark.png"><img src="docs/readme/inbox-light.png" alt="Inbox: cards asking which subject a photo belongs to, with two suggestions each"></picture></td>
     <td width="25%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/search-dark.png"><img src="docs/readme/search-light.png" alt="Search results for the word mod, found inside board photos"></picture></td>
   </tr>
   <tr>
-    <td valign="top"><b>Today</b><br>Next class, its room, and what is due.</td>
+    <td valign="top"><b>Today</b><br>Next class, its room, and every day of the week.</td>
     <td valign="top"><b>One subject</b><br>Photos by lecture and exam, exported as one PDF.</td>
     <td valign="top"><b>Inbox</b><br>Only the photos it isn't sure about.</td>
     <td valign="top"><b>Search</b><br>Finds words written on the board.</td>
@@ -32,7 +32,24 @@ It is built for students at VIT Vellore, where the two mid-term exams are called
 
 <sub>These are the app's real screens, rendered with made-up photos, teachers and dates.</sub>
 
-You can also type a deadline the way you'd say it. `quiz monday module 3` becomes a quiz on the right date, with reminders.
+## Your week at a glance
+
+Your timetable does more than sort photos.
+
+<table>
+  <tr>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/import-dark.png"><img src="docs/readme/import-light.png" alt="Import screen: use screenshots of the VTOP timetable, or paste its text"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/timetable-dark.png"><img src="docs/readme/timetable-light.png" alt="Full week: a time grid of all classes in subject colours, with a line at the current time"></picture></td>
+    <td width="33%"><picture><source media="(prefers-color-scheme: dark)" srcset="docs/readme/widgets-dark.png"><img src="docs/readme/widgets-light.png" alt="Two home-screen widgets: today's classes with a countdown, and the next deadline with the days left"></picture></td>
+  </tr>
+  <tr>
+    <td valign="top"><b>Add it from screenshots</b><br>Pick pictures of VTOP's Time Table page, or paste its text. You check everything before it is saved.</td>
+    <td valign="top"><b>See and edit the week</b><br>Tap a class for its room and teacher. Add, change or remove classes at any time.</td>
+    <td valign="top"><b>Home-screen widgets</b><br>Today's classes with a live countdown, your deadlines on a second tab, and a card for the next one.</td>
+  </tr>
+</table>
+
+You can type a deadline the way you'd say it. `quiz monday module 3` becomes a quiz on the right date, with reminders.
 
 ## How a photo gets sorted
 
@@ -130,8 +147,10 @@ You need Android 7 or newer and a 64-bit phone, which covers nearly every phone 
 
 1. On your phone, [download `Backbench.apk`](https://github.com/sanjay7978/backbench-app/releases/latest/download/Backbench.apk) (about 110 MB) and open it. Android will ask you to allow installs from your browser.
 2. Play Protect may say it doesn't know the app, because it isn't on the Play Store. If you trust this page, choose **More details → Install anyway**.
-3. In VTOP, open Academics → Time Table, select all, copy, and paste it into Backbench.
+3. In VTOP, open Academics → Time Table. Take screenshots of the course list and the weekly grid and pick them in Backbench, or select all, copy, and paste the text.
 4. Allow access to **all** photos, so it can find the class ones.
+
+To add a widget, open Settings → Home-screen widgets.
 
 The app tells you when there is a new version. Install it over the old one: uninstalling first deletes your data.
 
@@ -154,16 +173,18 @@ The first build compiles OpenCV, so it takes several minutes. Run only one `flut
 
 ### Where to start reading
 
-The parsers, scoring and date logic are plain Dart with no Flutter in them, so they can be read and tested without a phone.
+The parsers, scoring and date logic are plain Dart (plain Kotlin for the widgets), so they can be read and tested without a phone.
 
 | If you're curious about | Start here |
 |---|---|
 | Turning a pasted web page into a timetable | [`vtop_parser.dart`](lib/features/timetable/parser/vtop_parser.dart) |
+| Reading a timetable from a screenshot | [`vtop_screen_reader.dart`](lib/features/timetable/parser/vtop_screen_reader.dart) |
 | The two scores and the final decision | [`fusion.dart`](lib/features/ingestion/decide/fusion.dart) |
 | Matching board text to a syllabus | [`course_match.dart`](lib/features/ingestion/decide/course_match.dart) |
 | Finding and straightening a board | [`opencv_board_detector.dart`](lib/features/ingestion/board/opencv_board_detector.dart) |
 | Running TinyCLIP on the phone | [`onnx_scene_classifier.dart`](lib/features/ingestion/scene/onnx_scene_classifier.dart) |
 | Understanding "quiz monday module 3" | [`nl_deadline_parser.dart`](lib/features/deadlines/domain/nl_deadline_parser.dart) |
+| What the widgets show, and when | [`WidgetContent.kt`](android/app/src/main/kotlin/com/sanjay/backbench/widgets/WidgetContent.kt) |
 | Database upgrades that keep user data | [`migration_test.dart`](test/drift/default/migration_test.dart) |
 | How the results are measured | [`eval.py`](tools/eval.py) |
 
@@ -175,7 +196,7 @@ The most useful things right now:
 
 - **Try it on your own gallery** and [report what it got wrong](https://github.com/sanjay7978/backbench-app/issues). Describe the photo instead of attaching it.
 - **Send the syllabus of a course it doesn't know.** [Maintaining Backbench](docs/maintaining.md) explains the format.
-- **Build something that's missing:** sharing a photo to Backbench from another app, a home-screen widget, or ZIP export. Please open an issue first so we can agree on the approach.
+- **Build something that's missing:** sharing a photo to Backbench from another app, or ZIP export. Please open an issue first so we can agree on the approach.
 
 If you change the sorting, add a test for the case you fixed, and don't tune a limit to make one photo pass.
 
