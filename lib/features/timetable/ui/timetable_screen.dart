@@ -25,7 +25,7 @@ import '../domain/week.dart';
 import 'review_screen.dart' show openTimetableEditor;
 import 'timetable_view_providers.dart';
 
-const _hourHeight = 74.0, _axisWidth = 34.0, _gap = 4.0;
+const _hourHeight = 84.0, _axisWidth = 34.0, _gap = 4.0;
 
 /// The whole week as a time grid in the subjects' colours.
 class TimetableScreen extends ConsumerWidget {
@@ -410,6 +410,7 @@ class _ClassBlock extends ConsumerWidget {
         kindLabel(slot.kind),
         weekdayName(day.weekday),
         '${formatMinutes(slot.startMin)} to ${formatMinutes(slot.endMin)}',
+        if (slot.slotLabel.isNotEmpty) 'slot ${slot.slotLabel}',
         ?slot.venue,
         ?note,
       ].join(', '),
@@ -454,11 +455,14 @@ class _ClassBlock extends ConsumerWidget {
                 ),
                 if (lab)
                   Text('Lab', style: small.copyWith(fontSize: 10, color: ink)),
-                if (slot.venue != null)
+                for (final line in [
+                  if (slot.slotLabel.isNotEmpty) slot.slotLabel,
+                  ?slot.venue,
+                ])
                   FittedBox(
                     fit: BoxFit.scaleDown,
                     child: Text(
-                      slot.venue!,
+                      line,
                       style: small.copyWith(
                         fontSize: 10.5,
                         fontWeight: FontWeight.w500,

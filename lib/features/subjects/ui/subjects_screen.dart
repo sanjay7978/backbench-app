@@ -25,8 +25,13 @@ class SubjectsScreen extends ConsumerWidget {
       activeTimetableProvider.select((t) => t.value?.semester.name),
     );
 
-    // "BCSE301 · theory and lab"
+    // "BCSE301 · F1+TF1 · L51+L52"; the kinds when there are no slots.
     String detail(SubjectGroup g) {
+      final slots = [
+        for (final c in classesOf(g, infos))
+          if (c.slots.isNotEmpty) c.slots.join('+'),
+      ];
+      if (slots.isNotEmpty) return [g.key, ...slots].join(' · ');
       final kinds = {
         for (final id in g.classIds) ?infos[id]?.kind.toLowerCase(),
       }.where((k) => k.isNotEmpty).toList()..sort((a, b) => b.compareTo(a));

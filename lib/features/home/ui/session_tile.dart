@@ -121,7 +121,12 @@ class _SessionTileState extends ConsumerState<SessionTile> {
           : null,
       subtitle: [
         ?slot.venue,
-        cancelled ? 'cancelled today' : kindLabel(slot.kind),
+        if (slot.slotLabel.isNotEmpty) slot.slotLabel,
+        if (cancelled)
+          'cancelled today'
+        // With the time left, the line is full; the slot tells the kind.
+        else if (minute == null || slot.slotLabel.isEmpty)
+          kindLabel(slot.kind),
         if (minute != null) '${slot.endMin - minute} min left',
       ].join(cancelled ? ', ' : ' · '),
       trailing: Row(

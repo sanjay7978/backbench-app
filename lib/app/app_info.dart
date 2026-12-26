@@ -4,4 +4,4 @@ const kAppName = 'Backbench';
 
 /// The version in pubspec.yaml, without the build number. A test keeps the two
 /// the same (test/features/updates/update_test.dart).
-const kAppVersion = '0.9.11';
+const kAppVersion = '0.9.12';
