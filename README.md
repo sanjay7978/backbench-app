@@ -120,7 +120,9 @@ The next real step is more people's photos, not more tuning.
 - **Photos stay on the phone.** So does the text read from them. There is no login, and the app never asks for a VTOP (student portal) password.
 - **The app goes online for three things:** the academic calendar, the syllabi for your course codes, and the latest version number from GitHub.
 - **ML Kit may send Google usage statistics.** It doesn't send your photos.
-- **To delete everything,** open the phone's Settings → Apps → Backbench → Storage → Clear data. Your gallery isn't touched.
+- **To delete everything,** use Settings → Delete all data in the app. Your gallery isn't touched.
+
+The full text is in the [privacy policy](PRIVACY.md).
 
 ## Install it
 

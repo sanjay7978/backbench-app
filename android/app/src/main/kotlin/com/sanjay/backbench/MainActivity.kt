@@ -1,5 +1,6 @@
 package com.sanjay.backbench
 
+import android.app.ActivityManager
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -33,6 +34,12 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         }
                     }
+                    // Same as "Clear data" in Android's settings: files,
+                    // database, reminders and permissions. Android then
+                    // closes the app.
+                    "deleteAllData" -> result.success(
+                        getSystemService(ActivityManager::class.java).clearApplicationUserData(),
+                    )
                     else -> result.notImplemented()
                 }
             }

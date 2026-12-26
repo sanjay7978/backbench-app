@@ -97,6 +97,7 @@ flutter:
   uses-material-design: true
 
   assets:
+    - PRIVACY.md # shown in the app too (privacy_screen.dart)
     - assets/models/tinyclip_vision_int8.onnx
     - assets/models/scene_prompts.json
     - assets/models/LICENSE-TinyCLIP.txt

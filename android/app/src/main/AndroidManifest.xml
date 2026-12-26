@@ -15,7 +15,12 @@
          no SCHEDULE_EXACT_ALARM / USE_EXACT_ALARM (Play policy). -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- No backups: the database holds text read from photos, and photo ids
+         mean nothing on another phone. Android 12+ needs the rules file to
+         also skip phone-to-phone transfer. -->
     <application
+        android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
         android:label="@string/app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">

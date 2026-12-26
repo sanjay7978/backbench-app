@@ -97,7 +97,7 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
           children: [
             Expanded(
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(18, 44, 18, 8),
+                padding: const EdgeInsets.fromLTRB(18, 24, 18, 8),
                 children: [
                   Text('Your photos', style: text.displayMedium),
                   const SizedBox(height: 10),
@@ -105,7 +105,20 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                     'Read this before $kAppName looks at your gallery.',
                     style: text.bodyMedium!.copyWith(color: mute, height: 1.45),
                   ),
-                  const SizedBox(height: 18),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton(
+                      style: TextButton.styleFrom(
+                        padding: EdgeInsets.zero,
+                        textStyle: text.labelLarge!.copyWith(
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
+                      onPressed: () => context.push('/settings/privacy'),
+                      child: const Text('Privacy policy'),
+                    ),
+                  ),
+                  const SizedBox(height: 6),
                   point(
                     AppIcons.image,
                     Accents.yellow,
@@ -133,8 +146,8 @@ class _ConsentScreenState extends ConsumerState<ConsentScreen> {
                     AppIcons.trash,
                     Accents.coral,
                     'Wipe it any time',
-                    'Open your phone’s Settings > Apps > $kAppName > Storage > '
-                        'Clear data. Your gallery is not touched.',
+                    'Settings has a button that deletes everything '
+                        '$kAppName stored. Your gallery is not touched.',
                   ),
                 ],
               ),

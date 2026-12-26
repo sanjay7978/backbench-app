@@ -41,6 +41,13 @@ class FakeDeviceInfo implements DeviceInfo {
   Future<String> describe() async => '$brand Model, Android 16';
   @override
   Future<void> openAppSettings() async => opened++;
+  int wipes = 0;
+  bool wipeWorks = true;
+  @override
+  Future<bool> deleteAllData() async {
+    wipes++;
+    return wipeWorks;
+  }
 }
 
 class Harness {
